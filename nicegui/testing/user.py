@@ -93,7 +93,7 @@ class User:
         async def simulated_emit(message: Message) -> None:
             await original_emit(message)
             _, type_, data = message
-            if type_ == 'run_javascript':
+            if type_ == 'run_javascript' and 'request_id' in data:  # un-awaited calls expect no response
                 for rule, result in self.javascript_rules.items():
                     match = rule.match(data['code'])
                     if match:

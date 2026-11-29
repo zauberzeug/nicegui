@@ -822,6 +822,19 @@ async def test_run_javascript(user: User):
     await user.should_see('42')
 
 
+async def test_run_javascript_without_awaiting(user: User):
+    @ui.page('/')
+    async def page():
+        await ui.context.client.connected()
+        ui.run_javascript('Math.sqrt(1764)')
+        date = await ui.run_javascript('Math.sqrt(1764)')
+        ui.label(date)
+
+    user.javascript_rules[re.compile(r'Math.sqrt\((\d+)\)')] = lambda match: int(match.group(1))**0.5
+    await user.open('/')
+    await user.should_see('42')
+
+
 async def test_context_manager(user: User) -> None:
     @ui.page('/')
     def page():
