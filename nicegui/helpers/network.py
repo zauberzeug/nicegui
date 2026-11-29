@@ -6,10 +6,17 @@ from urllib.parse import quote
 
 from starlette.requests import Request
 
+# A new socket has no timeout, so `connect` blocks until the OS gives up on the far end:
+# ~2 s for a closed local port here and ~21 s for an address that never answers. During
+# that time `schedule_browser`'s cancel event is never read, so the thread it promises to
+# stop "with the next loop" stays alive. Bound the probe.
+PORT_PROBE_TIMEOUT_SECONDS = 0.3
 
-def is_port_open(host: str, port: int) -> bool:
+
+def is_port_open(host: str, port: int, timeout: float = PORT_PROBE_TIMEOUT_SECONDS) -> bool:
     """Check if the port is open by checking if a TCP connection can be established."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
     try:
         sock.connect((host, port))
     except (ConnectionRefusedError, TimeoutError):
