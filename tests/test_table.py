@@ -7,6 +7,7 @@ import pytest
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
+from nicegui.events import GenericEventArguments
 from nicegui.testing import Screen
 
 
@@ -527,3 +528,33 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
         screen.should_contain(item)
     for item in unexpected:
         screen.should_not_contain(item)
+
+
+def _pagination_handler(table: ui.table) -> Any:
+    return next(listener.handler for listener in table._event_listeners.values()  # pylint: disable=protected-access
+                if getattr(listener, 'type', None) == 'update:pagination')
+
+
+def test_server_side_pagination_keeps_the_server_rows_number() -> None:
+    """Quasar reports its own `rowsNumber` on mount; the server's total has to survive.
+
+    Otherwise the pager reads "1-0 of 0" next to the correct rows, because the mount
+    event overwrites the `rowsNumber` the server set.
+    """
+    table = ui.table(columns=columns(), rows=[], row_key='name',
+                     pagination={'page': 1, 'rowsPerPage': 10, 'rowsNumber': 2})
+
+    _pagination_handler(table)(GenericEventArguments(
+        sender=table, client=None, args={'page': 2, 'rowsPerPage': 10, 'rowsNumber': 0}))
+
+    assert table.pagination == {'page': 2, 'rowsPerPage': 10, 'rowsNumber': 2}
+
+
+def test_client_side_pagination_follows_the_browser() -> None:
+    """Without a server-side total there is nothing to keep, so the event lands as-is."""
+    table = ui.table(columns=columns(), rows=rows(), row_key='name', pagination=2)
+
+    _pagination_handler(table)(GenericEventArguments(
+        sender=table, client=None, args={'page': 3, 'rowsPerPage': 10}))
+
+    assert table.pagination == {'page': 3, 'rowsPerPage': 10}
