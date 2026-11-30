@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import multiprocessing as mp
 import pickle
 import queue
@@ -8,7 +9,7 @@ import socket
 import sys
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from multiprocessing.connection import Connection
 from multiprocessing.synchronize import Event as MultiprocessingEvent
@@ -239,11 +240,29 @@ def find_open_port(start_port: int = 8000, end_port: int = 8999, *, host: str = 
     """
     addresses = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     for port in range(start_port, end_port + 1):
-        try:
-            for family, type_, proto, _, sockaddr in addresses:
-                with socket.socket(family, type_, proto) as s:
-                    s.bind((sockaddr[0], port, *sockaddr[2:]))
-        except OSError:
-            continue
-        return port
+        if _is_port_free(addresses, port):
+            return port
     raise OSError('No open port found')
+
+
+def _is_port_free(addresses: Sequence[tuple[Any, ...]], port: int) -> bool:
+    """Bind the port on every address, as asyncio's ``create_server`` does when the server starts.
+
+    Like asyncio, it skips addresses the machine does not have (bpo-30945), e.g. ``::1`` with IPv6 disabled,
+    so that a host like ``localhost`` which resolves to both families does not block the port on the other one.
+    """
+    bound = False
+    for family, type_, proto, _, sockaddr in addresses:
+        try:
+            sock = socket.socket(family, type_, proto)
+        except OSError:
+            continue  # the address family is not supported
+        with sock:
+            try:
+                sock.bind((sockaddr[0], port, *sockaddr[2:]))
+            except OSError as e:
+                if e.errno == errno.EADDRNOTAVAIL:
+                    continue  # the address is not configured on this machine
+                return False
+        bound = True
+    return bound
