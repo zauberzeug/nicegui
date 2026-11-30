@@ -187,6 +187,26 @@ async def test_main_file_with_submodule_pages(tmp_path: Path, _first_run: bool):
         await user.should_see('Dashboard Content')
 
 
+async def test_main_file_imports_a_sibling_module(tmp_path: Path):
+    """``python main.py`` puts the script's directory on ``sys.path``, so the simulation has to as well."""
+    (tmp_path / 'greeting.py').write_text("MESSAGE = 'Hello from a sibling module'\n")
+    main_file = tmp_path / 'main.py'
+    main_file.write_text(textwrap.dedent('''
+        import greeting
+        from nicegui import ui
+
+        @ui.page('/')
+        def index():
+            ui.label(greeting.MESSAGE)
+
+        ui.run()
+    '''))
+
+    async with user_simulation(main_file=main_file) as user:
+        await user.open('/')
+        await user.should_see('Hello from a sibling module')
+
+
 async def test_exception_does_not_break_the_next_simulation(tmp_path: Path):
     """https://github.com/zauberzeug/nicegui/issues/6469"""
     main_file = tmp_path / 'main.py'

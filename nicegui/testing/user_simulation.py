@@ -1,5 +1,6 @@
 import os
 import runpy
+import sys
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -31,7 +32,16 @@ async def user_simulation(
             if main_file is not None:
                 if not Path(main_file).exists():  # noqa: ASYNC240 (a single check during test setup)
                     raise FileNotFoundError(f'Main file not found at {main_file}')
-                runpy.run_path(str(main_file), run_name='__main__')
+                # Running `python main.py` puts the script's directory at the front of `sys.path`;
+                # `runpy.run_path` does not, so a main file importing a sibling module would fail
+                # here although it works from the command line.
+                script_dir = str(Path(main_file).resolve().parent)  # noqa: ASYNC240 (test setup)
+                sys.path.insert(0, script_dir)
+                try:
+                    runpy.run_path(str(main_file), run_name='__main__')
+                finally:
+                    if script_dir in sys.path:
+                        sys.path.remove(script_dir)
             else:
                 prepare_simulation()
                 ui.run(root, storage_secret='simulated secret')
