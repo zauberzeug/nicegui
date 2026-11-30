@@ -82,7 +82,8 @@ class Element(Visibility):
             parent_slot = slot_stack[-1]
             parent_slot.children.append(self)
             self._parent_slot = weakref.ref(parent_slot)
-            client.outbox.enqueue_update(parent_slot.parent)
+            if not parent_slot.parent.is_deleted:
+                client.outbox.enqueue_update(parent_slot.parent)
 
     def __init_subclass__(cls, *,
                           component: str | Path | None = None,
