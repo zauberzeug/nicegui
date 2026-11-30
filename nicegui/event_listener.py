@@ -29,6 +29,7 @@ class EventListener:
     leading_events: bool
     trailing_events: bool
     request: Request | None
+    expect_args: bool | None = field(default=None, init=False)  # resolved on the first event
     _dict: dict[str, Any] | None = field(default=None, init=False, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
