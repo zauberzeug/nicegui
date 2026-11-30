@@ -258,6 +258,8 @@ def _is_port_free(addresses: Sequence[tuple[Any, ...]], port: int) -> bool:
         except OSError:
             continue  # the address family is not supported
         with sock:
+            if family == socket.AF_INET6 and hasattr(socket, 'IPPROTO_IPV6'):
+                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, True)  # like asyncio, so ``::`` is IPv6-only
             try:
                 sock.bind((sockaddr[0], port, *sockaddr[2:]))
             except OSError as e:
