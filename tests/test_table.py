@@ -7,7 +7,6 @@ import pytest
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
-from nicegui.events import GenericEventArguments
 from nicegui.testing import Screen
 
 
@@ -530,20 +529,16 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
         screen.should_not_contain(item)
 
 
-def _pagination_handler(table: ui.table) -> Any:
-    return next(listener.handler for listener in table._event_listeners.values()  # pylint: disable=protected-access
-                if getattr(listener, 'type', None) == 'update:pagination')
-
-
-def test_client_side_pagination_follows_the_browser() -> None:
-    """A table without a server-side total stores the event unchanged.
-
-    This is the case the fix must not disturb: there is no `rowsNumber` from the server,
-    so nothing is preserved and every field comes from the browser.
-    """
+def test_server_side_rows_number_survives_mount(screen: Screen):
     @ui.page('/')
     def page():
-        table = ui.table(columns=columns(), rows=rows(), row_key='name', pagination=2)
-        _pagination_handler(table)(GenericEventArguments(
-            sender=table, client=table.client, args={'page': 3, 'rowsPerPage': 10}))
-        assert table.pagination == {'page': 3, 'rowsPerPage': 10}, table.pagination
+        table = ui.table(columns=[{'name': 'id', 'label': 'ID', 'field': 'id'}], rows=[], row_key='id',
+                         pagination={'page': 1, 'rowsPerPage': 10, 'rowsNumber': 0})
+
+        def load():
+            table.update_rows([{'id': 1}, {'id': 2}])
+            table.pagination = {**table.pagination, 'rowsNumber': 2}
+        ui.timer(0, load, once=True)
+
+    screen.open('/')
+    screen.should_contain('1–2 of 2')

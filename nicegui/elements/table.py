@@ -95,12 +95,9 @@ class Table(FilterElement, component='table.js'):
 
         def handle_pagination_change(e: GenericEventArguments) -> None:
             previous_value = self.pagination
-            pagination = dict(e.args) if isinstance(e.args, dict) else e.args
-            # The browser does not own `rowsNumber`: the server sets it to tell Quasar how many
-            # rows exist, and Quasar reports its own (0) on mount, which would overwrite it and
-            # leave the pager reading "1-0 of 0" next to the correct rows.
-            server_rows_number = self._props['pagination'].get('rowsNumber')
-            if isinstance(pagination, dict) and server_rows_number is not None:
+            pagination = dict(e.args)
+            # NOTE: Quasar emits update:pagination on mount with its own rowsNumber (0), so the server's total has to survive it
+            if (server_rows_number := self._props['pagination'].get('rowsNumber')) is not None:
                 pagination['rowsNumber'] = server_rows_number
             # NOTE: Quasar emits update:pagination on mount, so using the setter here would show the controls on every default table
             self._props['pagination'] = pagination
