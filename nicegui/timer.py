@@ -90,11 +90,11 @@ class Timer:
             with self._get_context():
                 while not self._should_stop():
                     try:
-                        start = time.time()
+                        start = time.monotonic()
                         if self.active:
                             self._current_invocation = asyncio.create_task(self._invoke_callback())
                             await self._current_invocation
-                        dt = time.time() - start
+                        dt = time.monotonic() - start
                         await asyncio.sleep(self.interval - dt)
                     except asyncio.CancelledError:
                         break

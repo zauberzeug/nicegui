@@ -74,7 +74,7 @@ async def refresh_loop() -> None:
 
 
 def _refresh_step() -> None:
-    t = time.time()
+    t = time.monotonic()
     for link in active_links:
         (source_obj, source_name, target_obj, target_name, transform) = link
         if (source_value := _get_attribute(source_obj, source_name)) is not _MISSING:
@@ -83,8 +83,9 @@ def _refresh_step() -> None:
                 _set_attribute(target_obj, target_name, value)
                 _propagate(target_obj, target_name)
         del link, source_obj, target_obj  # pylint: disable=modified-iterating-list
-    if time.time() - t > MAX_PROPAGATION_TIME:
-        log.warning(f'binding propagation for {len(active_links)} active links took {time.time() - t:.3f} s')
+    elapsed = time.monotonic() - t
+    if elapsed > MAX_PROPAGATION_TIME:
+        log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')
 
 
 def _propagate(source_obj: Any, source_name: tuple[str, ...]) -> None:
