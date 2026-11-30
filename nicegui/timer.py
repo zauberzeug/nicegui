@@ -95,7 +95,7 @@ class Timer:
                             self._current_invocation = asyncio.create_task(self._invoke_callback())
                             await self._current_invocation
                         dt = time.monotonic() - start
-                        await asyncio.sleep(max(0.0, self.interval - dt))
+                        await asyncio.sleep(self.interval - dt)
                     except asyncio.CancelledError:
                         break
                     except Exception as e:
