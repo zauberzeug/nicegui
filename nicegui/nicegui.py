@@ -58,8 +58,10 @@ class _Packet(socketio.packet.Packet):
 
     NiceGUI sends bytes only with ``download`` messages; its other messages must be JSON-serializable anyway.
     Skipping the recursive search through them makes emitting large element updates considerably cheaper.
-    Event data has the form ``[event_name, *args]`` as defined by the Socket.IO protocol;
-    any other data, including events emitted by user code, is checked by the original implementation.
+    Event data has the form ``[event_name, *args]`` as defined by the Socket.IO protocol.
+    The check only looks at the event name, so events and acks emitted by user code under one of these names
+    are skipped as well and must not carry bytes;
+    any other data is checked by the original implementation.
     """
 
     @classmethod
