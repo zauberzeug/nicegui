@@ -1,3 +1,4 @@
+import ipaddress
 import socket
 import threading
 import time
@@ -28,7 +29,13 @@ def find_free_port() -> int:
 
 def loopback_host(host: str) -> str:
     """Map a wildcard address the server listens on to the loopback address of the same family."""
-    return {'0.0.0.0': '127.0.0.1', '::': '::1'}.get(host, host)
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return host  # a hostname
+    if not address.is_unspecified:
+        return host
+    return '::1' if address.version == 6 else '127.0.0.1'
 
 
 def format_url(protocol: str, host: str, port: int) -> str:

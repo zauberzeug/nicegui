@@ -14,7 +14,10 @@ TEST_DIR = Path(__file__).parent
 @pytest.mark.parametrize('family, address', [(socket.AF_INET, '127.0.0.1'), (socket.AF_INET6, '::1')])
 def test_is_port_open(family: socket.AddressFamily, address: str):
     with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
-        sock.bind((address, 0))  # port = 0 => the OS chooses a port for us
+        try:
+            sock.bind((address, 0))  # port = 0 => the OS chooses a port for us
+        except OSError:
+            pytest.skip(f'{address} is not available on this platform')
         sock.listen(1)
         host, port = sock.getsockname()[:2]
     assert not helpers.is_port_open(host, port), 'after closing the socket, the port should be free'
@@ -27,6 +30,18 @@ def test_is_port_open(family: socket.AddressFamily, address: str):
 
 def test_is_port_open_on_bad_ip():
     assert not helpers.is_port_open('256.0.0.1', 0), 'should not be able to connect to a bad IP'
+
+
+@pytest.mark.parametrize('host, expected', [
+    ('0.0.0.0', '127.0.0.1'),
+    ('::', '::1'),
+    ('::0', '::1'),
+    ('127.0.0.1', '127.0.0.1'),
+    ('::1', '::1'),
+    ('localhost', 'localhost'),
+])
+def test_loopback_host(host: str, expected: str):
+    assert helpers.loopback_host(host) == expected
 
 
 def test_format_url():
