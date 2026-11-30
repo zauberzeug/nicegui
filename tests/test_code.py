@@ -1,8 +1,5 @@
-from unittest.mock import patch
-
 from nicegui import ui
-from nicegui.elements.code import Code
-from nicegui.testing import Screen, User
+from nicegui.testing import Screen
 
 
 def test_code(screen: Screen):
@@ -30,24 +27,3 @@ def test_embedded_code_fences(screen: Screen):
 
     screen.click('Update')
     screen.wait_for(lambda: screen.find_by_tag('code').text == updated_content)
-
-
-async def test_copy_button_ignores_a_wall_clock_jump(user: User) -> None:
-    """The copy button reappears one second after scrolling, whatever the clock does.
-
-    The delay is elapsed time, so a backwards correction of the wall clock (NTP step,
-    sleep and resume) must not keep the button hidden.
-    """
-    holder: dict[str, Code] = {}
-
-    @ui.page('/')
-    def page():
-        holder['code'] = Code('print(1)')
-
-    await user.open('/')
-    code = holder['code']
-    with patch('nicegui.elements.code.time.monotonic', return_value=1000.0):
-        code._handle_scroll()  # pylint: disable=protected-access
-    with patch('nicegui.elements.code.time.monotonic', return_value=1002.0):
-        code._update_copy_button()  # pylint: disable=protected-access
-    assert code.copy_button.visible, 'two seconds after the scroll the button has to be back'

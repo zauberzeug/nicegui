@@ -47,8 +47,6 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
         self._last_scroll = time.monotonic()
 
     def _update_copy_button(self) -> None:
-        # Elapsed time, not a point in time: a wall-clock correction (NTP step, sleep/resume)
-        # must not decide whether the button is shown.
         self.copy_button.set_visibility(time.monotonic() > self._last_scroll + 1.0)
 
     def _render_markdown(self) -> str:
