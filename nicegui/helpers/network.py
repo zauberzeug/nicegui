@@ -6,8 +6,8 @@ from urllib.parse import quote
 
 from starlette.requests import Request
 
-
-# Without a timeout, `connect` blocks until the OS gives up on the far end, and `schedule_browser` cannot read its cancel event meanwhile.
+# Without a timeout, `connect` blocks until the OS gives up on the far end,
+# and `schedule_browser` cannot read its cancel event meanwhile.
 PORT_PROBE_TIMEOUT_SECONDS = 0.3
 
 
