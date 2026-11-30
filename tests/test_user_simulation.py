@@ -814,12 +814,19 @@ async def test_run_javascript(user: User):
     @ui.page('/')
     async def page():
         await ui.context.client.connected()
+        ui.run_javascript('Math.sqrt(1764)')  # un-awaited
         date = await ui.run_javascript('Math.sqrt(1764)')
         ui.label(date)
 
-    user.javascript_rules[re.compile(r'Math.sqrt\((\d+)\)')] = lambda match: int(match.group(1))**0.5
+    matches: list[re.Match] = []
+
+    def sqrt(match: re.Match) -> float:
+        matches.append(match)
+        return int(match.group(1))**0.5
+    user.javascript_rules[re.compile(r'Math.sqrt\((\d+)\)')] = sqrt
     await user.open('/')
     await user.should_see('42')
+    assert len(matches) == 2, 'the rule should also see the un-awaited call'
 
 
 async def test_context_manager(user: User) -> None:
