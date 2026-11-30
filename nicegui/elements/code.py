@@ -44,10 +44,10 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
         self.copy_button.props('icon=content_copy')
 
     def _handle_scroll(self) -> None:
-        self._last_scroll = time.time()
+        self._last_scroll = time.monotonic()
 
     def _update_copy_button(self) -> None:
-        self.copy_button.set_visibility(time.time() > self._last_scroll + 1.0)
+        self.copy_button.set_visibility(time.monotonic() > self._last_scroll + 1.0)
 
     def _render_markdown(self) -> str:
         max_backticks = max(map(len, re.findall(r'`+', self.content)), default=0)

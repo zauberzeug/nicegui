@@ -98,6 +98,21 @@ def test_pagination_setter(screen: Screen, pagination_controls: bool | None):
         screen.should_not_contain('Records per page')
 
 
+def test_server_side_rows_number_survives_mount(screen: Screen):
+    @ui.page('/')
+    def page():
+        table = ui.table(columns=[{'name': 'id', 'label': 'ID', 'field': 'id'}], rows=[], row_key='id',
+                         pagination={'page': 1, 'rowsPerPage': 10, 'rowsNumber': 0})
+
+        def load():
+            table.update_rows([{'id': 1}, {'id': 2}])
+            table.pagination = {**table.pagination, 'rowsNumber': 2}
+        ui.timer(0, load, once=True)
+
+    screen.open('/')
+    screen.should_contain('1–2 of 2')  # noqa: RUF001
+
+
 def test_filter(screen: Screen):
     @ui.page('/')
     def page():
