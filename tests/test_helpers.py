@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from nicegui import helpers
+from nicegui import helpers, native
 
 TEST_DIR = Path(__file__).parent
 
@@ -26,6 +26,19 @@ def test_is_port_open(family: socket.AddressFamily, address: str):
         sock.bind((address, port))
         sock.listen(1)
         assert helpers.is_port_open(host, port), 'after opening the socket, the port should be detected'
+
+
+def test_find_open_port_binds_the_given_host():
+    with contextlib.closing(socket.socket(socket.AF_INET6, socket.SOCK_STREAM)) as sock:
+        try:
+            sock.bind(('::1', 0))
+        except OSError:
+            pytest.skip('::1 is not available on this platform')
+        sock.listen(1)
+        port = sock.getsockname()[1]
+        assert native.find_open_port(port, port, host='127.0.0.1') == port, 'the port is free on IPv4'
+        with pytest.raises(OSError):
+            native.find_open_port(port, port, host='::1')
 
 
 def test_is_port_open_on_bad_ip():

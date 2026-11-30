@@ -243,9 +243,9 @@ def run(root: Callable | None = None, *,
     if native:
         show = False
         host = host or '127.0.0.1'
-        native_host = helpers.loopback_host(host)
-        port = port or native_module.find_open_port(host=native_host)
+        port = port or native_module.find_open_port(host=host)
         width, height = window_size or (800, 600)
+        native_host = helpers.loopback_host(host)
         if reload:
             shutdown_event = native_module.native.SPAWN_CONTEXT.Event()
         native_favicon = str(Path(favicon).resolve()) if favicon and helpers.is_file(favicon) else None

@@ -235,12 +235,15 @@ def find_open_port(start_port: int = 8000, end_port: int = 8999, *, host: str = 
 
     :param start_port: first port to try
     :param end_port: last port to try
-    :param host: address the server will bind to, so that the probe uses the same address family
+    :param host: address the server will bind to; like the server, the probe binds every address it resolves to
     """
-    family = socket.AF_INET6 if ':' in host else socket.AF_INET
+    addresses = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     for port in range(start_port, end_port + 1):
-        with suppress(OSError):
-            with socket.socket(family, socket.SOCK_STREAM) as s:
-                s.bind((host, port))
-                return port
+        try:
+            for family, type_, proto, _, sockaddr in addresses:
+                with socket.socket(family, type_, proto) as s:
+                    s.bind((sockaddr[0], port, *sockaddr[2:]))
+        except OSError:
+            continue
+        return port
     raise OSError('No open port found')
