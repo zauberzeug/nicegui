@@ -95,11 +95,12 @@ class Table(FilterElement, component='table.js'):
 
         def handle_pagination_change(e: GenericEventArguments) -> None:
             previous_value = self.pagination
+            # NOTE: Quasar emits update:pagination on mount with the pagination it was mounted with,
+            # so a rowsNumber the server has set in the meantime has to survive it,
+            # and using the setter here would show the controls on every default table
             pagination = dict(e.args)
-            # NOTE: Quasar emits update:pagination on mount with its own rowsNumber (0), so the server's total has to survive it
             if (server_rows_number := self._props['pagination'].get('rowsNumber')) is not None:
                 pagination['rowsNumber'] = server_rows_number
-            # NOTE: Quasar emits update:pagination on mount, so using the setter here would show the controls on every default table
             self._props['pagination'] = pagination
             arguments = ValueChangeEventArguments(sender=self, client=self.client,
                                                   value=self.pagination, previous_value=previous_value)
