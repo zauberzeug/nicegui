@@ -98,42 +98,55 @@ class Outbox:
 
                 self._enqueue_event.clear()
 
+                # Keep messages queued by exception handlers with the updates they enqueue.
+                messages, self.messages = self.messages, deque()
                 coros = []
+                failed = False
                 if self.updates:
-                    data = {
-                        element_id: None if element is deleted
-                        else element._to_dict()  # type: ignore[union-attr]  # pylint: disable=protected-access
-                        for element_id, element in self.updates.items()
-                    }
-                    js_components = [
-                        component
-                        for element in self.updates.values()
-                        if not isinstance(element, Deleted)
-                        and isinstance((component := element.component), JsComponent)
-                        and component.name not in self._loaded_components
-                    ]
+                    data, js_components, failed = self._serialize_updates()
                     if js_components:
                         coros.append(self._emit((client.id, 'load_js_components', {
                             'components': [{'key': c.key, 'tag': c.tag} for c in js_components],
                         })))
                         self._loaded_components.update(c.name for c in js_components)
-                    coros.append(self._emit((client.id, 'update', data)))
-                    self.updates.clear()
+                    if data:
+                        coros.append(self._emit((client.id, 'update', data)))
 
-                if self.messages:
-                    coros.extend(self._emit(message) for message in self.messages)
-                    self.messages.clear()
+                coros.extend(self._emit(message) for message in messages)
+                messages.clear()
 
                 for coro in coros:
                     try:
                         await coro
                     except Exception as e:
                         core.app.handle_exception(e)
+                if failed:
+                    # Throttle retries queued by exception handlers after sending the rest of the batch.
+                    await asyncio.sleep(0.1)
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 core.app.handle_exception(e)
                 await asyncio.sleep(0.1)
+
+    def _serialize_updates(self) -> tuple[dict[ElementId, dict[str, Any] | None], list[JsComponent], bool]:
+        updates, self.updates = self.updates, {}
+        data: dict[ElementId, dict[str, Any] | None] = {}
+        js_components: list[JsComponent] = []
+        failed = False
+        for element_id, element in updates.items():
+            if isinstance(element, Deleted):
+                data[element_id] = None
+                continue
+            try:
+                data[element_id] = element._to_dict()  # pylint: disable=protected-access
+            except Exception as e:
+                core.app.handle_exception(e)
+                failed = True
+                continue
+            if isinstance((component := element.component), JsComponent) and component.name not in self._loaded_components:
+                js_components.append(component)
+        return data, js_components, failed
 
     async def _emit(self, message: Message) -> None:
         client_id, message_type, data = message
