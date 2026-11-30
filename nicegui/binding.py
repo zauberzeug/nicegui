@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import math
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
@@ -30,6 +31,14 @@ _binding_keys_by_object: defaultdict[int, set[BindingKey]] = defaultdict(set)
 T = TypeVar('T')
 
 _MISSING = object()
+
+
+def _values_equal(a: Any, b: Any) -> bool:
+    if a is b:
+        return True
+    if isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b):
+        return True
+    return a == b
 
 
 def _get_attribute(obj: object | Mapping, name: tuple[str, ...]) -> Any:
@@ -79,7 +88,7 @@ def _refresh_step() -> None:
         (source_obj, source_name, target_obj, target_name, transform) = link
         if (source_value := _get_attribute(source_obj, source_name)) is not _MISSING:
             value = transform(source_value) if transform else source_value
-            if (target_value := _get_attribute(target_obj, target_name)) is _MISSING or target_value != value:
+            if (target_value := _get_attribute(target_obj, target_name)) is _MISSING or not _values_equal(target_value, value):
                 _set_attribute(target_obj, target_name, value)
                 _propagate(target_obj, target_name)
         del link, source_obj, target_obj  # pylint: disable=modified-iterating-list
@@ -112,7 +121,7 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> Non
             continue
 
         target_value = transform(source_value) if transform else source_value
-        if (current := _get_attribute(target_obj, target_name)) is _MISSING or current != target_value:
+        if (current := _get_attribute(target_obj, target_name)) is _MISSING or not _values_equal(current, target_value):
             _set_attribute(target_obj, target_name, target_value)
             _propagate_recursively(target_obj, target_name)
 
@@ -276,7 +285,7 @@ class BindableProperty:
         attribute_name = self._attribute_name
         has_attr = hasattr(owner, attribute_name)
         previous_value = getattr(owner, attribute_name) if has_attr else None
-        value_changed = has_attr and previous_value != value
+        value_changed = has_attr and not _values_equal(previous_value, value)
         if has_attr and not value_changed:
             return
         setattr(owner, attribute_name, value)

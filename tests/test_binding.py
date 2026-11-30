@@ -1,5 +1,6 @@
 import copy
 import gc
+import math
 import pickle
 import weakref
 from typing import Any
@@ -479,3 +480,46 @@ async def test_nested_binding(data_type: str, initialize: bool, user: User):
             assert data['config'].volume == 50
         else:
             assert data == {'config': {'volume': 50}}
+
+
+async def test_nan_two_way_binding(user: User):
+    changes: list[float] = []
+
+    class Model:
+        x = binding.BindableProperty(on_change=lambda _owner, value: changes.append(value))
+        y = binding.BindableProperty()
+
+        def __init__(self) -> None:
+            self.x = 0.0
+            self.y = 0.0
+
+    model = Model()
+    plain = {'z': 0.0}
+
+    @ui.page('/')
+    def page():
+        inp = ui.input().bind_value(model, 'x')
+        binding.bind_to(inp, 'value', model, 'y')
+        binding.bind_from(model, 'x', plain, 'z')
+        ui.button('Set NaN', on_click=lambda: setattr(model, 'x', float('nan')))
+
+    await user.open('/')
+    inp = user.find(ui.input).elements.pop()
+
+    user.find('Set NaN').click()
+    assert math.isnan(model.x)
+    assert math.isnan(inp.value)
+    assert math.isnan(model.y)
+    assert len(changes) == 1
+
+    # Assigning a fresh NaN or running active-link refresh should be a no-op
+    model.x = float('nan')
+    plain['z'] = float('nan')
+    binding._refresh_step()  # pylint: disable=protected-access
+    assert len(changes) == 1
+
+    # Updating back to a regular float still propagates
+    model.x = 1.5
+    assert inp.value == 1.5
+    assert model.y == 1.5
+    assert len(changes) == 2
