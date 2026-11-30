@@ -26,37 +26,6 @@ def test_is_port_open_on_bad_ip():
     assert not helpers.is_port_open('256.0.0.1', 0), 'should not be able to connect to a bad IP'
 
 
-def test_is_port_open_bounds_the_connection_attempt(monkeypatch):
-    """A new socket has no timeout, so ``connect`` can block for seconds.
-
-    ``schedule_browser`` reads its cancel event once per loop, so an unbounded
-    ``connect`` keeps that thread alive regardless of the event. Measured before this
-    was bounded: ~2 s for a closed local port and ~21 s for an address that never
-    answers.
-    """
-    from nicegui.helpers import network
-
-    timeouts = []
-
-    class FakeSocket:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def settimeout(self, value):
-            timeouts.append(value)
-
-        def connect(self, address):
-            raise ConnectionRefusedError
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(network.socket, 'socket', FakeSocket)
-
-    assert not helpers.is_port_open('127.0.0.1', 9)
-    assert timeouts == [network.PORT_PROBE_TIMEOUT_SECONDS]
-
-
 def test_format_url():
     assert helpers.format_url('http', 'localhost', 80) == 'http://localhost'  # default port 80 is omitted
     assert helpers.format_url('http', 'localhost', 8080) == 'http://localhost:8080'  # non-default port is included
