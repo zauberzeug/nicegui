@@ -4,20 +4,23 @@ import time
 import webbrowser
 from pathlib import Path
 
+import pytest
+
 from nicegui import helpers
 
 TEST_DIR = Path(__file__).parent
 
 
-def test_is_port_open():
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        sock.bind(('127.0.0.1', 0))  # port = 0 => the OS chooses a port for us
+@pytest.mark.parametrize('family, address', [(socket.AF_INET, '127.0.0.1'), (socket.AF_INET6, '::1')])
+def test_is_port_open(family: socket.AddressFamily, address: str):
+    with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
+        sock.bind((address, 0))  # port = 0 => the OS chooses a port for us
         sock.listen(1)
-        host, port = sock.getsockname()
+        host, port = sock.getsockname()[:2]
     assert not helpers.is_port_open(host, port), 'after closing the socket, the port should be free'
 
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        sock.bind(('127.0.0.1', port))
+    with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
+        sock.bind((address, port))
         sock.listen(1)
         assert helpers.is_port_open(host, port), 'after opening the socket, the port should be detected'
 

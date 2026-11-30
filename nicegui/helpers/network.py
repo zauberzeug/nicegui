@@ -9,17 +9,11 @@ from starlette.requests import Request
 
 def is_port_open(host: str, port: int) -> bool:
     """Check if the port is open by checking if a TCP connection can be established."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        sock.connect((host, port))
-    except (ConnectionRefusedError, TimeoutError):
+        with socket.create_connection((host, port)):
+            return True
+    except OSError:
         return False
-    except Exception:
-        return False
-    else:
-        return True
-    finally:
-        sock.close()
 
 
 def find_free_port() -> int:
@@ -30,6 +24,11 @@ def find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(('0.0.0.0', 0))
         return sock.getsockname()[1]
+
+
+def loopback_host(host: str) -> str:
+    """Map a wildcard address the server listens on to the loopback address of the same family."""
+    return {'0.0.0.0': '127.0.0.1', '::': '::1'}.get(host, host)
 
 
 def format_url(protocol: str, host: str, port: int) -> str:
@@ -68,7 +67,7 @@ def schedule_browser(protocol: str, host: str, port: int, path: str) -> tuple[th
             time.sleep(0.1)
         webbrowser.open(f'{format_url(protocol, host, port)}/{path.lstrip("/")}')
 
-    host = host if host != '0.0.0.0' else '127.0.0.1'
+    host = loopback_host(host)
     thread = threading.Thread(target=in_thread, args=(protocol, host, port, path), daemon=True)
     thread.start()
     return thread, cancel

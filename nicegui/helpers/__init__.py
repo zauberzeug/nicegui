@@ -11,7 +11,7 @@ from .functions import (
     normalize_lifecycle_handler,
     should_await,
 )
-from .network import find_free_port, format_url, get_forwarded_prefix, is_port_open, schedule_browser
+from .network import find_free_port, format_url, get_forwarded_prefix, is_port_open, loopback_host, schedule_browser
 from .strings import camel_to_title_case, event_type_to_camel_case, kebab_to_camel_case, remove_indentation
 from .warnings import warn_once
 
@@ -31,6 +31,7 @@ __all__ = [
     'is_pytest',
     'is_user_simulation',
     'kebab_to_camel_case',
+    'loopback_host',
     'normalize_lifecycle_handler',
     'pandas_to_records',
     'polars_to_records',
