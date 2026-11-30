@@ -97,10 +97,12 @@ class User:
                 for rule, result in self.javascript_rules.items():
                     match = rule.match(data['code'])
                     if match:
-                        self._client.handle_javascript_response({
-                            'request_id': data['request_id'],
-                            'result': result(match),
-                        })
+                        response = result(match)
+                        if 'request_id' in data:  # un-awaited calls expect no response
+                            self._client.handle_javascript_response({
+                                'request_id': data['request_id'],
+                                'result': response,
+                            })
 
         outbox.enqueue_message = simulated_enqueue_message  # type: ignore[method-assign]
         outbox._emit = simulated_emit  # type: ignore[method-assign]

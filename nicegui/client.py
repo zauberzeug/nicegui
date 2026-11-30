@@ -107,6 +107,7 @@ class Client:
 
         self.elements: dict[int, Element] = {}
         self.next_element_id: int = 0
+        self.next_listener_id: int = 0
         self._waiting_for_connection = asyncio.Event()
         self._waiting_for_disconnect = asyncio.Event()
         self._connected = asyncio.Event()
@@ -341,6 +342,7 @@ class Client:
 
     def download(self, src: str | bytes, filename: str | None = None, media_type: str = '') -> None:
         """Download a file from a given URL or raw bytes."""
+        # NOTE: this is the only message that may carry bytes, so it must not be listed in `_EVENTS_WITHOUT_BYTES`
         self.outbox.enqueue_message('download', {'src': src, 'filename': filename, 'media_type': media_type}, self.id)
 
     def on_connect(self, handler: Callable) -> None:
