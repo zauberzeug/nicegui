@@ -136,6 +136,7 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
         self._match = match
         self.has_404 = match is None
         if self.has_404 and self._404_enabled:
+            self._cancel_active_tasks()  # a builder still running would add its content below the 404 message
             with self.clear():
                 self._render_404()
 

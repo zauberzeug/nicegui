@@ -1336,6 +1336,25 @@ def test_http_404_on_initial_request_with_async_sub_page_builder(screen: Screen)
     screen.should_contain('404: sub page /bad_path not found')
 
 
+async def test_404_for_remaining_path_stops_async_sub_page_builder(user: User):
+    async def slow():
+        ui.label('early content')
+        await asyncio.sleep(0.2)
+        ui.label('late content')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go', '/slow/unknown')
+        ui.sub_pages({'/': lambda: ui.label('home'), '/slow': slow})
+
+    await user.open('/')
+    user.find('Go').click()
+    await user.should_see('404: sub page /slow/unknown not found')
+    await asyncio.sleep(0.5)
+    await user.should_not_see('late content')
+
+
 def test_http_404_with_root_function_and_sub_pages(screen: Screen):
     def root():
         ui.sub_pages({'/': lambda: ui.label('Home')})
