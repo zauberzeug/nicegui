@@ -1,5 +1,6 @@
 import asyncio
 import gc
+from unittest.mock import patch
 
 import httpx2
 import pytest
@@ -290,3 +291,49 @@ async def test_no_error_when_timer_is_deleted_while_waiting_for_connection(user:
     gc.collect()
     await asyncio.sleep(0.3)
     # no assertion needed: the user fixture fails the test if the woken timer raises and logs an ERROR
+
+
+async def test_timer_keeps_its_interval_across_a_wall_clock_jump(user: User) -> None:
+    """The sleep is `interval - elapsed`, so elapsed time must not follow the wall clock.
+
+    A backwards correction makes it negative and the timer sleeps out the whole jump.
+    The fake below reports a wall clock that jumps back 10 s while monotonic time stands
+    still, so the old code sleeps ~10 s and never ticks within this test.
+    """
+    import time as real_time
+
+    class JumpedBackClock:
+        """Wall clock stepping back one second per read; monotonic time standing still."""
+
+        def __init__(self) -> None:
+            self._wall = 1000.0
+
+        def time(self) -> float:
+            self._wall -= 10.0
+            return self._wall
+
+        def monotonic(self) -> float:
+            return 1000.0
+
+        def __getattr__(self, name: str):
+            return getattr(real_time, name)
+
+    ticks: list[None] = []
+
+    @ui.page('/')
+    def page():
+        def tick() -> None:
+            ticks.append(None)
+
+        # Not immediate: the first callback has to come from the computed sleep, which is
+        # where the jumped clock is used.
+        ui.timer(0.05, tick, immediate=False)
+
+    with patch('nicegui.timer.time', JumpedBackClock()):
+        await user.open('/')
+        for _ in range(50):
+            if len(ticks) >= 2:
+                break
+            await asyncio.sleep(0.02)
+
+    assert len(ticks) >= 2, 'the timer has to keep firing even though the wall clock jumped back'
