@@ -227,7 +227,7 @@ def _split_picklable(config: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
     return picklable, dropped
 
 
-def find_open_port(start_port: int = 8000, end_port: int = 8999, *, host: str = 'localhost') -> int:
+def find_open_port(start_port: int = 8000, end_port: int = 8999, *, host: str = '127.0.0.1') -> int:
     """Reliably find an open port in a given range.
 
     This function will actually try to open the port to ensure no firewall blocks it.
