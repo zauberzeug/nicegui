@@ -135,6 +135,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
 
     @format.setter
     def format(self, value: str | None) -> None:
+        if self._format == value:
+            return
         self._format = value
         self._props[self.VALUE_PROP] = self._value_to_model_value(self.value)
 
