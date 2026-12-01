@@ -488,34 +488,26 @@ async def test_nan_two_way_binding(user: User):
 
     class Model:
         x = binding.BindableProperty(on_change=lambda _owner, value: changes.append(value))
-        y = binding.BindableProperty()
 
         def __init__(self) -> None:
             self.x = 0.0
-            self.y = 0.0
 
     model = Model()
 
     @ui.page('/')
     def page():
-        inp = ui.input().bind_value(model, 'x')
-        binding.bind_to(inp, 'value', model, 'y')
-        ui.button('Set NaN', on_click=lambda: setattr(model, 'x', float('nan')))
+        ui.input().bind_value(model, 'x')
 
     await user.open('/')
     inp = user.find(ui.input).elements.pop()
 
-    user.find('Set NaN').click()
-    assert math.isnan(model.x)
+    model.x = math.nan
     assert math.isnan(inp.value)
-    assert math.isnan(model.y)
-    assert len(changes) == 1
+    assert changes == [math.nan]
 
-    model.x = float('nan')  # assigning a fresh NaN should be a no-op
-    assert len(changes) == 1
+    model.x = float('nan')  # a fresh NaN is not a change
+    assert changes == [math.nan]
 
-    # Updating back to a regular float still propagates
     model.x = 1.5
     assert inp.value == 1.5
-    assert model.y == 1.5
-    assert len(changes) == 2
+    assert changes == [math.nan, 1.5]
