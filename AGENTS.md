@@ -43,6 +43,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#before-submitting-a-pull-request) for deta
 
 Always use the repository's PR template ([`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)) with its **Motivation**, **Implementation**, and **Progress** sections.
 Do not invent alternative formats like "Summary" or "Test plan".
+In the **Progress** checklist, replace each `[a | b]` placeholder with the one option that applies before ticking the box.
 
 ## Reviewing Pull Requests
 
