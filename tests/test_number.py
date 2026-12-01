@@ -1,3 +1,5 @@
+import math
+
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -189,6 +191,32 @@ def test_none_values(screen: Screen):
     screen.should_contain_input('1')
     screen.should_contain('model: 1')
     screen.should_contain('event: 1')
+
+
+async def test_non_finite_values(user: User):
+    number = None
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number(value=1)
+
+    await user.open('/')
+
+    number.value = float('nan')
+    assert math.isnan(number.value)
+
+    number.value = float('inf')
+    assert number.value == float('inf')
+
+    number.value = float('-inf')
+    assert number.value == float('-inf')
+
+    number.value = 7
+    assert number.value == 7
+
+    number.sanitize()
+    assert number.value == 7
 
 
 def test_prefix_and_suffix(screen: Screen):
