@@ -19,7 +19,7 @@ async def list_of_users() -> None:
             with ui.row().classes('items-center'):
                 ui.input('Name', on_change=user.save) \
                     .bind_value(user, 'name').on('blur', list_of_users.refresh)
-                ui.number('Age', on_change=user.save, format='%.0f') \
+                ui.number('Age', on_change=user.save, format='%.0f', precision=0) \
                     .bind_value(user, 'age').on('blur', list_of_users.refresh).classes('w-20')
                 ui.button(icon='delete', on_click=lambda u=user: delete(u)).props('flat')
 
@@ -35,7 +35,7 @@ async def index():
     with ui.column().classes('mx-auto'):
         with ui.row().classes('w-full items-center px-4'):
             name = ui.input(label='Name')
-            age = ui.number(label='Age', format='%.0f').classes('w-20')
+            age = ui.number(label='Age', format='%.0f', precision=0).classes('w-20')
             ui.button(on_click=create, icon='add').props('flat').classes('ml-auto')
         await list_of_users()
 

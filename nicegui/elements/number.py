@@ -44,7 +44,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         :param step: the step size for the stepper buttons
         :param prefix: a prefix to prepend to the displayed value
         :param suffix: a suffix to append to the displayed value
-        :param format: a string like "%.2f" to format the displayed value
+        :param format: a string like "%.2f" to format the displayed value (the value itself is not rounded, use ``precision`` for that)
         :param on_change: callback to execute when the value changes
         :param validation: dictionary of validation rules or a callable that returns an optional error message (default: None for no validation)
         """
