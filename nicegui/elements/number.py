@@ -141,7 +141,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         value = min(value, self.max)
         if self.precision is not None:
             value = float(round(value, self.precision))
-        self.value = float(self.format % value) if self.format else value
+        self.value = value
         self.update()
 
     def _event_args_to_value(self, e: GenericEventArguments) -> float | None:

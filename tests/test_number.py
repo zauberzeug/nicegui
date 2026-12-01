@@ -209,3 +209,34 @@ def test_prefix_and_suffix(screen: Screen):
     screen.click('Change')
     screen.should_contain('NewPrefix')
     screen.should_contain('NewSuffix')
+
+
+async def test_format_does_not_overwrite_value_on_sanitize(user: User):
+    number = None
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number(value=0.5, min=0.4, format='%.0f')
+
+    await user.open('/')
+    assert number is not None
+    assert number.value == 0.5
+    assert number.out_of_limits is False
+    assert number._props['model-value'] == '0'  # pylint: disable=protected-access
+
+    number.sanitize()
+    assert number.value == 0.5
+    assert number.out_of_limits is False
+    assert number._props['model-value'] == '0'  # pylint: disable=protected-access
+
+    number.min = 0.45
+    assert number.value == 0.5
+    assert number.out_of_limits is False
+    assert number._props['model-value'] == '0'  # pylint: disable=protected-access
+
+    number.value = 1.234
+    number.format = '%.1f'
+    number.precision = 2
+    assert number.value == 1.23
+    assert number._props['model-value'] == '1.2'  # pylint: disable=protected-access
