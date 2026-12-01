@@ -11,20 +11,25 @@ jobs:
           - name: pre-commit
             command: pre-commit run --all-files
           - name: mypy
-            command: mypy ./nicegui
+            command: mypy ./nicegui ./_nicegui_worker.py
           - name: pylint
-            command: pylint ./nicegui
+            command: pylint ./nicegui ./_nicegui_worker.py
       fail-fast: false
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
       - name: Install Python
-        run: uv python install 3.10
+        run: uv python install 3.11
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --python 3.11
       - name: ${{ matrix.target.name }}
         run: uv run ${{ matrix.target.command }}

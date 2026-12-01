@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 import mimetypes
 import multiprocessing
 import sys
@@ -22,7 +21,7 @@ from .error import error_content
 from .json import NiceGUIJSONResponse
 from .logging import log
 from .page import page
-from .page_arguments import PageArguments
+from .page_arguments import PageArguments, builder_annotations
 from .staticfiles import CacheControlledStaticFiles
 from .version import __version__
 
@@ -30,8 +29,10 @@ from .version import __version__
 @asynccontextmanager
 async def _lifespan(_: App):
     await _startup()
-    yield
-    await _shutdown()
+    try:
+        yield
+    finally:
+        await _shutdown()
 
 
 class SocketIoApp(socketio.ASGIApp):
@@ -47,9 +48,34 @@ class SocketIoApp(socketio.ASGIApp):
         return await super().__call__(scope, receive, send)
 
 
+# NOTE: message types that NiceGUI emits without bytes (see `Client` and `Outbox`); `download` may carry bytes;
+# a message type missing here is only searched for bytes, which costs performance but nothing else
+_EVENTS_WITHOUT_BYTES = frozenset({'update', 'load_js_components', 'run_javascript', 'open', 'notify'})
+
+
+class _Packet(socketio.packet.Packet):
+    """Socket.IO packet that skips the search for bytes in NiceGUI's own messages without bytes.
+
+    NiceGUI sends bytes only with ``download`` messages; its other messages must be JSON-serializable anyway.
+    Skipping the recursive search through them makes emitting large element updates considerably cheaper.
+    Event data has the form ``[event_name, *args]`` as defined by the Socket.IO protocol.
+    The check only looks at the event name, so events and acks emitted by user code under one of these names
+    are skipped as well and must not carry bytes;
+    any other data is checked by the original implementation.
+    """
+
+    @classmethod
+    def data_is_binary(cls, data: Any, *args: Any, **kwargs: Any) -> bool:
+        if isinstance(data, list) and data and isinstance(data[0], str) and data[0] in _EVENTS_WITHOUT_BYTES:
+            return False
+        # call the base class explicitly, so that its recursion into nested lists does not end up here again
+        return socketio.packet.Packet.data_is_binary(data, *args, **kwargs)
+
+
 core.app = app = App(default_response_class=NiceGUIJSONResponse, lifespan=_lifespan)
 core.app.storage.general.initialize_sync()
-core.sio = sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins='*', json=json)  # custom orjson wrapper
+core.sio = sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins='*',
+                                      serializer=_Packet, json=json)  # custom orjson wrapper
 sio_app = SocketIoApp(socketio_server=sio, socketio_path='/socket.io')
 app.mount('/_nicegui_ws/', sio_app)
 
@@ -139,7 +165,7 @@ async def _startup() -> None:
     sio.eio.ping_timeout = max(app.config.reconnect_timeout * 0.4, 2)
     if core.app.config.favicon:
         if helpers.is_file(core.app.config.favicon):
-            app.add_route('/favicon.ico', lambda _: FileResponse(core.app.config.favicon))  # type: ignore
+            app.add_route('/favicon.ico', lambda _: FileResponse(core.app.config.favicon))  # type: ignore[arg-type]
         else:
             app.add_route('/favicon.ico', lambda _: favicon.get_favicon_response())
     else:
@@ -155,8 +181,10 @@ async def _shutdown() -> None:
     if app.native.main_window:
         app.native.main_window.signal_server_shutdown()
     air.disconnect()
-    await app.stop()
-    run.tear_down()
+    try:
+        await app.stop()
+    finally:
+        run.tear_down()
 
 
 @app.exception_handler(404)
@@ -171,9 +199,9 @@ async def _exception_handler_404(request: Request, exception: Exception) -> Resp
         kwargs = {
             name: PageArguments._convert_parameter(  # pylint: disable=protected-access
                 request.query_params[name],
-                param.annotation,
+                annotation,
             )
-            for name, param in inspect.signature(root).parameters.items()
+            for name, annotation in builder_annotations(root).items()
             if name in request.query_params and name != 'request'
         }
         return await page('')._wrap(root)(request=request, **kwargs)  # pylint: disable=protected-access
@@ -205,29 +233,25 @@ async def _on_handshake(sid: str, data: dict[str, Any]) -> bool:
     client = Client.instances.get(data['client_id'])
     if not client:
         return False
-    if data.get('old_tab_id'):
-        app.storage.copy_tab(data['old_tab_id'], data['tab_id'])
-    client.tab_id = data['tab_id']
-    if sid.startswith('test-'):
+    is_test = sid.startswith('test-')
+    environ = None if is_test else sio.get_environ(sid)
+    if not client.accept_handshake(sid, data['tab_id'], environ):
+        return False
+    if is_test:
         client.environ = {'asgi.scope': {'description': 'test client', 'type': 'test'}}
     else:
-        client.environ = sio.get_environ(sid)
+        client.environ = environ
         await sio.enter_room(sid, client.id)
-    client.handle_handshake(sid, data['document_id'],
-                            int(data['next_message_id']) if 'next_message_id' in data else None)
-    assert client.tab_id is not None
-    await core.app.storage._create_tab_storage(client.tab_id)  # pylint: disable=protected-access
+    await client.handle_handshake(sid, data['tab_id'], data.get('old_tab_id'),
+                                  data['document_id'], data.get('next_message_id'))
     return True
 
 
 @sio.on('disconnect')
 def _on_disconnect(sid: str) -> None:
-    query_bytes: bytearray = sio.get_environ(sid)['asgi.scope']['query_string']
-    query = urllib.parse.parse_qs(query_bytes.decode())
-    client_id = query['client_id'][0]
-    client = Client.instances.get(client_id)
-    if client:
-        client.handle_disconnect(sid)
+    for room in sio.rooms(sid):  # the handshake put the socket in a room named after its client
+        if client := Client.instances.get(room):
+            client.handle_disconnect(sid)
 
 
 @sio.on('event')

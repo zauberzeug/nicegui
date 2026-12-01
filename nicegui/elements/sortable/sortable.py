@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Any, Self
 
 from ...element import Element
 from ...events import Handler, SortableEventArguments, handle_event
@@ -28,6 +26,8 @@ class Sortable(Element, component='sortable.js', esm={'nicegui-sortable': 'dist'
         super().__init__()
         self._element = element
         self._props['element-id'] = element.html_id
+        # re-bind after (re-)mount
+        element.on('vnodeMounted', js_handler=f'() => mounted_app?.$refs.r{self.id}?.bind()')
         self._props['options'] = {
             'animation': animation * 1000,
             'ghostClass': ghost_class,
@@ -65,7 +65,9 @@ class Sortable(Element, component='sortable.js', esm={'nicegui-sortable': 'dist'
 
     @animation.setter
     def animation(self, value: float) -> None:
-        self._props['options']['animation'] = value * 1000
+        animation = value * 1000
+        if self._props['options'].get('animation') != animation:
+            self._props['options']['animation'] = animation
 
     @property
     def handle(self) -> str | None:
