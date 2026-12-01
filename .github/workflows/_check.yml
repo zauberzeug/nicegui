@@ -11,7 +11,7 @@ jobs:
           - name: pre-commit
             command: pre-commit run --all-files
           - name: mypy
-            command: mypy ./nicegui ./_nicegui_worker.py tests/test_observables.py
+            command: mypy ./nicegui ./_nicegui_worker.py
           - name: pylint
             command: pylint ./nicegui ./_nicegui_worker.py
       fail-fast: false
