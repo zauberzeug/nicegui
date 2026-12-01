@@ -136,7 +136,10 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
         if task.cancelled() or self.is_deleted or self._active_tasks or self._error_rendered \
                 or not (self.has_404 and self._404_enabled):
             return
-        for element in list(self.default_slot.children):  # the 404 stood: drop what the builder left below it
+        children = list(self.default_slot.children)
+        if not self._404_elements or any(element not in children for element in self._404_elements):
+            return  # the 404 is gone (e.g. the container was cleared), so there is nothing to protect
+        for element in children:  # the 404 stood: drop what the builder left below it
             if element not in self._404_elements:
                 element.delete()
 
