@@ -113,7 +113,6 @@ class Outbox:
                         coros.append(self._emit((client.id, 'update', data)))
 
                 coros.extend(self._emit(message) for message in messages)
-                messages.clear()
 
                 for coro in coros:
                     try:
@@ -141,7 +140,9 @@ class Outbox:
             try:
                 data[element_id] = element._to_dict()  # pylint: disable=protected-access
             except Exception as e:
-                core.app.handle_exception(e)
+                e.add_note(f'The update of {element.tag} #{element_id} is dropped until the element is updated again.')
+                with self.client.content:  # so that page-level handlers run and handlers have a UI context
+                    core.app.handle_exception(e)
                 failed = True
                 continue
             if isinstance((component := element.component), JsComponent) and component.name not in self._loaded_components:

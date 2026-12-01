@@ -42,9 +42,9 @@ def test_bad_table_update_does_not_block_other_updates(screen: Screen):
 
         def show_error():
             status.set_text('Table update failed')
-            status.client.run_javascript(f'document.title = getHtmlElement({status.id}).textContent')
+            ui.run_javascript(f'document.title = getHtmlElement({status.id}).textContent')
 
-        app.on_exception(show_error)
+        ui.on_exception(show_error)
         ui.button('Break table', on_click=update_with_bad_row)
         ui.button('Update label', on_click=lambda: label.set_text('Later label update'))
         ui.button('Repair table', on_click=lambda: table.update_rows([{'item': 'Repaired row'}]))
