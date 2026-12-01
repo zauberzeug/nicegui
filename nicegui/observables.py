@@ -5,13 +5,12 @@ import time
 import weakref
 from collections.abc import Callable, Collection, Iterable
 from collections.abc import Set as AbstractSet
-from types import EllipsisType
 from typing import TYPE_CHECKING, Self, SupportsIndex, TypeVar, cast, overload
 
 from . import core, events, helpers
 
 if TYPE_CHECKING:
-    from _typeshed import SupportsKeysAndGetItem, SupportsRichComparison
+    from _typeshed import SupportsKeysAndGetItem, SupportsRichComparison, SupportsRichComparisonT
 
 _T = TypeVar('_T')
 _T2 = TypeVar('_T2')
@@ -19,6 +18,8 @@ _KT = TypeVar('_KT')
 _VT = TypeVar('_VT')
 _KT2 = TypeVar('_KT2')
 _VT2 = TypeVar('_VT2')
+
+_MISSING = object()
 
 
 class ObservableCollection(abc.ABC):  # noqa: B024
@@ -175,11 +176,23 @@ class ObservableDict(ObservableCollection, dict[_KT, _VT]):
         for key, value in self.items():
             super().__setitem__(key, self._observe(value))
 
-    def pop(self, k: object, d: _T | EllipsisType = ...) -> _VT | _T:
+    @overload
+    def pop(self, k: _KT, /) -> _VT:
+        ...
+
+    @overload
+    def pop(self, k: _KT, d: _VT, /) -> _VT:
+        ...
+
+    @overload
+    def pop(self, k: _KT, d: _T, /) -> _VT | _T:
+        ...
+
+    def pop(self, k: _KT, d: object = _MISSING, /) -> object:
         try:
-            item = super().pop(cast(_KT, k))
+            item = super().pop(k)
         except KeyError:  # nothing was removed, so skip _unobserve/_handle_change below
-            if d is ...:
+            if d is _MISSING:
                 raise
             return d
         self._unobserve(item)
@@ -192,7 +205,27 @@ class ObservableDict(ObservableCollection, dict[_KT, _VT]):
         self._handle_change()
         return item
 
-    def update(self, m: SupportsKeysAndGetItem[_KT, _VT] | Iterable[tuple[_KT, _VT]] = (), /, **kwargs: _VT) -> None:
+    @overload
+    def update(self, m: SupportsKeysAndGetItem[_KT, _VT], /) -> None:
+        ...
+
+    @overload
+    def update(self: ObservableDict[str, _VT], m: SupportsKeysAndGetItem[str, _VT], /, **kwargs: _VT) -> None:
+        ...
+
+    @overload
+    def update(self, m: Iterable[tuple[_KT, _VT]], /) -> None:
+        ...
+
+    @overload
+    def update(self: ObservableDict[str, _VT], m: Iterable[tuple[str, _VT]], /, **kwargs: _VT) -> None:
+        ...
+
+    @overload
+    def update(self: ObservableDict[str, _VT], /, **kwargs: _VT) -> None:
+        ...
+
+    def update(self, m: SupportsKeysAndGetItem | Iterable[tuple] = (), /, **kwargs: object) -> None:
         new_items = cast(dict[_KT, _VT], dict(m, **kwargs))
         if not new_items:
             return
@@ -286,7 +319,15 @@ class ObservableList(ObservableCollection, list[_T]):
         self._unobserve(*items)
         self._handle_change()
 
-    def sort(self, key: Callable[[_T], SupportsRichComparison] | None = None, reverse: bool = False) -> None:
+    @overload
+    def sort(self: ObservableList[SupportsRichComparisonT], *, key: None = None, reverse: bool = False) -> None:
+        ...
+
+    @overload
+    def sort(self, *, key: Callable[[_T], SupportsRichComparison], reverse: bool = False) -> None:
+        ...
+
+    def sort(self, *, key: Callable[[_T], SupportsRichComparison] | None = None, reverse: bool = False) -> None:
         super().sort(key=key, reverse=reverse)
         self._handle_change()
 
@@ -300,7 +341,15 @@ class ObservableList(ObservableCollection, list[_T]):
         self._unobserve(*items)
         self._handle_change()
 
-    def __setitem__(self, key: SupportsIndex | slice[SupportsIndex | None], value: _T | Iterable[_T]) -> None:
+    @overload
+    def __setitem__(self, key: SupportsIndex, value: _T, /) -> None:
+        ...
+
+    @overload
+    def __setitem__(self, key: slice[SupportsIndex | None], value: Iterable[_T], /) -> None:
+        ...
+
+    def __setitem__(self, key: SupportsIndex | slice[SupportsIndex | None], value: _T | Iterable[_T], /) -> None:
         if isinstance(key, slice):
             old_items = self[key]
             super().__setitem__(key, [self._observe(item) for item in cast(Iterable[_T], value)])
