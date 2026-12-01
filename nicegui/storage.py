@@ -96,7 +96,7 @@ class Storage:
     def __init__(self) -> None:
         self._general = Storage._create_persistent_dict(GENERAL_ID)
         self._users: dict[str, PersistentDict] = {}
-        self._tabs: dict[str, ObservableDict] = {}
+        self._tabs: dict[str, ObservableDict[str, Any]] = {}
         self._user_creations: dict[str, asyncio.Event] = {}
         self._tab_creations: dict[str, asyncio.Event] = {}
         self._active_request_sessions: Counter[str] = Counter()
@@ -173,7 +173,7 @@ class Storage:
         return self._general
 
     @property
-    def client(self) -> ObservableDict:
+    def client(self) -> ObservableDict[str, Any]:
         """A volatile storage that is only kept during the current connection to the client.
 
         Like ``app.storage.tab``, data is unique per browser tab but is even more volatile as it is already discarded
@@ -182,7 +182,7 @@ class Storage:
         return context.client.storage
 
     @property
-    def tab(self) -> observables.ObservableDict:
+    def tab(self) -> observables.ObservableDict[str, Any]:
         """A volatile storage that is only kept during the current tab session."""
         client = context.client
         if not client.has_socket_connection:
