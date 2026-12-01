@@ -3,6 +3,7 @@ import copy
 import gc
 import pickle
 import weakref
+from typing import Any
 
 import pytest
 
@@ -115,7 +116,7 @@ def test_observable_set():
 
 def test_nested_observables():
     reset_counter()
-    data = ObservableDict({
+    data: ObservableDict[str, Any] = ObservableDict({
         'a': 1,
         'b': [1, 2, 3, {'x': 1, 'y': 2, 'z': 3}],
         'c': {'x': 1, 'y': 2, 'z': 3, 't': [1, 2, 3]},
@@ -123,15 +124,15 @@ def test_nested_observables():
     }, on_change=increment_counter)
     data['a'] = 42
     assert count == 1
-    data['b'].append(4)  # type: ignore[attr-defined]
+    data['b'].append(4)
     assert count == 2
-    data['b'][3].update(t=4)  # type: ignore[index]
+    data['b'][3].update(t=4)
     assert count == 3
-    data['c']['x'] = 2  # type: ignore[index]
+    data['c']['x'] = 2
     assert count == 4
-    data['c']['t'].append(4)  # type: ignore[index]
+    data['c']['t'].append(4)
     assert count == 5
-    data['d'].add(4)  # type: ignore[attr-defined]
+    data['d'].add(4)
     assert count == 6
 
 

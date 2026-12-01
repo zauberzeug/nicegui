@@ -150,7 +150,7 @@ class ObservableCollection(abc.ABC):  # noqa: B024
             if id(item) not in contained_ids:
                 item._unregister_observer(self)  # pylint: disable=protected-access
 
-    def __reduce__(self) -> tuple[type[Self], tuple]:
+    def __reduce__(self) -> tuple[type[ObservableCollection], tuple]:
         # reconstruct from plain contents so that the observer wiring (weak references, which are not picklable)
         # is rebuilt by __init__ instead of being pickled; a freshly loaded tree has no observers yet.
         # copy.copy and copy.deepcopy use this as well, so copies are detached from the original's parent.
@@ -226,7 +226,7 @@ class ObservableDict(ObservableCollection, dict[_KT, _VT]):
         ...
 
     def update(self, m: SupportsKeysAndGetItem | Iterable[tuple] = (), /, **kwargs: object) -> None:
-        new_items = cast(dict[_KT, _VT], dict(m, **kwargs))
+        new_items = cast('dict[_KT, _VT]', dict(m, **kwargs))
         if not new_items:
             return
         old_values = [self[key] for key in new_items if key in self]
@@ -241,29 +241,29 @@ class ObservableDict(ObservableCollection, dict[_KT, _VT]):
         self._handle_change()
 
     @overload
-    def setdefault(self: ObservableDict[_KT, _T | None], __key: _KT, __default: None = None) -> _T | None:
+    def setdefault(self: ObservableDict[_KT, _T | None], key: _KT, default: None = None, /) -> _T | None:
         ...
 
     @overload
-    def setdefault(self, __key: _KT, __default: _VT) -> _VT:
+    def setdefault(self, key: _KT, default: _VT, /) -> _VT:
         ...
 
-    def setdefault(self, __key: _KT, __default: _VT | None = None) -> object:
-        if __key in self:
-            return super().__getitem__(__key)
-        item = super().setdefault(__key, self._observe(cast(_VT, __default)))
+    def setdefault(self, key: _KT, default: _VT | None = None, /) -> object:
+        if key in self:
+            return super().__getitem__(key)
+        item = super().setdefault(key, self._observe(cast(_VT, default)))
         self._handle_change()
         return item
 
-    def __setitem__(self, __key: _KT, __value: _VT) -> None:
-        old_value = self.get(__key)
-        super().__setitem__(__key, self._observe(__value))
+    def __setitem__(self, key: _KT, value: _VT, /) -> None:
+        old_value = self.get(key)
+        super().__setitem__(key, self._observe(value))
         self._unobserve(old_value)
         self._handle_change()
 
-    def __delitem__(self, __key: _KT) -> None:
-        item = self[__key]
-        super().__delitem__(__key)
+    def __delitem__(self, key: _KT, /) -> None:
+        item = self[key]
+        super().__delitem__(key)
         self._unobserve(item)
         self._handle_change()
 
@@ -352,7 +352,7 @@ class ObservableList(ObservableCollection, list[_T]):
     def __setitem__(self, key: SupportsIndex | slice[SupportsIndex | None], value: _T | Iterable[_T], /) -> None:
         if isinstance(key, slice):
             old_items = self[key]
-            super().__setitem__(key, [self._observe(item) for item in cast(Iterable[_T], value)])
+            super().__setitem__(key, [self._observe(item) for item in cast('Iterable[_T]', value)])
             self._unobserve(*old_items)
         else:
             old_item = self[key]
