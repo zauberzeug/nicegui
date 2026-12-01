@@ -206,6 +206,7 @@ async def test_non_finite_values(user: User, format_: str | None):
 
     number.value = float('nan')
     assert math.isnan(number.value)
+    assert number.out_of_limits is False
     number.sanitize()
     assert math.isnan(number.value)
 

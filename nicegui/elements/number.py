@@ -131,7 +131,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         """Whether the current value is out of the allowed limits."""
         if self.value is None:
             return False
-        return not self.min <= self.value <= self.max
+        return self.value < self.min or self.value > self.max  # False for NaN, which has nothing to clamp
 
     def sanitize(self) -> None:
         """Sanitize the current value to be within the allowed limits."""
