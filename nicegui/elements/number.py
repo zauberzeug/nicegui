@@ -136,15 +136,15 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         """Sanitize the current value to be within the allowed limits."""
         if self.value is None:
             return
-        value = max(float(self.value), self.min)
+        value = float(self.value)
+        value = max(value, self.min)
         value = min(value, self.max)
         if self.precision is not None:
-            step = 10 ** -self.precision
             value = float(round(value, self.precision))
             if value < self.min:  # rounding crossed the lower limit: move inward by one grid step
-                value = float(round(value + step, self.precision))
+                value = float(round(value + 10 ** -self.precision, self.precision))
             elif value > self.max:
-                value = float(round(value - step, self.precision))
+                value = float(round(value - 10 ** -self.precision, self.precision))
         self.value = float(self.format % value) if self.format else value
         self.update()
 
