@@ -137,10 +137,10 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         if self.value is None:
             return
         value = float(self.value)
-        value = max(value, self.min)
-        value = min(value, self.max)
         if self.precision is not None:
             value = float(round(value, self.precision))
+        value = max(value, self.min)
+        value = min(value, self.max)
         self.value = float(self.format % value) if self.format else value
         self.update()
 

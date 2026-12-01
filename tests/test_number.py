@@ -55,6 +55,19 @@ def test_max_value(screen: Screen):
     screen.should_contain_input('10')
 
 
+def test_raising_the_minimum_keeps_the_value_above_it(screen: Screen):
+    @ui.page('/')
+    def page():
+        number = ui.number('Number', min=0, precision=0, value=0)
+        ui.button('Raise', on_click=lambda: setattr(number, 'min', 0.5))
+
+    screen.open('/')
+    screen.should_contain_input('0')
+
+    screen.click('Raise')
+    screen.should_contain_input('0.5')
+
+
 def test_clearable_number(screen: Screen):
     @ui.page('/')
     def page():
