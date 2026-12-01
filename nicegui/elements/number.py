@@ -138,6 +138,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         if self.value is None:
             return
         value = float(self.value)
+        # NOTE: NaN survives because max() and min() keep the first argument when no comparison is true
         value = max(value, self.min)
         value = min(value, self.max)
         if self.precision is not None:
