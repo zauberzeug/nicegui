@@ -467,7 +467,7 @@ class ObservableSet(ObservableCollection, set[_T]):
         return self
 
     def __sub__(self, other: AbstractSet[object]) -> set[_T]:
-        return super().__sub__(cast(AbstractSet, other))
+        return super().__sub__(other)
 
     def __isub__(self, other: AbstractSet[object]) -> Self:
         self.difference_update(other)
