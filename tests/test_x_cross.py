@@ -155,3 +155,33 @@ async def test_reconcile_show_404_false_keeps_builder_content(user: User):
     await asyncio.sleep(0.6)
     await user.should_see('early content')
     await user.should_see('late content')
+
+
+async def test_reconcile_stale_builder_callback_keeps_newer_error_page(user: User):
+    """An old builder's done-callback firing after navigation to an erroring page must not delete the 500."""
+    async def slow():
+        ui.label('early content')
+        await asyncio.sleep(0.1)
+
+    def broken():
+        raise Exception('test exception')  # pylint: disable=broad-exception-raised
+
+    holder = {}
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Slow', '/slow/deep')
+        ui.link('Broken', '/broken/deep')
+        holder['sub'] = ui.sub_pages({'/': lambda: ui.label('home'), '/slow': slow, '/broken': broken})
+
+    await open_any(user, '/')
+    user.find('Slow').click()
+    await user.should_see('404: sub page /slow/deep not found')
+    sub = holder['sub']
+    old_task = next(iter(sub._active_tasks))  # pylint: disable=protected-access
+    await asyncio.sleep(0.5)
+    user.find('Broken').click()
+    await user.should_see('500: sub page /broken/deep produced an error')
+    sub._handle_builder_done(old_task)  # pylint: disable=protected-access  # the stale callback arriving late
+    await user.should_see('500: sub page /broken/deep produced an error')
