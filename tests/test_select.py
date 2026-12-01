@@ -104,6 +104,25 @@ def test_set_options(screen:  Screen):
     screen.should_contain('6')
 
 
+def test_adding_an_existing_label_selects_that_option(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select({'a': 'A', 'b': 'B'}, new_value_mode='add-unique')
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.should_contain('value = None')
+
+    screen.find_by_class('q-select').click()
+    screen.find_by_tag('input').send_keys(Keys.BACKSPACE + 'A')
+    screen.wait(0.5)
+    screen.find_by_tag('input').click()
+    screen.wait(0.5)
+    screen.find_by_tag('input').send_keys(Keys.ENTER)
+
+    screen.should_contain('value = a')
+
+
 @pytest.mark.parametrize('option_dict', [False, True])
 @pytest.mark.parametrize('multiple', [False, True])
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle', None])

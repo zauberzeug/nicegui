@@ -173,6 +173,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                 if value not in self.options.values():
                     key = self._generate_key(value)
                     self.options[key] = value
+                else:
+                    key = next(k for k, label in self.options.items() if label == value)
             elif mode == 'toggle':
                 if value in self.options:
                     self.options.pop(value)
