@@ -191,24 +191,40 @@ def test_none_values(screen: Screen):
     screen.should_contain('event: 1')
 
 
-def test_prefix_suffix_and_format(screen: Screen):
+def test_prefix_and_suffix(screen: Screen):
     @ui.page('/')
     def page():
-        n = ui.number(value=3.14159, prefix='MyPrefix', suffix='MySuffix', format='%.2f')
+        n = ui.number(prefix='MyPrefix', suffix='MySuffix')
 
-        def change_prefix_suffix_and_format():
+        def change_prefix_suffix():
             n.prefix = 'NewPrefix'
             n.suffix = 'NewSuffix'
-            n.format = '%.4f'
 
-        ui.button('Change', on_click=change_prefix_suffix_and_format)
+        ui.button('Change', on_click=change_prefix_suffix)
 
     screen.open('/')
     screen.should_contain('MyPrefix')
     screen.should_contain('MySuffix')
-    screen.should_contain_input('3.14')
 
     screen.click('Change')
     screen.should_contain('NewPrefix')
     screen.should_contain('NewSuffix')
-    screen.should_contain_input('3.1416')
+
+
+def test_changing_format(screen: Screen):
+    @ui.page('/')
+    def page():
+        number = ui.number('Number', value=3.14159, format='%.2f')
+        ui.button('Four decimals', on_click=lambda: setattr(number, 'format', '%.4f'))
+        ui.button('No format', on_click=lambda: setattr(number, 'format', None))
+
+    screen.open('/')
+    screen.should_contain_input('3.14')
+
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Number"]')
+    element.send_keys(Keys.BACKSPACE * 10 + '3.1')
+    screen.click('Four decimals')
+    screen.should_contain_input('3.1000')
+
+    screen.click('No format')
+    screen.should_contain_input('3.1')
