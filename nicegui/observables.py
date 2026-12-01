@@ -5,13 +5,10 @@ import time
 import weakref
 from collections.abc import Callable, Collection, Iterable
 from collections.abc import Set as AbstractSet
-from copy import deepcopy
 from types import EllipsisType
-from typing import TYPE_CHECKING, SupportsIndex, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Self, SupportsIndex, TypeVar, cast, overload
 
-from typing_extensions import Self
-
-from . import events, helpers
+from . import core, events, helpers
 
 if TYPE_CHECKING:
     from _typeshed import SupportsKeysAndGetItem, SupportsRichComparison
@@ -25,6 +22,9 @@ _VT2 = TypeVar('_VT2')
 
 
 class ObservableCollection(abc.ABC):  # noqa: B024
+    # pylint: disable=assigning-non-slot
+    if not TYPE_CHECKING:  # hidden from mypy, which would otherwise reject the attribute assignments in __init__
+        __slots__ = ()  # non-empty slots would conflict with dict/list/set; the concrete subclasses declare them
 
     def __init__(self, *,
                  factory: Callable,
@@ -32,12 +32,13 @@ class ObservableCollection(abc.ABC):  # noqa: B024
                  on_change: Callable | None,
                  _parent: ObservableCollection | None,
                  ) -> None:
-        super().__init__(factory() if data is None else data)  # type: ignore
+        super().__init__(factory() if data is None else data)  # type: ignore[call-arg]
         self._parent = _parent
         self.last_modified = time.time()
-        self._change_handlers: list[tuple[Callable, bool]] = \
-            [(on_change, helpers.expects_arguments(on_change))] if on_change else []
-        self._observer_refs: list[weakref.ref[ObservableCollection]] = []
+        # immutable empty tuples are shared, so collections without handlers or observers cost no extra list each
+        self._change_handlers: tuple[tuple[Callable, bool], ...] = \
+            ((on_change, helpers.expects_arguments(on_change)),) if on_change else ()
+        self._observer_refs: tuple[weakref.ref[ObservableCollection], ...] = ()
 
     @property
     def _parent(self) -> ObservableCollection | None:
@@ -56,7 +57,9 @@ class ObservableCollection(abc.ABC):  # noqa: B024
     @property
     def _change_handlers_with_args(self) -> list[tuple[Callable, bool]]:
         """Return change handlers with pre-resolved ``expect_args`` flag, including those of parents and observers."""
-        change_handlers = self._change_handlers[:]
+        # the own update takes no arguments, so skip the signature check; created on demand to not store a bound method
+        change_handlers = [(own_update, False)] if (own_update := self._own_update) is not None else []
+        change_handlers.extend(self._change_handlers)
         observers = [ref() for ref in self._observer_refs]
         change_handlers.extend((observer._handle_change, False)  # pylint: disable=protected-access
                                for observer in observers if observer is not None)
@@ -66,13 +69,27 @@ class ObservableCollection(abc.ABC):  # noqa: B024
 
     def _handle_change(self) -> None:
         self.last_modified = time.time()
+        # NOTE: fast path for element props, classes and style; the condition mirrors the handler sources
+        # of _change_handlers_with_args and the except clause the exception handling of events.handle_event
+        if not self._change_handlers and not self._observer_refs and self._parent_ref is None:
+            if (own_update := self._own_update) is not None:
+                try:
+                    own_update()  # pylint: disable=not-callable
+                except Exception as e:
+                    core.app.handle_exception(e)
+            return
         for handler, expect_args in self._change_handlers_with_args:
             events.handle_event(handler, events.ObservableChangeEventArguments(sender=self), expect_args=expect_args)
+
+    @property
+    def _own_update(self) -> Callable[[], None] | None:
+        """Update method of a subclass that is called first on every change, e.g. to update the element of its props."""
+        return None
 
     def on_change(self, handler: Callable) -> None:
         """Register a handler to be called when the collection changes."""
         if handler != self._handle_change:  # pylint: disable=comparison-with-callable
-            self._change_handlers.append((handler, helpers.expects_arguments(handler)))
+            self._change_handlers = (*self._change_handlers, (handler, helpers.expects_arguments(handler)))
 
     def _register_observer(self, observer: ObservableCollection) -> None:
         """Register a collection which contains this collection and should be notified about changes."""
@@ -81,13 +98,13 @@ class ObservableCollection(abc.ABC):  # noqa: B024
         alive_refs = [ref for ref in self._observer_refs if ref() is not None]
         if any(ref() is observer for ref in alive_refs):
             return
-        self._observer_refs = [*alive_refs, weakref.ref(observer)]
+        self._observer_refs = (*alive_refs, weakref.ref(observer))
 
     def _unregister_observer(self, observer: ObservableCollection) -> None:
         """Unregister a collection so that it is no longer notified about changes."""
         if self._parent is observer:
             self._parent = None
-        self._observer_refs = [ref for ref in self._observer_refs if ref() is not None and ref() is not observer]
+        self._observer_refs = tuple(ref for ref in self._observer_refs if ref() is not None and ref() is not observer)
 
     @overload
     def _observe(self, data: dict[_KT, _VT]) -> ObservableDict[_KT, _VT]:
@@ -132,27 +149,10 @@ class ObservableCollection(abc.ABC):  # noqa: B024
             if id(item) not in contained_ids:
                 item._unregister_observer(self)  # pylint: disable=protected-access
 
-    def __copy__(self) -> Self:
-        if isinstance(self, dict):
-            return ObservableDict(self, _parent=self._parent)
-        if isinstance(self, list):
-            return ObservableList(self, _parent=self._parent)
-        if isinstance(self, set):
-            return ObservableSet(self, _parent=self._parent)
-        raise NotImplementedError(f'ObservableCollection.__copy__ not implemented for {type(self)}')
-
-    def __deepcopy__(self, memo: dict) -> Self:
-        if isinstance(self, dict):
-            return ObservableDict({key: deepcopy(self[key]) for key in self}, _parent=self._parent)
-        if isinstance(self, list):
-            return ObservableList([deepcopy(item) for item in self], _parent=self._parent)
-        if isinstance(self, set):
-            return ObservableSet({deepcopy(item) for item in self}, _parent=self._parent)
-        raise NotImplementedError(f'ObservableCollection.__deepcopy__ not implemented for {type(self)}')
-
     def __reduce__(self) -> tuple[type[Self], tuple]:
         # reconstruct from plain contents so that the observer wiring (weak references, which are not picklable)
         # is rebuilt by __init__ instead of being pickled; a freshly loaded tree has no observers yet.
+        # copy.copy and copy.deepcopy use this as well, so copies are detached from the original's parent.
         if isinstance(self, dict):
             return ObservableDict, (dict(self),)
         if isinstance(self, list):
@@ -163,6 +163,7 @@ class ObservableCollection(abc.ABC):  # noqa: B024
 
 
 class ObservableDict(ObservableCollection, dict[_KT, _VT]):
+    __slots__ = ('__weakref__', '_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
                  data: dict[_KT, _VT] | None = None,
@@ -243,6 +244,7 @@ class ObservableDict(ObservableCollection, dict[_KT, _VT]):
 
 
 class ObservableList(ObservableCollection, list[_T]):
+    __slots__ = ('__weakref__', '_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
                  data: list[_T] | None = None,
@@ -330,6 +332,7 @@ class ObservableList(ObservableCollection, list[_T]):
 
 
 class ObservableSet(ObservableCollection, set[_T]):
+    __slots__ = ('_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
                  data: set[_T] | None = None,
