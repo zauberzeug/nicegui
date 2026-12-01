@@ -104,25 +104,6 @@ def test_set_options(screen:  Screen):
     screen.should_contain('6')
 
 
-def test_adding_an_existing_label_selects_that_option(screen: Screen):
-    @ui.page('/')
-    def page():
-        s = ui.select({'a': 'A', 'b': 'B'}, new_value_mode='add-unique')
-        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
-
-    screen.open('/')
-    screen.should_contain('value = None')
-
-    screen.find_by_class('q-select').click()
-    screen.find_by_tag('input').send_keys(Keys.BACKSPACE + 'A')
-    screen.wait(0.5)
-    screen.find_by_tag('input').click()
-    screen.wait(0.5)
-    screen.find_by_tag('input').send_keys(Keys.ENTER)
-
-    screen.should_contain('value = a')
-
-
 @pytest.mark.parametrize('option_dict', [False, True])
 @pytest.mark.parametrize('multiple', [False, True])
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle', None])
@@ -164,6 +145,15 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
             screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}" if option_dict else
                                   "options = ['a', 'b', 'c', 'd']")
+            if option_dict:  # typing an existing label has to select that option, not drop it
+                screen.find_by_tag('input').send_keys(Keys.BACKSPACE + 'B')
+                screen.wait(0.5)
+                screen.find_by_tag('input').click()
+                screen.wait(0.5)
+                screen.find_by_tag('input').send_keys(Keys.ENTER)
+                screen.wait(0.5)
+                screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = b')
+                screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
         elif new_value_mode == 'toggle':
             screen.should_contain("value = ['a']" if multiple else 'value = None')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C'}" if option_dict else

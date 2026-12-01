@@ -109,10 +109,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                             if arg1 == arg2['label']:
                                 e.args.remove(arg1)
                                 break
-                args = [self._values[arg['value']] if isinstance(arg, dict) else arg for arg in e.args]
-                for arg in e.args:
-                    if isinstance(arg, str):
-                        self._handle_new_value(arg)
+                args = [
+                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
+                    for arg in e.args
+                ]
                 return [arg for arg in args if arg in self._values]
         else:  # noqa: PLR5501
             if e.args is None:
