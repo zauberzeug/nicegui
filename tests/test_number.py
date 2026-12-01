@@ -1,5 +1,3 @@
-import math
-
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -194,7 +192,12 @@ def test_none_values(screen: Screen):
 
 
 @pytest.mark.parametrize('format_', [None, '%.2f', '%d'])
-async def test_non_finite_values(user: User, format_: str | None):
+@pytest.mark.parametrize('value, out_of_limits, sanitized', [
+    (float('nan'), False, float('nan')),
+    (float('inf'), True, 10),
+    (float('-inf'), False, float('-inf')),
+])
+async def test_non_finite_values(user: User, format_: str | None, value: float, out_of_limits: bool, sanitized: float):
     number = None
 
     @ui.page('/')
@@ -204,19 +207,11 @@ async def test_non_finite_values(user: User, format_: str | None):
 
     await user.open('/')
 
-    number.value = float('nan')
-    assert math.isnan(number.value)
-    assert number.out_of_limits is False
+    number.value = value
+    assert number.value == pytest.approx(value, nan_ok=True)
+    assert number.out_of_limits is out_of_limits
     number.sanitize()
-    assert math.isnan(number.value)
-
-    number.value = float('inf')
-    assert number.value == float('inf')
-    number.sanitize()
-    assert number.value == 10
-
-    number.value = float('-inf')
-    assert number.value == float('-inf')
+    assert number.value == pytest.approx(sanitized, nan_ok=True)
 
     number.value = 7
     assert number.value == 7
