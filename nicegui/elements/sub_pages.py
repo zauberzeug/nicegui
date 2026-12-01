@@ -126,8 +126,16 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
         if helpers.should_await(result):
             task = background_tasks.create(result, name=f'building sub_page {match.pattern}', context=self)
             self._active_tasks.add(task)
-            task.add_done_callback(self._active_tasks.discard)
+            task.add_done_callback(self._handle_builder_done)
         return True
+
+    def _handle_builder_done(self, task: asyncio.Task) -> None:
+        self._active_tasks.discard(task)
+        if task.cancelled() or self.is_deleted or self._active_tasks or not (self.has_404 and self._404_enabled):
+            return
+        for element in list(self.default_slot.children):  # the 404 stood: drop what the builder left below it
+            if element not in self._404_elements:
+                element.delete()
 
     def _render_404(self) -> None:
         """Display a 404 error message for unmatched routes."""
