@@ -173,7 +173,7 @@ async def test_main_file_with_submodule_pages(tmp_path: Path, _first_run: bool):
             ui.label('Dashboard Content')
     '''))
 
-    (tmp_path / 'greeting.py').write_text("MESSAGE = 'Hello from a sibling module'" + chr(10))
+    (tmp_path / 'greeting.py').write_text("MESSAGE = 'Hello from a sibling module'\n")
     main_file = tmp_path / 'main.py'
     main_file.write_text(textwrap.dedent('''
         import pages
