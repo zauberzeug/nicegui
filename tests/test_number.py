@@ -65,7 +65,7 @@ def test_raising_the_minimum_keeps_the_value_above_it(screen: Screen):
     screen.should_contain_input('0')
 
     screen.click('Raise')
-    screen.should_contain_input('0.5')
+    screen.should_contain_input('1')
 
 
 def test_clearable_number(screen: Screen):
