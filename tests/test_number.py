@@ -147,6 +147,20 @@ def test_int_float_conversion_on_error2(screen: Screen):
     assert element.get_attribute('value') == '1.0'
 
 
+def test_keep_typed_text_while_validation_changes(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.number('Number', format='%.2f', validation={'Error': lambda value: value is None or value > 3})
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Number"]')
+    element.send_keys('2')
+    screen.should_contain('Error')
+    element.send_keys('5')
+    screen.should_not_contain('Error')
+    assert element.get_attribute('value') == '25'
+
+
 def test_changing_limits(screen: Screen):
     @ui.page('/')
     def page():

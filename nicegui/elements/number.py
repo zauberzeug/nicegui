@@ -142,6 +142,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         if self.precision is not None:
             value = float(round(value, self.precision))
         self.value = float(self.format % value) if self.format else value
+        self._forget_client_value()  # show the formatted value even if it did not change
         self.update()
 
     def _event_args_to_value(self, e: GenericEventArguments) -> float | None:
