@@ -14,7 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from . import core, helpers, observables
+from . import core, helpers
 from .context import context
 from .observables import ObservableDict
 from .persistence import FilePersistentDict, PersistentDict, ReadOnlyDict, RedisPersistentDict
@@ -182,7 +182,7 @@ class Storage:
         return context.client.storage
 
     @property
-    def tab(self) -> observables.ObservableDict[str, Any]:
+    def tab(self) -> ObservableDict[str, Any]:
         """A volatile storage that is only kept during the current tab session."""
         client = context.client
         if not client.has_socket_connection:
