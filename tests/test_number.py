@@ -191,21 +191,24 @@ def test_none_values(screen: Screen):
     screen.should_contain('event: 1')
 
 
-def test_prefix_and_suffix(screen: Screen):
+def test_prefix_suffix_and_format(screen: Screen):
     @ui.page('/')
     def page():
-        n = ui.number(prefix='MyPrefix', suffix='MySuffix')
+        n = ui.number(value=3.14159, prefix='MyPrefix', suffix='MySuffix', format='%.2f')
 
-        def change_prefix_suffix():
+        def change_prefix_suffix_and_format():
             n.prefix = 'NewPrefix'
             n.suffix = 'NewSuffix'
+            n.format = '%.4f'
 
-        ui.button('Change', on_click=change_prefix_suffix)
+        ui.button('Change', on_click=change_prefix_suffix_and_format)
 
     screen.open('/')
     screen.should_contain('MyPrefix')
     screen.should_contain('MySuffix')
+    screen.should_contain_input('3.14')
 
     screen.click('Change')
     screen.should_contain('NewPrefix')
     screen.should_contain('NewSuffix')
+    screen.should_contain_input('3.1416')
