@@ -173,37 +173,24 @@ async def test_main_file_with_submodule_pages(tmp_path: Path, _first_run: bool):
             ui.label('Dashboard Content')
     '''))
 
+    (tmp_path / 'greeting.py').write_text("MESSAGE = 'Hello from a sibling module'" + chr(10))
     main_file = tmp_path / 'main.py'
     main_file.write_text(textwrap.dedent('''
-        import sys
-        sys.path.insert(0, str(__file__).rsplit('/', 1)[0])
         import pages
         from nicegui import ui
-        ui.run()
-    '''))
 
-    async with user_simulation(main_file=main_file) as user:
-        await user.open('/dashboard')
-        await user.should_see('Dashboard Content')
-
-
-async def test_main_file_imports_a_sibling_module(tmp_path: Path):
-    """``python main.py`` puts the script's directory on ``sys.path``, so the simulation has to as well."""
-    (tmp_path / 'greeting.py').write_text("MESSAGE = 'Hello from a sibling module'\n")
-    main_file = tmp_path / 'main.py'
-    main_file.write_text(textwrap.dedent('''
-        import greeting
-        from nicegui import ui
-
-        @ui.page('/')
-        def index():
+        @ui.page('/lazy')
+        def lazy_page():
+            import greeting  # imported at request time, as `python main.py` allows
             ui.label(greeting.MESSAGE)
 
         ui.run()
     '''))
 
     async with user_simulation(main_file=main_file) as user:
-        await user.open('/')
+        await user.open('/dashboard')
+        await user.should_see('Dashboard Content')
+        await user.open('/lazy')
         await user.should_see('Hello from a sibling module')
 
 

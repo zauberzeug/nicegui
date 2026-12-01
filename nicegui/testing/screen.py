@@ -25,7 +25,7 @@ from selenium.webdriver.remote.webelement import WebElement
 from nicegui import app, core, helpers, ui
 from nicegui.server import Server
 
-from .general import prepare_simulation
+from .general import prepare_simulation, script_directory_on_sys_path
 from .general_fixtures import get_path_to_main_file
 
 
@@ -54,7 +54,11 @@ class Screen:
             prepare_simulation()
             self.server_thread = threading.Thread(target=lambda: ui.run(**self.ui_run_kwargs))
         else:
-            self.server_thread = threading.Thread(target=lambda: runpy.run_path(str(main_path), run_name='__main__'))
+            def run_main_file() -> None:
+                with script_directory_on_sys_path(main_path):
+                    runpy.run_path(str(main_path), run_name='__main__')
+
+            self.server_thread = threading.Thread(target=run_main_file)
         self.server_thread.start()
         deadline = time.time() + timeout
         while self.server_thread.is_alive():
