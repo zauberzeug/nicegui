@@ -142,7 +142,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         value = min(value, self.max)
         if self.precision is not None:
             value = float(round(value, self.precision))
-        self.value = float(self.format % value) if self.format else value
+        self.value = float(self.format % value) if self.format and math.isfinite(value) else value
         self.update()
 
     def _event_args_to_value(self, e: GenericEventArguments) -> float | None:
@@ -153,10 +153,11 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     def _value_to_model_value(self, value: Any) -> Any:
         if value is None:
             return None
+        if isinstance(value, float) and not math.isfinite(value):
+            return str(value)  # a number input shows an empty field for "nan", "inf" and "-inf"
         if self.format is None:
             old_value = float(self._props.get(self.VALUE_PROP) or 0)
-            if math.isfinite(old_value) and math.isfinite(value) \
-                    and old_value == int(old_value) and value == int(value):
+            if math.isfinite(old_value) and old_value == int(old_value) and value == int(value):
                 return str(int(value))  # preserve integer representation
             return str(value)
         if value == '':

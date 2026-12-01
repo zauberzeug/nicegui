@@ -193,29 +193,31 @@ def test_none_values(screen: Screen):
     screen.should_contain('event: 1')
 
 
-async def test_non_finite_values(user: User):
+@pytest.mark.parametrize('format_', [None, '%.2f', '%d'])
+async def test_non_finite_values(user: User, format_: str | None):
     number = None
 
     @ui.page('/')
     def page():
         nonlocal number
-        number = ui.number(value=1)
+        number = ui.number(value=1, max=10, format=format_)
 
     await user.open('/')
 
     number.value = float('nan')
     assert math.isnan(number.value)
+    number.sanitize()
+    assert math.isnan(number.value)
 
     number.value = float('inf')
     assert number.value == float('inf')
+    number.sanitize()
+    assert number.value == 10
 
     number.value = float('-inf')
     assert number.value == float('-inf')
 
     number.value = 7
-    assert number.value == 7
-
-    number.sanitize()
     assert number.value == 7
 
 
