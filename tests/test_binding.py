@@ -341,6 +341,7 @@ async def test_nested_propagation(user: User):
     (ui.notification, {}, 'message', 42),
     (ui.notification, {}, 'timeout', None),
     (ui.notification, {}, 'timeout', 0.0021),
+    (ui.notification, {}, 'timeout', float('nan')),
     (Sortable, {'element': ui.row, 'options': None, 'on_end': None, 'animation': 0.15, 'handle': None, 'group': None,
                 'ghost_class': ''}, 'animation', 0.0021),
     (ui.select, {'options': [1, 2]}, 'value', 7),
