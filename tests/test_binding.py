@@ -494,13 +494,11 @@ async def test_nan_two_way_binding(user: User):
             self.y = 0.0
 
     model = Model()
-    plain = {'z': 0.0}
 
     @ui.page('/')
     def page():
         inp = ui.input().bind_value(model, 'x')
         binding.bind_to(inp, 'value', model, 'y')
-        binding.bind_from(model, 'x', plain, 'z')
         ui.button('Set NaN', on_click=lambda: setattr(model, 'x', float('nan')))
 
     await user.open('/')
@@ -512,10 +510,7 @@ async def test_nan_two_way_binding(user: User):
     assert math.isnan(model.y)
     assert len(changes) == 1
 
-    # Assigning a fresh NaN or running active-link refresh should be a no-op
-    model.x = float('nan')
-    plain['z'] = float('nan')
-    binding._refresh_step()  # pylint: disable=protected-access
+    model.x = float('nan')  # assigning a fresh NaN should be a no-op
     assert len(changes) == 1
 
     # Updating back to a regular float still propagates

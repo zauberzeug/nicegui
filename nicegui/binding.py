@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-import math
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
@@ -34,11 +33,8 @@ _MISSING = object()
 
 
 def _values_equal(a: Any, b: Any) -> bool:
-    if a is b:
-        return True
-    if isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b):
-        return True
-    return a == b
+    # NaN is the only value that differs from itself, so this covers float, Decimal and numpy NaNs alike
+    return a is b or a == b or (a != a and b != b)  # noqa: PLR0124 # pylint: disable=comparison-with-itself
 
 
 def _get_attribute(obj: object | Mapping, name: tuple[str, ...]) -> Any:
