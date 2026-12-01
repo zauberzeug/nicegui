@@ -141,7 +141,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         value = min(value, self.max)
         if self.precision is not None:
             value = float(round(value, self.precision))
-            if value < self.min:  # rounding crossed the lower limit: move inward by one grid step
+            # rounding may have crossed a limit: move back inward by one grid step
+            if value < self.min:
                 value = float(round(value + 10 ** -self.precision, self.precision))
             elif value > self.max:
                 value = float(round(value - 10 ** -self.precision, self.precision))
