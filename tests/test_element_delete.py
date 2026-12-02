@@ -9,7 +9,8 @@ from nicegui.testing import Screen, User
 
 def test_remove_element_by_reference(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -26,9 +27,7 @@ def test_remove_element_by_reference(screen: Screen):
     screen.should_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_contain('Label C')
-    assert b is not None
     assert b.is_deleted
-    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 2
     assert len(binding.active_links) == 2
@@ -36,7 +35,8 @@ def test_remove_element_by_reference(screen: Screen):
 
 def test_remove_element_by_index(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -53,9 +53,7 @@ def test_remove_element_by_index(screen: Screen):
     screen.should_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_contain('Label C')
-    assert b is not None
     assert b.is_deleted
-    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 2
     assert len(binding.active_links) == 2
@@ -63,7 +61,10 @@ def test_remove_element_by_index(screen: Screen):
 
 def test_clear(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    a = b = c = row = None
+    a: ui.label
+    b: ui.label
+    c: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -80,13 +81,9 @@ def test_clear(screen: Screen):
     screen.should_not_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_not_contain('Label C')
-    assert a is not None
     assert a.is_deleted
-    assert b is not None
     assert b.is_deleted
-    assert c is not None
     assert c.is_deleted
-    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 0
     assert len(binding.active_links) == 0
@@ -94,7 +91,11 @@ def test_clear(screen: Screen):
 
 def test_remove_parent(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    a = b = c = row = container = None
+    a: ui.label
+    b: ui.label
+    c: ui.label
+    row: ui.row
+    container: ui.element
 
     @ui.page('/')
     def page():
@@ -112,15 +113,10 @@ def test_remove_parent(screen: Screen):
     screen.should_not_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_not_contain('Label C')
-    assert row is not None
     assert row.is_deleted
-    assert a is not None
     assert a.is_deleted
-    assert b is not None
     assert b.is_deleted
-    assert c is not None
     assert c.is_deleted
-    assert container is not None
     assert a.id not in container.client.elements
     assert b.id not in container.client.elements
     assert c.id not in container.client.elements
@@ -130,7 +126,8 @@ def test_remove_parent(screen: Screen):
 
 def test_delete_element(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -147,9 +144,7 @@ def test_delete_element(screen: Screen):
     screen.should_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_contain('Label C')
-    assert b is not None
     assert b.is_deleted
-    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 2
     assert len(binding.active_links) == 2
@@ -167,7 +162,8 @@ def test_on_delete(screen: Screen):
             deleted_labels.append(self.text)
             super()._handle_delete()
 
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -214,7 +210,7 @@ def test_slot_children_cleared_on_delete(screen: Screen):
 async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, deletion_method: str):
     """Using an element or head functions after deletion is silent when the client is gone (benign reload race)
     but warns once when only the element was deleted (a user bug). See issue #6058."""
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -222,7 +218,7 @@ async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, 
         label = ui.label('hi')
 
     await user.open('/')
-    assert isinstance(label, ui.label)
+    assert label is not None
     (label.client if deletion_method == 'client_delete' else label).delete()
     assert label.client.is_deleted == (deletion_method == 'client_delete')
     assert label.is_deleted
@@ -241,7 +237,8 @@ async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, 
 
 
 async def test_parent_slot_error(user: User):
-    label = card = None
+    label: ui.label
+    card: ui.card | None = None
 
     @ui.page('/')
     def page():
@@ -253,7 +250,6 @@ async def test_parent_slot_error(user: User):
     assert card is not None
     card.delete()
     del card  # drop the last strong reference to the card and its slots
-    assert label is not None
     with pytest.raises(RuntimeError, match=r'The parent slot of Label\(id=5, markers=my_label\) has been deleted\.'):
         _ = label.parent_slot
 

@@ -350,7 +350,7 @@ def test_streamed_media_file_handle_is_released_on_teardown(monkeypatch: pytest.
     finally:
         loop.close()  # tear down without aclose(), as Starlette does on a client disconnect
 
-    del generator
+    del generator, response
     gc.collect()
 
     media_files = [f for f in opened_files if f.name == str(VIDEO_FILE)]

@@ -232,7 +232,9 @@ def test_move_slots(screen: Screen):
 
 
 async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
-    card = label = other = None
+    card: ui.card
+    label: ui.label
+    other: ui.card
 
     @ui.page('/')
     def page():
@@ -255,7 +257,10 @@ async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
 
 
 async def test_move_into_descendant_is_rejected(user: User):
-    outer = inner = label = other = None
+    outer: ui.card
+    inner: ui.card
+    label: ui.label
+    other: ui.card
 
     @ui.page('/')
     def page():
@@ -266,7 +271,6 @@ async def test_move_into_descendant_is_rejected(user: User):
         other = ui.card()
 
     await user.open('/')
-    assert outer is not None
     root = outer.parent_slot
     with pytest.raises(ValueError, match='itself or one of its descendants'):
         outer.move(inner)
@@ -276,9 +280,7 @@ async def test_move_into_descendant_is_rejected(user: User):
     assert outer in root.children, 'a rejected move must keep the element in its original slot'
     assert list(outer.descendants()) == [inner, label]
     await user.should_see('X')
-    assert label is not None
     label.move(other)
-    assert other is not None
     assert list(other.descendants()) == [label]
 
 
