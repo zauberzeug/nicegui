@@ -42,8 +42,12 @@ def test_radio_set_options(screen: Screen):
         radio = ui.radio(['A', 'B', 'C'], value='C', on_change=lambda e: ui.notify(f'Event: {e.value}'))
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
-        # type: ignore[func-returns-value, union-attr]
-        ui.button('reverse', on_click=lambda: (radio.options.reverse(), radio.update()))
+        def reverse() -> None:
+            assert isinstance(radio.options, list)
+            radio.options.reverse()
+            radio.update()
+
+        ui.button('reverse', on_click=reverse)
         ui.button('clear', on_click=lambda: (radio.options.clear(), radio.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')
