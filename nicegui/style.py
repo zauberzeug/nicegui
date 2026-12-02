@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 T = TypeVar('T', bound='Element')
 
 
-class Style(ObservableDict, Generic[T]):
+class Style(ObservableDict[str, str], Generic[T]):
     __slots__ = ('_element', '_suspend_count')
 
     def __init__(self, *args, element: T, **kwargs) -> None:
