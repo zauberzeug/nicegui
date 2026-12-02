@@ -55,6 +55,20 @@ def test_max_value(screen: Screen):
     screen.should_contain_input('10')
 
 
+async def test_raising_the_minimum_keeps_the_value_above_it(user: User):
+    number = None
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number('Number', min=0, precision=0, value=0)
+
+    await user.open('/')
+    number.min = 0.5
+    assert number.value == 1
+    assert number.out_of_limits is False
+
+
 def test_clearable_number(screen: Screen):
     @ui.page('/')
     def page():

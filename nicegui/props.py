@@ -55,7 +55,7 @@ PROPS_PATTERN = re.compile(r'''
 T = TypeVar('T', bound='Element')
 
 
-class Props(ObservableDict, Generic[T]):
+class Props(ObservableDict[str, Any], Generic[T]):
     __slots__ = ('_element', '_suspend_count', '_warnings')
 
     def __init__(self, *args, element: T, **kwargs) -> None:
