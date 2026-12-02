@@ -329,7 +329,12 @@ class Table(FilterElement, component='table.js'):
 
     @property
     def rows(self) -> list[dict]:
-        """List of rows."""
+        """List of rows.
+
+        Assigning new rows does not change the selection, because the rows may only be a filtered or paged
+        subset of the ones selected before. Use ``update_rows`` to replace rows and clear or keep the
+        selection explicitly.
+        """
         return self._props['rows']
 
     @rows.setter
@@ -368,7 +373,12 @@ class Table(FilterElement, component='table.js'):
 
     @property
     def selected(self) -> list[dict]:
-        """List of selected rows."""
+        """List of selected rows.
+
+        The selection can hold rows that are not part of ``rows`` right now, for example after switching
+        to another page of a server-side paginated table or after narrowing the rows down by a filter.
+        Use ``update_rows`` if replacing rows should clear the selection.
+        """
         return self._props['selected']
 
     @selected.setter
