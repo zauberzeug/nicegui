@@ -538,7 +538,7 @@ async def test_select_multiple_from_dict(user: User) -> None:
 
 
 async def test_select_multiple_values(user: User):
-    select = None
+    select: ui.select
 
     @ui.page('/')
     def page():
@@ -554,7 +554,6 @@ async def test_select_multiple_values(user: User):
     user.find('B').click()
     await user.should_see("Notify: ['A', 'B']")
     await user.should_see("value = ['A', 'B']")
-    assert select is not None
     assert select.value == ['A', 'B']
 
     user.find('A').click()
@@ -710,7 +709,7 @@ async def test_seeing_invisible_elements(user: User) -> None:
 
 
 async def test_finding_invisible_elements(user: User) -> None:
-    button = None
+    button: ui.button
 
     @ui.page('/')
     def page():
@@ -722,7 +721,6 @@ async def test_finding_invisible_elements(user: User) -> None:
     with pytest.raises(AssertionError):
         user.find('click me').click()
 
-    assert button is not None
     button.visible = True
     user.find('click me').click()
     await user.should_see('clicked')
@@ -750,7 +748,7 @@ async def test_typing_to_disabled_element(user: User) -> None:
     initial_value = 'Hello first'
     given_new_input = 'Hello second'
 
-    target = None
+    target: ui.input
 
     @ui.page('/')
     def page():
@@ -761,7 +759,6 @@ async def test_typing_to_disabled_element(user: User) -> None:
     await user.open('/')
     user.find(initial_value).type(given_new_input)
 
-    assert target is not None
     assert target.value == initial_value
     await user.should_see(initial_value)
     await user.should_not_see(given_new_input)
@@ -769,7 +766,7 @@ async def test_typing_to_disabled_element(user: User) -> None:
 
 async def test_clearing_disabled_element(user: User) -> None:
     initial_value = 'Cannot clear this'
-    target = None
+    target: ui.input
 
     @ui.page('/')
     def page():
@@ -780,7 +777,6 @@ async def test_clearing_disabled_element(user: User) -> None:
     await user.open('/')
     user.find(ui.input).clear()
 
-    assert target is not None
     assert target.value == initial_value
     await user.should_see(initial_value)
 
@@ -845,7 +841,7 @@ async def test_context_manager(user: User) -> None:
 
 
 async def test_tree_with_labels(user: User) -> None:
-    tree = None
+    tree: ui.tree
 
     @ui.page('/')
     def page():
@@ -879,7 +875,6 @@ async def test_tree_with_labels(user: User) -> None:
     await user.should_not_see('A21')
     await user.should_not_see('A22')
 
-    assert tree is not None
     tree.expand()
     await user.should_see('A21')
     await user.should_see('A22')

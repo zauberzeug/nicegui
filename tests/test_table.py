@@ -175,7 +175,7 @@ def test_slots(screen: Screen):
 
 
 def test_selection(screen: Screen):
-    table = None
+    table: ui.table
 
     @ui.page('/')
     def page():
@@ -197,7 +197,6 @@ def test_selection(screen: Screen):
 
     screen.find('Lionel').find_element(By.XPATH, 'preceding-sibling::td').click()
     screen.should_contain('2 records selected.')
-    assert table is not None
     assert table.selection == 'multiple'
 
     screen.click('none')
@@ -509,7 +508,7 @@ def test_fullscreen_scroll_behavior(screen: Screen):
 
 
 def test_client_side_fullscreen_syncs_back(screen: Screen):
-    table = None
+    table: ui.table
 
     @ui.page('/')
     def page():
@@ -518,7 +517,6 @@ def test_client_side_fullscreen_syncs_back(screen: Screen):
         table.add_slot('top', '<q-btn dense flat label="FS" @click="props.toggleFullscreen" />')
 
     screen.open('/')
-    assert table is not None
     assert table.is_fullscreen is False
 
     screen.click('FS')

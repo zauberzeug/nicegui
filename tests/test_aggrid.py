@@ -219,7 +219,6 @@ def test_api_method_after_creation(screen: Screen):
     assert screen.find_by_class('ag-row-selected') is not None
 
 
-
 def test_set_module_source(screen: Screen):
     get_aggrid: Event[[]] = Event()
 

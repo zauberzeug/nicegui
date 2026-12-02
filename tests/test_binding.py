@@ -87,7 +87,7 @@ def test_binding_to_input(screen: Screen):
     class Model:
         text = 'one'
     data = Model()
-    element = None
+    element: ui.input
 
     @ui.page('/')
     def page():
@@ -102,7 +102,6 @@ def test_binding_to_input(screen: Screen):
     screen.wait_for(lambda: data.text == 'two')
     data.text = 'three'
     screen.should_contain_input('three')
-    assert element is not None
     element.set_value('four')
     screen.should_contain_input('four')
     assert data.text == 'four'

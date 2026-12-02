@@ -22,7 +22,7 @@ def test_markdown(screen: Screen):
 
 
 def test_markdown_with_mermaid(screen: Screen):
-    m = None
+    m: ui.markdown
 
     @ui.page('/')
     def page():
@@ -46,7 +46,6 @@ def test_markdown_with_mermaid(screen: Screen):
 
     screen.open('/')
     screen.should_contain('Mermaid')
-    assert m is not None
     screen.wait_for(lambda: screen.find_by_tag('svg').get_attribute('id') == f'{m.html_id}_mermaid_0')
     assert screen.selenium.find_element(By.XPATH, '//span[p[contains(text(), "Node_A")]]').is_displayed()
 

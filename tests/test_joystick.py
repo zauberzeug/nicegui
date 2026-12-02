@@ -5,7 +5,7 @@ from nicegui.testing import Screen
 
 
 def test_joystick(screen: Screen):
-    j = None
+    j: ui.joystick
 
     @ui.page('/')
     def page():
@@ -16,7 +16,6 @@ def test_joystick(screen: Screen):
         coordinates = ui.label('start 0, 0')
 
     screen.open('/')
-    assert j is not None
     joystick = screen.find_element(j)
     assert joystick is not None
 
@@ -39,7 +38,7 @@ def test_joystick(screen: Screen):
 
 
 def test_styling_joystick(screen: Screen):
-    j = None
+    j: ui.joystick
 
     @ui.page('/')
     def page():
@@ -47,7 +46,6 @@ def test_styling_joystick(screen: Screen):
         j = ui.joystick().style('background-color: gray;').classes('shadow-lg')
 
     screen.open('/')
-    assert j is not None
     joystick = screen.find_element(j)
     assert 'background-color: gray;' in (joystick.get_attribute('style') or '')
     assert 'shadow-lg' in (joystick.get_attribute('class') or '')

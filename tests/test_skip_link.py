@@ -71,7 +71,7 @@ def test_skip_link_order(screen: Screen):
 
 
 def test_link_is_deleted_with_calling_context(screen: Screen):
-    link = None
+    link: ui.skip_link
 
     @ui.page('/')
     def page():
@@ -82,5 +82,4 @@ def test_link_is_deleted_with_calling_context(screen: Screen):
 
     screen.open('/')
     screen.click('Clear')
-    assert link is not None
     screen.wait_for(lambda: link.is_deleted)

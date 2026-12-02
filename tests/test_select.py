@@ -83,10 +83,12 @@ def test_changing_options(screen: Screen):
     def page():
         s = ui.select([10, 20, 30], value=10)
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
         def reverse():
             assert isinstance(s.options, list)
             s.options.reverse()
             s.update()
+
         def clear():
             s.options.clear()
             s.update()
@@ -251,7 +253,7 @@ def test_invalid_value(screen: Screen):
 
 @pytest.mark.parametrize('multiple', [False, True])
 def test_opening_and_closing_popup_with_screen(multiple: bool, screen: Screen):
-    select = None
+    select: ui.select
 
     @ui.page('/')
     def page():
@@ -261,7 +263,6 @@ def test_opening_and_closing_popup_with_screen(multiple: bool, screen: Screen):
         ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}')
 
     screen.open('/')
-    assert select is not None
     fruits = screen.find_element(select)
     screen.should_contain('closed')
 

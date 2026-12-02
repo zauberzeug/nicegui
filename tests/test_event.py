@@ -55,7 +55,7 @@ async def test_event_with_async_handler(user: User):
 
 async def test_event_handler_in_correct_slot(user: User):
     event: Event[Any] = Event()
-    card = None
+    card: ui.card
 
     @ui.page('/')
     def page():
@@ -66,7 +66,6 @@ async def test_event_handler_in_correct_slot(user: User):
 
     await user.open('/')
     user.find('Click me').click()
-    assert card is not None
     assert len(card.default_slot.children) == 1
 
 

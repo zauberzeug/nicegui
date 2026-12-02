@@ -13,7 +13,7 @@ from nicegui.testing import Screen, User
 
 
 def test_classes(screen: Screen):
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -27,7 +27,6 @@ def test_classes(screen: Screen):
     screen.open('/')
     assert_classes('')
 
-    assert label is not None
     label.classes('one')
     assert_classes('one')
 
@@ -106,7 +105,7 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
 
 
 def test_style(screen: Screen):
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -114,12 +113,12 @@ def test_style(screen: Screen):
         label = ui.label('Some label')
 
     def assert_style(style: str) -> None:
-        assert screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]') is not None
+        assert screen.selenium.find_element(
+            By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]') is not None
 
     screen.open('/')
     assert_style('')
 
-    assert label is not None
     label.style('color: red')
     assert_style('color: red;')
 
@@ -146,7 +145,7 @@ def test_style(screen: Screen):
 
 
 def test_props(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -160,7 +159,6 @@ def test_props(screen: Screen):
     screen.open('/')
     assert_props('standard')
 
-    assert input_ is not None
     input_.props('dark')
     assert_props('standard', 'dark')
 

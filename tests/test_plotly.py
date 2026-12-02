@@ -54,7 +54,6 @@ def test_create_dynamically(screen: Screen):
     assert screen.find_by_tag('svg') is not None
 
 
-
 def test_run_plot_method(screen: Screen):
     @ui.page('/')
     def page():

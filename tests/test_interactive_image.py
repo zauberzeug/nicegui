@@ -79,7 +79,7 @@ def test_replace_interactive_image(screen: Screen):
 @pytest.mark.parametrize('cross', [True, False])
 def test_mousemove_event(screen: Screen, cross: bool):
     counter = {'value': 0}
-    ii = None
+    ii: ui.interactive_image
 
     @ui.page('/')
     def page():
@@ -88,7 +88,6 @@ def test_mousemove_event(screen: Screen, cross: bool):
                                   on_mouse=lambda: counter.update(value=counter['value'] + 1))
 
     screen.open('/')
-    assert ii is not None
     element = screen.find_element(ii)
     ActionChains(screen.selenium) \
         .move_to_element_with_offset(element, 0, 0) \

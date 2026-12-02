@@ -5,7 +5,7 @@ from nicegui.testing import Screen
 
 
 def test_slide_item(screen: Screen):
-    slide_item = None
+    slide_item: ui.slide_item
 
     @ui.page('/')
     def page():
@@ -18,7 +18,6 @@ def test_slide_item(screen: Screen):
     screen.should_contain('slide item')
     screen.should_contain('None')
 
-    assert slide_item is not None
     ActionChains(screen.selenium) \
         .move_to_element_with_offset(screen.find_element(slide_item), -20, 0) \
         .click_and_hold() \
@@ -31,7 +30,7 @@ def test_slide_item(screen: Screen):
 
 
 def test_slide_side(screen: Screen):
-    slide_item = None
+    slide_item: ui.slide_item
 
     @ui.page('/')
     def page():
@@ -44,7 +43,6 @@ def test_slide_side(screen: Screen):
     screen.open('/')
     screen.should_contain('None')
 
-    assert slide_item is not None
     ActionChains(screen.selenium) \
         .move_to_element_with_offset(screen.find_element(slide_item), -20, 0) \
         .click_and_hold() \
@@ -55,7 +53,6 @@ def test_slide_side(screen: Screen):
         .perform()
     screen.should_contain('Event: left')
 
-    assert slide_item is not None
     slide_item.reset()
     screen.should_contain('slide item')
 

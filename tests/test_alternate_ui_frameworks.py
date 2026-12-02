@@ -11,7 +11,6 @@ def test_quasar(screen: Screen):
     assert screen.find_by_tag('button') is not None
 
 
-
 def test_element_plus(screen: Screen):
     @ui.page('/')
     def page():
@@ -22,4 +21,3 @@ def test_element_plus(screen: Screen):
 
     screen.open('/')
     assert screen.find_by_tag('button') is not None
-

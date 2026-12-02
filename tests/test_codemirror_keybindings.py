@@ -42,6 +42,7 @@ def test_map_and_unmap_callbacks(screen: Screen):
     screen.should_contain('refreshed')
 
     screen.click('Map X')
+
     def press_for(expected: str) -> bool:
         _press(screen, 'x')
         return expected in screen.selenium.page_source
@@ -53,6 +54,7 @@ def test_map_and_unmap_callbacks(screen: Screen):
 
     screen.click('Unmap X')
     screen.click('hello')  # focus the editor
+
     def type_and_check() -> bool:
         screen.type(Keys.END + 'x')
         return 'hellox' in screen.selenium.page_source

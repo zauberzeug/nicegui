@@ -32,7 +32,6 @@ def test_create_dynamically(screen: Screen):
     assert screen.find_by_tag('canvas') is not None
 
 
-
 def test_update(screen: Screen):
     @ui.page('/')
     def page():
@@ -48,7 +47,6 @@ def test_update(screen: Screen):
 
     screen.click('Update')
     assert screen.find_by_tag('canvas') is not None
-
 
 
 EVIL = {':x': 'document.title = 6 * 7'}

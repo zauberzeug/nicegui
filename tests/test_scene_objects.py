@@ -45,7 +45,7 @@ def test_create_all_object_types(screen: Screen, tmp_path):
                         'endloop\n'
                         'endfacet\n'
                         'endsolid t\n')
-    scene: ui.scene = None  # type: ignore[assignment]
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -98,8 +98,8 @@ def test_create_all_object_types(screen: Screen, tmp_path):
 
 
 def test_visible(screen: Screen):
-    scene: ui.scene = None  # type: ignore[assignment]
-    box: Object3D = None  # type: ignore[assignment]
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -118,8 +118,8 @@ def test_visible(screen: Screen):
 
 
 def test_material(screen: Screen):
-    scene: ui.scene = None  # type: ignore[assignment]
-    box: Object3D = None  # type: ignore[assignment]
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -135,8 +135,8 @@ def test_material(screen: Screen):
 
 
 def test_move_scale_rotate(screen: Screen):
-    scene: ui.scene = None  # type: ignore[assignment]
-    box: Object3D = None  # type: ignore[assignment]
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -154,9 +154,9 @@ def test_move_scale_rotate(screen: Screen):
 
 
 def test_attach_and_detach(screen: Screen):
-    scene: ui.scene = None  # type: ignore[assignment]
-    box: Object3D = None  # type: ignore[assignment]
-    group: Object3D = None  # type: ignore[assignment]
+    scene: ui.scene
+    box: Object3D
+    group: Object3D
 
     @ui.page('/')
     def page():
@@ -178,8 +178,8 @@ def test_attach_and_detach(screen: Screen):
 
 
 def test_texture_set_url_and_coordinates(screen: Screen):
-    scene: ui.scene = None  # type: ignore[assignment]
-    texture: ui.scene.texture = None  # type: ignore[assignment]
+    scene: ui.scene
+    texture: ui.scene.texture
 
     @ui.page('/')
     def page():
@@ -201,8 +201,8 @@ def test_texture_set_url_and_coordinates(screen: Screen):
 
 
 def test_point_cloud_set_points(screen: Screen):
-    scene: ui.scene = None  # type: ignore[assignment]
-    point_cloud: ui.scene.point_cloud = None  # type: ignore[assignment]
+    scene: ui.scene
+    point_cloud: ui.scene.point_cloud
 
     @ui.page('/')
     def page():

@@ -3,7 +3,7 @@ from nicegui.testing import Screen
 
 
 def test_log(screen: Screen):
-    log = None
+    log: ui.log
 
     @ui.page('/')
     def page():
@@ -15,16 +15,14 @@ def test_log(screen: Screen):
         log.push('D')
 
     screen.open('/')
-    assert log is not None
     assert screen.find_element(log).text == 'B\nC\nD'
 
-    assert log is not None
     log.clear()
     screen.wait_for(lambda: screen.find_element(log).text == '')
 
 
 def test_log_with_newlines(screen: Screen):
-    log = None
+    log: ui.log
 
     @ui.page('/')
     def page():
@@ -35,7 +33,6 @@ def test_log_with_newlines(screen: Screen):
         log.push('C\nD')
 
     screen.open('/')
-    assert log is not None
     assert screen.find_element(log).text == 'B\nC\nD'
 
 

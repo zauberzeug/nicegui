@@ -282,6 +282,16 @@ class User:
 
     @overload
     def scope(self,
+              target: str,
+              *,
+              kind: type[T],
+              marker: str | list[str] | None = None,
+              content: str | list[str] | None = None,
+              ) -> AbstractContextManager[T]:
+        ...
+
+    @overload
+    def scope(self,
               *,
               kind: type[T],
               marker: str | list[str] | None = None,

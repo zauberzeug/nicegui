@@ -137,7 +137,8 @@ async def test_forkserver_pool_does_not_preload_main():
     multiprocessing.set_forkserver_preload(['json', '__main__'])
     run.process_pool_start_method = 'forkserver'
     run.setup()
-    assert multiprocessing.forkserver._forkserver._preload_modules == ['json']  # type: ignore[attr-defined]  # pylint: disable=protected-access
+    # type: ignore[attr-defined]  # pylint: disable=protected-access
+    assert multiprocessing.forkserver._forkserver._preload_modules == ['json']
     assert await run.cpu_bound(good_function)
 
 

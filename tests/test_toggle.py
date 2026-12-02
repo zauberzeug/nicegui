@@ -32,10 +32,12 @@ def test_changing_options(screen: Screen):
     def page():
         t = ui.toggle([10, 20, 30], value=10)
         ui.label().bind_text_from(t, 'value', lambda v: f'value = {v}')
+
         def reverse():
             assert isinstance(t.options, list)
             t.options.reverse()
             t.update()
+
         def clear():
             t.options.clear()
             t.update()

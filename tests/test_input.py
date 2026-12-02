@@ -63,7 +63,7 @@ def test_toggle_button(screen: Screen):
 
 @pytest.mark.parametrize('method', ['dict', 'sync', 'async', 'mixed_dict'])
 def test_input_validation(method: Literal['dict', 'sync', 'async', 'mixed_dict'], screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -86,7 +86,6 @@ def test_input_validation(method: Literal['dict', 'sync', 'async', 'mixed_dict']
             input_ = ui.input('Name', validation={'Short': is_long_enough, 'Still short': lambda x: len(x) >= 5})
 
     def assert_validation(expected: bool):
-        assert input_ is not None
         if method in {'async', 'mixed_dict'}:
             with pytest.raises(NotImplementedError):
                 input_.validate()
@@ -100,7 +99,6 @@ def test_input_validation(method: Literal['dict', 'sync', 'async', 'mixed_dict']
     element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Name"]')
     element.send_keys('Jo')
     screen.should_contain('Short')
-    assert input_ is not None
     assert input_.error == 'Short'
     assert_validation(False)
 
@@ -204,7 +202,7 @@ async def test_validate_with_return_result_rejects_async_checks(user: User):
     def wrapped(value: str) -> Awaitable[Any]:  # a plain function that only reveals the awaitable at runtime
         return is_valid(value)
 
-    field = None
+    field: ui.input
 
     @ui.page('/')
     def page():
@@ -212,7 +210,6 @@ async def test_validate_with_return_result_rejects_async_checks(user: User):
         field = ui.input('Name', validation=wrapped)
 
     await user.open('/')
-    assert field is not None
     with pytest.raises(NotImplementedError):
         field.validate()
 
@@ -257,7 +254,7 @@ def test_validate_after_removing_error_prop(screen: Screen):
 
 
 def test_autocompletion(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -277,7 +274,6 @@ def test_autocompletion(screen: Screen):
 
     element.send_keys(Keys.TAB)
     screen.wait_for(lambda: element.get_attribute('value') == 'foo')
-    assert input_ is not None
     screen.wait_for(lambda: input_.value == 'foo')
 
     element.send_keys(Keys.BACKSPACE)
@@ -329,7 +325,7 @@ def test_validation_after_clearing_input(screen: Screen):
 
 
 def test_update_input(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -342,7 +338,6 @@ def test_update_input(screen: Screen):
 
     element.send_keys('r')
     assert element.get_attribute('value') == 'Peter'
-    assert input_ is not None
     screen.wait_for(lambda: input_.value == 'Peter')
 
     input_.value = 'Pete'

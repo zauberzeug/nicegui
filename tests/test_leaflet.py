@@ -12,7 +12,7 @@ from nicegui.testing import Screen, User
 
 
 def test_leaflet(screen: Screen):
-    m = None
+    m: ui.leaflet
 
     @ui.page('/')
     def page():
@@ -32,7 +32,6 @@ def test_leaflet(screen: Screen):
     assert screen.find_all_by_class('leaflet-control-container')
 
     deadline = time.time() + 3
-    assert m is not None
     while not m.is_initialized and time.time() < deadline:
         screen.wait(0.1)
     screen.should_contain('Center: 51.505, -0.090')

@@ -20,7 +20,7 @@ def test_radio_click(screen: Screen):
 
 
 def test_radio_set_value(screen: Screen):
-    radio = None
+    radio: ui.radio
 
     @ui.page('/')
     def page():
@@ -29,13 +29,12 @@ def test_radio_set_value(screen: Screen):
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
     screen.open('/')
-    assert radio is not None
     radio.set_value('B')
     screen.should_contain('Value: B')
 
 
 def test_radio_set_options(screen: Screen):
-    radio = None
+    radio: ui.radio
 
     @ui.page('/')
     def page():
@@ -43,11 +42,11 @@ def test_radio_set_options(screen: Screen):
         radio = ui.radio(['A', 'B', 'C'], value='C', on_change=lambda e: ui.notify(f'Event: {e.value}'))
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
-        ui.button('reverse', on_click=lambda: (radio.options.reverse(), radio.update()))  # type: ignore[func-returns-value, union-attr]
+        # type: ignore[func-returns-value, union-attr]
+        ui.button('reverse', on_click=lambda: (radio.options.reverse(), radio.update()))
         ui.button('clear', on_click=lambda: (radio.options.clear(), radio.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')
-    assert radio is not None
     radio.set_options(['C', 'D', 'E'])
     screen.should_contain('D')
     screen.should_contain('E')

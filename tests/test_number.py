@@ -60,7 +60,7 @@ def test_max_value(screen: Screen):
 
 
 async def test_raising_the_minimum_keeps_the_value_above_it(user: User):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():
@@ -89,7 +89,7 @@ def test_clearable_number(screen: Screen):
 
 
 def test_out_of_limits(screen: Screen):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():
@@ -100,7 +100,6 @@ def test_out_of_limits(screen: Screen):
     screen.open('/')
     screen.should_contain('out_of_limits: False')
 
-    assert number is not None
     number.value = 11
     screen.should_contain('out_of_limits: True')
 
@@ -109,7 +108,7 @@ def test_out_of_limits(screen: Screen):
 
 
 async def test_out_of_limits_without_value(user: User):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():
@@ -117,7 +116,6 @@ async def test_out_of_limits_without_value(user: User):
         number = ui.number('Number', min=0, max=10)
 
     await user.open('/')
-    assert number is not None
     assert number.value is None
     assert number.out_of_limits is False
 
@@ -218,7 +216,7 @@ def test_none_values(screen: Screen):
     (float('-inf'), False, float('-inf')),
 ])
 async def test_non_finite_values(user: User, format_: str | None, value: float, out_of_limits: bool, sanitized: float):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():
@@ -258,7 +256,7 @@ def test_prefix_and_suffix(screen: Screen):
 
 
 async def test_format_does_not_round_the_value_below_the_minimum(user: User):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():

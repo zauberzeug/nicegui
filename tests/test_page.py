@@ -68,17 +68,15 @@ def test_creating_new_page_after_startup(screen: Screen):
 
 
 def test_wait_for_connected(screen: Screen):
-    label: ui.label | None = None
+    label: ui.label
 
     async def load() -> None:
-        assert label
         label.text = 'loading...'
         # we can not use asyncio.create_task() here because we are on a different thread than the NiceGUI event loop
         background_tasks.create(takes_a_while())
 
     async def takes_a_while() -> None:
         await asyncio.sleep(0.1)
-        assert label
         label.text = 'delayed data has been loaded'
 
     @ui.page('/')

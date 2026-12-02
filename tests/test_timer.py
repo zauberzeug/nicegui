@@ -17,7 +17,7 @@ class Counter:
 
 def test_timer(screen: Screen):
     counter = Counter()
-    t = None
+    t: ui.timer
 
     @ui.page('/')
     def page():
@@ -31,7 +31,6 @@ def test_timer(screen: Screen):
     screen.open('/')
     screen.wait_for(lambda: counter.value > 0)
 
-    assert t is not None
     t.deactivate()
     screen.wait(0.5)
     c = counter.value

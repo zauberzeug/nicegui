@@ -6,7 +6,7 @@ from nicegui.testing import Screen
 
 def test_popup(screen: Screen):
     data = {'name': 'Alice'}
-    popup = None
+    popup: ui.popup
 
     @ui.page('/')
     def page():
@@ -17,7 +17,6 @@ def test_popup(screen: Screen):
 
     screen.open('/')
     screen.click('Alice')  # click the anchor label to open the popup
-    assert popup is not None
     screen.wait_for(lambda: popup.value)
     screen.should_contain_input('Alice')  # wait for the popup content to settle
 
