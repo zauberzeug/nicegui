@@ -1,0 +1,14 @@
+Keep ui.range's value inside its bounds when they shrink
+
+`ui.range`'s min and max setters only wrote the props, so narrowing a bound
+left the current position outside the range: with value={'min': 10, 'max': 90}
+and then `r.max = 50`, the value stayed {'min': 10, 'max': 90} and the browser
+kept the old model value too, because QRange does not emit an update when its
+bounds move. QPagination does emit one, which is why it recovers on its own.
+
+`ui.number` already clamps inside the very same setters, so this follows that
+path: both setters call `_clamp_value`, which pulls both positions into the
+current bounds and writes only when something actually moved.
+
+Covered by screen tests: the two clamping cases fail on main and pass here, and
+test_range, test_number and test_pagination pass together (31 tests).
