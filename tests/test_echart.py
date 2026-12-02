@@ -29,7 +29,8 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('canvas')
+    assert screen.find_by_tag('canvas') is not None
+
 
 
 def test_update(screen: Screen):
@@ -46,7 +47,8 @@ def test_update(screen: Screen):
     assert not screen.find_all_by_tag('canvas')
 
     screen.click('Update')
-    assert screen.find_by_tag('canvas')
+    assert screen.find_by_tag('canvas') is not None
+
 
 
 EVIL = {':x': 'document.title = 6 * 7'}
@@ -80,7 +82,8 @@ def test_colon_key_in_data_is_not_evaluated(screen: Screen, options: dict, via_u
     screen.open('/')
     if via_update:
         screen.click('Update')
-    assert screen.find_by_tag('canvas')
+    assert screen.find_by_tag('canvas') is not None
+
     assert screen.selenium.title != '42'
 
 
@@ -254,7 +257,8 @@ def test_3d_chart(screen: Screen):
         })
 
     screen.open('/')
-    assert screen.find_by_tag('canvas')
+    assert screen.find_by_tag('canvas') is not None
+
     # echarts-gl draws via WebGL, so a GL context proves the lazily imported bundle initialized
     screen.wait_for(lambda: screen.selenium.execute_script(
         'const c = document.querySelector("canvas");'

@@ -28,6 +28,7 @@ def test_fullscreen_methods(screen: Screen):
 
     screen.open('/')
 
+    assert fullscreen is not None
     with patch.object(fullscreen, 'run_method') as mock_run:
         fullscreen.enter()
         mock_run.assert_called_once_with('enter')

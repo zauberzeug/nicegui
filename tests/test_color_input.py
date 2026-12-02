@@ -28,12 +28,15 @@ async def test_empty_value_with_preview(user: User):
 
 
 def test_picking_color(screen: Screen):
-    output = None
+    output: ui.label | None = None
 
     @ui.page('/')
     def page():
         nonlocal output
-        ui.color_input(label='Color', on_change=lambda e: output.set_text(e.value))
+        def on_change(e):
+            assert output is not None
+            output.set_text(e.value)
+        ui.color_input(label='Color', on_change=on_change)
         output = ui.label()
 
     screen.open('/')
@@ -41,6 +44,7 @@ def test_picking_color(screen: Screen):
     screen.click_at_position(screen.find('HEX'), x=0, y=60)
     content = screen.find_by_class('q-color-picker__header-content')
     assert content.value_of_css_property('background-color') in {'rgba(245, 186, 186, 1)', 'rgba(245, 184, 184, 1)'}
+    assert output is not None
     assert output.text in {'#f5baba', '#f5b8b8'}
 
     screen.type(Keys.ESCAPE)

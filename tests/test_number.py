@@ -82,6 +82,7 @@ def test_out_of_limits(screen: Screen):
     screen.open('/')
     screen.should_contain('out_of_limits: False')
 
+    assert number is not None
     number.value = 11
     screen.should_contain('out_of_limits: True')
 
@@ -98,6 +99,7 @@ async def test_out_of_limits_without_value(user: User):
         number = ui.number('Number', min=0, max=10)
 
     await user.open('/')
+    assert number is not None
     assert number.value is None
     assert number.out_of_limits is False
 

@@ -1,5 +1,5 @@
 import pytest
-from html_sanitizer import Sanitizer
+from html_sanitizer import Sanitizer  # type: ignore[import-untyped]
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
@@ -41,7 +41,7 @@ def test_newline(screen: Screen):
         ui.chat_message('Hello\nNiceGUI!')
 
     screen.open('/')
-    assert screen.find('Hello').find_element(By.TAG_NAME, 'br')
+    assert screen.find('Hello').find_element(By.TAG_NAME, 'br') is not None
 
 
 def test_slot(screen: Screen):

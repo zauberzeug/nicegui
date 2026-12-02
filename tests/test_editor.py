@@ -14,6 +14,7 @@ def test_editor(screen: Screen):
         ui.markdown().bind_content_from(editor, 'value', backward=lambda v: f'HTML code:\n```\n{v}\n```')
 
     screen.open('/')
+    assert editor is not None
     screen.find_element(editor).click()
     screen.type('Hello\nworld!')
     screen.should_contain('Hello<div>world!</div>')
@@ -32,6 +33,7 @@ def test_setting_value_twice(screen: Screen):
     screen.open('/')
     screen.should_contain('X')
 
+    assert editor is not None
     screen.find_element(editor).click()
     screen.type(Keys.BACKSPACE + 'ABC')
     screen.should_contain('ABC')

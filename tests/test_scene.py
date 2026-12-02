@@ -30,6 +30,7 @@ def test_moving_sphere_with_timer(screen: Screen):
     screen.open('/')
 
     def position() -> float:
+        assert scene is not None
         for _ in range(3):
             try:
                 pos = screen.selenium.execute_script(
@@ -61,6 +62,7 @@ def test_no_object_duplication_on_index_client(screen: Screen):
     screen.open('/')
     screen.switch_to(0)
     screen.wait(0.2)
+    assert scene is not None
     assert screen.selenium.execute_script(f'return scene_{scene.id}.children.length') == 5
 
 
@@ -98,6 +100,7 @@ def test_deleting_group(screen: Screen):
         ui.button('Delete group', on_click=group.delete)
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for(lambda: len(scene.objects) == 2)
     screen.click('Delete group')
     screen.wait_for(lambda: len(scene.objects) == 0)
@@ -119,6 +122,7 @@ def test_deleting_object_right_after_creation(screen: Screen):
         ui.button('Create and delete', on_click=create_and_delete)
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("warmup")?.type', 'Mesh')
     screen.click('Create and delete')
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("group")?.type', 'Group')
@@ -143,6 +147,7 @@ def test_moving_right_after_detaching(screen: Screen):
 
     screen.open('/')
     screen.click('Detach and move')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.parent?.type', 'Scene')
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.position.x', 1)
 
@@ -165,6 +170,7 @@ def test_replace_scene(screen: Screen):
         ui.button('Replace scene', on_click=replace)
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'sphere')
 
     screen.click('Replace scene')
@@ -178,7 +184,8 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('canvas')
+    assert screen.find_by_tag('canvas') is not None
+
 
 
 def test_rotation_matrix_from_euler():
@@ -191,7 +198,7 @@ def test_rotation_matrix_from_euler():
 
     axis = {'x': Rx, 'y': Ry, 'z': Rz}
     for order in ['xyz', 'xzy', 'yxz', 'yzx', 'zxy', 'zyx']:
-        a, b, c = order
+        a, b, c = order[0], order[1], order[2]
         extrinsic = Object3D.rotation_matrix_from_euler(omega, phi, kappa, order)  # type: ignore[arg-type]
         intrinsic = Object3D.rotation_matrix_from_euler(omega, phi, kappa, order.upper())  # type: ignore[arg-type]
         assert np.allclose(extrinsic, axis[c] @ axis[b] @ axis[a]), f'{order} rotates about world axes'
@@ -208,6 +215,7 @@ def test_object_creation_via_context(screen: Screen):
             scene.box().with_name('box')
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'box')
 
 
@@ -221,6 +229,7 @@ def test_object_creation_via_attribute(screen: Screen):
         scene.box().with_name('box')
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'box')
 
 
@@ -237,6 +246,7 @@ def test_clearing_scene(screen: Screen):
         ui.button('Clear', on_click=scene.clear)
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for(lambda: len(scene.objects) == 3)
     screen.click('Clear')
     screen.wait_for(lambda: len(scene.objects) == 0)
@@ -259,6 +269,7 @@ def test_gltf(screen: Screen, set_material: bool, color: str):
                 gltf.material(f'#{color}')
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.children.length', 5)
     screen.wait_for_js(
         f'scene_{scene.id}.children[4].getObjectByProperty("isMesh", true).material.color.getHexString()', color)
@@ -278,6 +289,8 @@ def test_stl_wireframe(screen: Screen):
         ui.button('Rename', on_click=lambda: obj.with_name('renamed'))
 
     screen.open('/')
+    assert scene is not None
+    assert obj is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByProperty("object_id", "{obj.id}")?.children.length > 0', True)
     result = screen.selenium.execute_script(f'''
         const group = scene_{scene.id}.getObjectByProperty("object_id", "{obj.id}");
@@ -327,6 +340,7 @@ def test_custom_controls(screen: Screen, control_type: Literal['map', 'trackball
 
     screen.open('/')
     screen.wait_for(lambda: scene is not None)
+    assert scene is not None
     assert screen.selenium.execute_script(f'return getElement({scene.id}).controls.constructor.name') == constructor
 
 
@@ -340,6 +354,7 @@ def test_moving_camera_keeps_controls_unless_up_vector_changes(screen: Screen):
 
     screen.open('/')
     screen.wait_for(lambda: scene is not None)
+    assert scene is not None
     enable_rotate = f'getElement({scene.id}).controls.enableRotate'
     screen.selenium.execute_script(f'{enable_rotate} = false')
 
@@ -364,6 +379,7 @@ def test_moving_camera_keeps_trackball_controls_after_rotating(screen: Screen):
 
     screen.open('/')
     screen.wait_for(lambda: scene is not None)
+    assert scene is not None
     static_moving = f'getElement({scene.id}).controls.staticMoving'
     screen.selenium.execute_script(f'{static_moving} = true')  # no rotation momentum after releasing the mouse
 
@@ -391,6 +407,7 @@ def test_trackball_controls_follow_canvas_size(screen: Screen):
     canvas = screen.find_by_tag('canvas')
     screen.wait_for(canvas.is_displayed)  # the scene is hidden until it is initialized
     assert canvas.size['width'] != 400, 'the canvas has been resized from its default size'
+    assert scene is not None
     screen_width = f'getElement({scene.id}).controls.screen.width'
     assert screen.selenium.execute_script(f'return {screen_width}') == canvas.size['width']
 
@@ -407,6 +424,7 @@ def test_configuring_controls_after_initialization(screen: Screen):
         ui.run_javascript(f'getElement({scene.id}).controls.enableRotate = false')
 
     screen.open('/')
+    assert scene is not None
     camera_up_y = f'getElement({scene.id}).camera.up.y'
     screen.wait_for(lambda: screen.selenium.execute_script(f'return {camera_up_y}') == pytest.approx(1))
     enable_rotate = f'getElement({scene.id}).controls.enableRotate'
@@ -425,7 +443,9 @@ async def test_dragend_after_object_deleted(user: User):
             box = scene.box().draggable()
 
     await user.open('/')
+    assert box is not None
     box.delete()
+    assert scene is not None
     assert box.id not in scene.objects
     scene._handle_drag(GenericEventArguments(sender=scene, client=scene.client, args={
         'type': 'dragend', 'object_id': box.id, 'object_name': None, 'x': 1.0, 'y': 2.0, 'z': 3.0,
@@ -461,6 +481,7 @@ async def test_scene_is_collected_after_client_deletion(user: User):
         objects.add(scene)
 
     await user.open('/')
+    assert user.client is not None
     user.client.delete()
     objects.add(held[0].box())  # late access after the client is gone
     held.clear()  # the timer finishes and drops its reference
@@ -500,6 +521,7 @@ def test_context_loss_recovery_restores_objects(screen: Screen):
             scene.box().material('#ff0000').move(1, 2, 3).with_name('box')
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.position.x ?? null', 1)
     screen.selenium.execute_script(f'''
         window.sceneBeforeRecovery = scene_{scene.id};
@@ -596,6 +618,7 @@ def test_objects_created_before_the_scene_is_mounted(screen: Screen):
 
     screen.open('/')
     screen.click('two')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.position.x ?? null', 1)
 
 
@@ -613,7 +636,7 @@ def test_clicking_the_grid_reports_only_the_ground(screen: Screen):
 
 def test_geometry_primitives(screen: Screen):
     scene = None
-    objects = {}
+    objects: dict[str, Object3D] = {}
 
     @ui.page('/')
     def page():
@@ -629,6 +652,7 @@ def test_geometry_primitives(screen: Screen):
                                                  dashed=True)
 
     screen.open('/')
+    assert scene is not None
     for geometry, obj in objects.items():
         if geometry != 'polyline':
             screen.wait_for_js(f'getElement({scene.id}).objects.get("{obj.id}")?.mesh?.geometry.type', geometry)
@@ -658,6 +682,7 @@ def test_polar_grid(screen: Screen, polar_grid: tuple, expected_args: tuple):
         scene = ui.scene(polar_grid=polar_grid)
 
     screen.open('/')
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.children.filter(c => c.type.endsWith("GridHelper")).map(c => c.type)',
                        ['PolarGridHelper'])
     screen.wait_for_js(f'(grid => grid.geometry.attributes.position.count == '
@@ -677,7 +702,8 @@ def test_rotate_with_uppercase_order_matches_three_euler(screen: Screen):
             for order in orders:
                 boxes[order] = scene.box().rotate(0.4, -0.3, 0.5, order=order)
 
-    def matrices(order: str) -> tuple[list[float], list[float]] | None:
+    def matrices(order: Literal['XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX']) -> tuple[list[float], list[float]] | None:
+        assert scene is not None
         return screen.selenium.execute_script(
             f'const mesh = getElement({scene.id}).objects.get("{boxes[order].id}")?.mesh;'
             'if (!mesh) return null;'
@@ -707,6 +733,7 @@ def test_scene_initializes_when_created_hidden(screen: Screen):
 
     # the init event is emitted once when the component mounts, so it must not be dropped while the scene is hidden;
     # otherwise the server never re-sends the objects and the box never shows up
+    assert scene is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.position.x ?? null', 1)
 
     # resizing while hidden would have shrunk the canvas to 0x0,

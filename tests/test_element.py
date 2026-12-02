@@ -22,11 +22,12 @@ def test_classes(screen: Screen):
 
     def assert_classes(classes: str) -> None:
         assert screen.selenium.find_element(By.XPATH,
-                                            f'//*[normalize-space(@class)="{classes}" and text()="Some label"]')
+                                            f'//*[normalize-space(@class)="{classes}" and text()="Some label"]') is not None
 
     screen.open('/')
     assert_classes('')
 
+    assert label is not None
     label.classes('one')
     assert_classes('one')
 
@@ -113,11 +114,12 @@ def test_style(screen: Screen):
         label = ui.label('Some label')
 
     def assert_style(style: str) -> None:
-        assert screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
+        assert screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]') is not None
 
     screen.open('/')
     assert_style('')
 
+    assert label is not None
     label.style('color: red')
     assert_style('color: red;')
 
@@ -153,11 +155,12 @@ def test_props(screen: Screen):
 
     def assert_props(*props: str) -> None:
         class_conditions = [f'contains(@class, "q-field--{prop}")' for prop in props]
-        assert screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]')
+        assert screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]') is not None
 
     screen.open('/')
     assert_props('standard')
 
+    assert input_ is not None
     input_.props('dark')
     assert_props('standard', 'dark')
 
@@ -265,15 +268,19 @@ async def test_move_into_descendant_is_rejected(user: User):
         other = ui.card()
 
     await user.open('/')
+    assert outer is not None
     root = outer.parent_slot
     with pytest.raises(ValueError, match='itself or one of its descendants'):
         outer.move(inner)
     with pytest.raises(ValueError, match='itself or one of its descendants'):
         outer.move(outer)
+    assert root is not None
     assert outer in root.children, 'a rejected move must keep the element in its original slot'
     assert list(outer.descendants()) == [inner, label]
     await user.should_see('X')
+    assert label is not None
     label.move(other)
+    assert other is not None
     assert list(other.descendants()) == [label]
 
 
@@ -501,7 +508,7 @@ def test_no_cyclic_references_when_deleting_elements(screen: Screen):
 
 @pytest.mark.skipif(platform.python_implementation() == 'PyPy', reason='PyPy has no reference counting')
 def test_no_cyclic_references_when_deleting_clients(screen: Screen):
-    labels = weakref.WeakSet()
+    labels: weakref.WeakSet[ui.label] = weakref.WeakSet()
 
     @ui.page('/', reconnect_timeout=1.0)
     def main():

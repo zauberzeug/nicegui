@@ -229,6 +229,16 @@ class User:
 
     @overload
     def find(self,
+             target: str,
+             *,
+             kind: type[T],
+             marker: str | list[str] | None = None,
+             content: str | list[str] | None = None,
+             ) -> UserInteraction[T]:
+        ...
+
+    @overload
+    def find(self,
              *,
              kind: type[T],
              marker: str | list[str] | None = None,

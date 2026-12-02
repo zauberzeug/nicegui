@@ -139,7 +139,7 @@ def test_adding_elements_after_connected(screen: Screen):
 
 
 def test_exception(screen: Screen):
-    exceptions = []
+    exceptions: list[Exception] = []
 
     @ui.page('/')
     def page():
@@ -155,7 +155,7 @@ def test_exception(screen: Screen):
 
 
 def test_exception_after_connected(screen: Screen):
-    exceptions = []
+    exceptions: list[Exception] = []
 
     @ui.page('/')
     async def page():
@@ -211,7 +211,9 @@ def test_ui_page_http_exception_404_keeps_html(screen: Screen):
 def test_normal_response_when_async_page_is_cancelled(screen: Screen):
     @ui.page('/')
     async def page():
-        asyncio.current_task().cancel()
+        task = asyncio.current_task()
+        assert task is not None
+        task.cancel()
         ui.label('The end')
 
     screen.start_server()
@@ -392,7 +394,7 @@ def test_html_lang_attribute(screen: Screen, global_lang: str):
 
     def html_tag(path: str) -> str:
         response = httpx2.get(f'http://localhost:{Screen.PORT}{path}')
-        return re.search(r'<html[^>]*>', response.text).group()  # type: ignore
+        return re.search(r'<html[^>]*>', response.text).group()  # type: ignore[union-attr]
 
     screen.open('/')
     screen.should_contain('Hello')

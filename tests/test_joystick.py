@@ -10,13 +10,16 @@ def test_joystick(screen: Screen):
     @ui.page('/')
     def page():
         nonlocal j
+        coordinates: ui.label
         j = ui.joystick(on_move=lambda e: coordinates.set_text(f'move {e.x:.3f}, {e.y:.3f}'),
                         on_end=lambda _: coordinates.set_text('end 0, 0'))
         coordinates = ui.label('start 0, 0')
 
     screen.open('/')
+    assert j is not None
     joystick = screen.find_element(j)
-    assert joystick
+    assert joystick is not None
+
     screen.should_contain('start 0, 0')
 
     ActionChains(screen.selenium) \
@@ -44,6 +47,7 @@ def test_styling_joystick(screen: Screen):
         j = ui.joystick().style('background-color: gray;').classes('shadow-lg')
 
     screen.open('/')
+    assert j is not None
     joystick = screen.find_element(j)
-    assert 'background-color: gray;' in joystick.get_attribute('style')
-    assert 'shadow-lg' in joystick.get_attribute('class')
+    assert 'background-color: gray;' in (joystick.get_attribute('style') or '')
+    assert 'shadow-lg' in (joystick.get_attribute('class') or '')

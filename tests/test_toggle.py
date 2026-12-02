@@ -9,6 +9,7 @@ def test_adding_toggle_options(screen: Screen):
         toggle = ui.toggle(['A', 'B', 'C'], on_change=lambda e: label.set_text(f'Choice: {e.value}'))
 
         def add_option():
+            assert isinstance(toggle.options, list)
             toggle.options.append('D')
             toggle.update()
 
@@ -31,8 +32,15 @@ def test_changing_options(screen: Screen):
     def page():
         t = ui.toggle([10, 20, 30], value=10)
         ui.label().bind_text_from(t, 'value', lambda v: f'value = {v}')
-        ui.button('reverse', on_click=lambda: (t.options.reverse(), t.update()))
-        ui.button('clear', on_click=lambda: (t.options.clear(), t.update()))
+        def reverse():
+            assert isinstance(t.options, list)
+            t.options.reverse()
+            t.update()
+        def clear():
+            t.options.clear()
+            t.update()
+        ui.button('reverse', on_click=reverse)
+        ui.button('clear', on_click=clear)
 
     screen.open('/')
     screen.click('reverse')

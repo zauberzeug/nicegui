@@ -62,6 +62,7 @@ def test_change_set(screen: Screen, doc: str, sections: list[int], inserted: lis
         editor = ui.codemirror(doc)
 
     screen.open('/')
+    assert editor is not None
     assert editor._apply_change_set(sections, inserted) == expected
 
 
@@ -80,6 +81,7 @@ def test_set_value_preserves_cursor(screen: Screen):
     for _ in range(5):
         cm.send_keys(Keys.ARROW_RIGHT)  # Move cursor after 'Hello'
 
+    assert editor is not None
     editor.value = 'Hello Earth'
     screen.wait(0.5)
 

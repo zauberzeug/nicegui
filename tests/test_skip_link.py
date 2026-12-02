@@ -82,4 +82,5 @@ def test_link_is_deleted_with_calling_context(screen: Screen):
 
     screen.open('/')
     screen.click('Clear')
+    assert link is not None
     screen.wait_for(lambda: link.is_deleted)

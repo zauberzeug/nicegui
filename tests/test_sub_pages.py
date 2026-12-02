@@ -1114,7 +1114,7 @@ def test_on_path_changed_event(screen: Screen):
 
 
 def test_exception_in_page_builder(screen: Screen):
-    exceptions = []
+    exceptions: list[Exception] = []
 
     @ui.page('/')
     @ui.page('/{_:path}')

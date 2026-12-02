@@ -24,9 +24,11 @@ def test_selection_change_event(screen: Screen):
                 ui.label('Second tab')
 
     def run(js: str) -> None:
+        assert editor is not None
         screen.selenium.execute_script(f'const view = getElement({editor.id}).editor; {js}')
 
     def cursor_before_cd():
+        assert editor is not None
         i = editor.value.index('cd')
         return ([(i, i)], 0)
 
@@ -34,6 +36,7 @@ def test_selection_change_event(screen: Screen):
     screen.wait_for(lambda: events == [([(0, 0)], 0)])
     screen.should_contain('cd')
     # An edit after the cursor leaves it in place, so it is not reported.
+    assert editor is not None
     editor.set_value('ab\ncd changed')
     screen.should_contain('cd changed')
     run('view.dispatch({selection: {anchor: 3}});')
@@ -77,6 +80,7 @@ def test_focus_change_event(screen: Screen):
     screen.open('/')
     screen.should_contain('Line 2')
     # Focus via JS to avoid Selenium focus-stealing flakiness.
+    assert editor is not None
     screen.selenium.execute_script(f'getElement({editor.id}).editor.focus();')
     screen.wait_for(lambda: events == [True])
     screen.selenium.execute_script(f'getElement({editor.id}).editor.contentDOM.blur();')
@@ -102,6 +106,7 @@ def test_viewport_change_event_follows_reveal_line(screen: Screen, transform: st
     from_line, to_line = events[-1]
     assert from_line == 1 and to_line < 30, 'only the lines on screen should be reported, not the whole document'
 
+    assert editor is not None
     editor.reveal_line(150)
     screen.wait_for(lambda: events[-1][0] < 150 < events[-1][1])
     from_line, to_line = events[-1]
@@ -130,6 +135,7 @@ def test_reveal_line_brings_the_line_into_sight(screen: Screen, layout: str):
 
     screen.open('/')
     screen.should_contain('Line 1')
+    assert editor is not None
     editor.reveal_line(150)
     # Visible means not clipped by the editor, a surrounding scroll area or the window,
     # which is what the element at the line's on-screen position tells.
@@ -155,6 +161,7 @@ def test_geometry_change_event(screen: Screen):
     screen.open('/')
     screen.should_contain('Hello')
     # Resize the editor's container to trigger a geometry change.
+    assert editor is not None
     screen.selenium.execute_script(
         f'const el = getElement({editor.id}); el.$el.style.height = "400px";'
     )

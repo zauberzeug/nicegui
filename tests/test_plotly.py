@@ -12,11 +12,11 @@ def test_plotly(screen: Screen):
         fig.update_layout(title='Test Figure')
         plot = ui.plotly(fig)
 
-        ui.button('Add trace', on_click=lambda: (
+        def add_trace():
             # test NumPy array support for value arrays
-            fig.add_trace(go.Scatter(x=np.array([0, 1, 2]), y=np.array([2, 1, 0]), name='Trace 2')),
+            fig.add_trace(go.Scatter(x=np.array([0, 1, 2]), y=np.array([2, 1, 0]), name='Trace 2'))
             plot.update()
-        ))
+        ui.button('Add trace', on_click=add_trace)
 
     screen.open('/')
     screen.should_contain('Test Figure')
@@ -51,7 +51,8 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('svg')
+    assert screen.find_by_tag('svg') is not None
+
 
 
 def test_run_plot_method(screen: Screen):

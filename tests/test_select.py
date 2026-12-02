@@ -1,3 +1,5 @@
+from typing import Literal
+
 import pytest
 from selenium.webdriver import Keys
 
@@ -81,8 +83,15 @@ def test_changing_options(screen: Screen):
     def page():
         s = ui.select([10, 20, 30], value=10)
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
-        ui.button('reverse', on_click=lambda: (s.options.reverse(), s.update()))
-        ui.button('clear', on_click=lambda: (s.options.clear(), s.update()))
+        def reverse():
+            assert isinstance(s.options, list)
+            s.options.reverse()
+            s.update()
+        def clear():
+            s.options.clear()
+            s.update()
+        ui.button('reverse', on_click=reverse)
+        ui.button('clear', on_click=clear)
 
     screen.open('/')
     screen.click('reverse')
@@ -107,7 +116,7 @@ def test_set_options(screen:  Screen):
 @pytest.mark.parametrize('option_dict', [False, True])
 @pytest.mark.parametrize('multiple', [False, True])
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle', None])
-def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_value_mode: str | None):
+def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_value_mode: Literal['add', 'add-unique', 'toggle'] | None):
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'} if option_dict else ['a', 'b', 'c']
@@ -252,6 +261,7 @@ def test_opening_and_closing_popup_with_screen(multiple: bool, screen: Screen):
         ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}')
 
     screen.open('/')
+    assert select is not None
     fruits = screen.find_element(select)
     screen.should_contain('closed')
 

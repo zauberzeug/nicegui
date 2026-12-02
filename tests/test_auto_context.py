@@ -50,6 +50,8 @@ def test_adding_elements_with_async_await(screen: Screen):
     with screen.implicitly_wait(10.0):
         screen.should_contain('A')
         screen.should_contain('B')
+    assert cardA is not None
+    assert cardB is not None
     cA = screen.find_element(cardA)
     cA.find_element(By.XPATH, './/*[contains(text(), "A")]')
     cB = screen.find_element(cardB)
@@ -149,6 +151,8 @@ def test_adding_elements_from_different_tasks(screen: Screen):
     screen.click('Add label 2')
     screen.should_contain('Label 1')
     screen.should_contain('Label 2')
+    assert card1 is not None
+    assert card2 is not None
     c1 = screen.find_element(card1)
     c1.find_element(By.XPATH, './/*[contains(text(), "Label 1")]')
     c2 = screen.find_element(card2)

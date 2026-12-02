@@ -26,7 +26,9 @@ def test_remove_element_by_reference(screen: Screen):
     screen.should_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_contain('Label C')
+    assert b is not None
     assert b.is_deleted
+    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 2
     assert len(binding.active_links) == 2
@@ -51,7 +53,9 @@ def test_remove_element_by_index(screen: Screen):
     screen.should_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_contain('Label C')
+    assert b is not None
     assert b.is_deleted
+    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 2
     assert len(binding.active_links) == 2
@@ -76,9 +80,13 @@ def test_clear(screen: Screen):
     screen.should_not_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_not_contain('Label C')
+    assert a is not None
     assert a.is_deleted
+    assert b is not None
     assert b.is_deleted
+    assert c is not None
     assert c.is_deleted
+    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 0
     assert len(binding.active_links) == 0
@@ -104,10 +112,15 @@ def test_remove_parent(screen: Screen):
     screen.should_not_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_not_contain('Label C')
+    assert row is not None
     assert row.is_deleted
+    assert a is not None
     assert a.is_deleted
+    assert b is not None
     assert b.is_deleted
+    assert c is not None
     assert c.is_deleted
+    assert container is not None
     assert a.id not in container.client.elements
     assert b.id not in container.client.elements
     assert c.id not in container.client.elements
@@ -134,7 +147,9 @@ def test_delete_element(screen: Screen):
     screen.should_contain('Label A')
     screen.should_not_contain('Label B')
     screen.should_contain('Label C')
+    assert b is not None
     assert b.is_deleted
+    assert row is not None
     assert b.id not in row.client.elements
     assert len(row.default_slot.children) == 2
     assert len(binding.active_links) == 2
@@ -235,8 +250,10 @@ async def test_parent_slot_error(user: User):
             label = ui.label('hi').mark('my_label')
 
     await user.open('/')
+    assert card is not None
     card.delete()
     del card  # drop the last strong reference to the card and its slots
+    assert label is not None
     with pytest.raises(RuntimeError, match=r'The parent slot of Label\(id=5, markers=my_label\) has been deleted\.'):
         _ = label.parent_slot
 

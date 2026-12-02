@@ -32,6 +32,7 @@ def test_leaflet(screen: Screen):
     assert screen.find_all_by_class('leaflet-control-container')
 
     deadline = time.time() + 3
+    assert m is not None
     while not m.is_initialized and time.time() < deadline:
         screen.wait(0.1)
     screen.should_contain('Center: 51.505, -0.090')
@@ -108,7 +109,7 @@ def test_leaflet_initializes_when_created_hidden(screen: Screen):
 
     # the init event is emitted once when the component mounts, so it must not be dropped while the map is hidden;
     # otherwise the map is never created and the marker never shows up
-    screen.wait_for(lambda: screen.find_all_by_class('leaflet-marker-icon'))
+    screen.wait_for(lambda: bool(screen.find_all_by_class('leaflet-marker-icon')))
 
 
 async def test_leaflet_is_collected_after_client_deletion(user: User):
@@ -122,6 +123,7 @@ async def test_leaflet_is_collected_after_client_deletion(user: User):
         objects.add(m)
 
     await user.open('/')
+    assert user.client is not None
     user.client.delete()
     held[0].marker(latlng=(51.5, -0.09))  # late access puts the map into the Layer/Leaflet reference cycle
     held.clear()  # the timer finishes and drops its reference

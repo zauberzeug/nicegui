@@ -554,6 +554,7 @@ async def test_select_multiple_values(user: User):
     user.find('B').click()
     await user.should_see("Notify: ['A', 'B']")
     await user.should_see("value = ['A', 'B']")
+    assert select is not None
     assert select.value == ['A', 'B']
 
     user.find('A').click()
@@ -721,6 +722,7 @@ async def test_finding_invisible_elements(user: User) -> None:
     with pytest.raises(AssertionError):
         user.find('click me').click()
 
+    assert button is not None
     button.visible = True
     user.find('click me').click()
     await user.should_see('clicked')
@@ -759,6 +761,7 @@ async def test_typing_to_disabled_element(user: User) -> None:
     await user.open('/')
     user.find(initial_value).type(given_new_input)
 
+    assert target is not None
     assert target.value == initial_value
     await user.should_see(initial_value)
     await user.should_not_see(given_new_input)
@@ -777,6 +780,7 @@ async def test_clearing_disabled_element(user: User) -> None:
     await user.open('/')
     user.find(ui.input).clear()
 
+    assert target is not None
     assert target.value == initial_value
     await user.should_see(initial_value)
 
@@ -788,7 +792,7 @@ async def test_clearing_disabled_element(user: User) -> None:
     (ui.time_input, '12:00', ''),
     (ui.color_input, '#ff0000', ''),
 ])
-async def test_clearing_value_elements(user: User, kind: type[ui.element], initial: Any, expected: Any) -> None:
+async def test_clearing_value_elements(user: User, kind: type[Any], initial: Any, expected: Any) -> None:
     @ui.page('/')
     def page():
         kind(value=initial)
@@ -875,6 +879,7 @@ async def test_tree_with_labels(user: User) -> None:
     await user.should_not_see('A21')
     await user.should_not_see('A22')
 
+    assert tree is not None
     tree.expand()
     await user.should_see('A21')
     await user.should_see('A22')
@@ -902,9 +907,9 @@ async def test_module_import_isolation_first_test(user: User, tmp_path) -> None:
     '''))
 
     sys.path.insert(0, str(tmp_path))
-    import test_isolation_module  # type: ignore  # noqa: F401
+    import test_isolation_module  # type: ignore[import-not-found]  # noqa: F401
     assert 'test_isolation_module' in sys.modules
-    assert sys.modules['test_isolation_module'].value == 'from_first_test'  # type: ignore
+    assert sys.modules['test_isolation_module'].value == 'from_first_test'
 
 
 @pytest.mark.order(2)
@@ -1228,6 +1233,7 @@ async def test_invalid_sub_pages_route_does_not_break_page(user: User) -> None:
 
     await user.open('/')
     await user.should_see('caught')
+    assert user.client is not None
     user.client.delete()
 
 

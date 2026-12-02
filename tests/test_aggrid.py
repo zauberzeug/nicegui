@@ -81,7 +81,7 @@ def test_html_columns(screen: Screen):
     screen.open('/')
     screen.should_contain('Alice')
     screen.should_not_contain('<span')
-    assert 'text-bold' in screen.find('Alice').get_attribute('class')
+    assert 'text-bold' in (screen.find('Alice').get_attribute('class') or '')
 
 
 def test_dynamic_method(screen: Screen):
@@ -96,7 +96,7 @@ def test_dynamic_method(screen: Screen):
     screen.open('/')
     trs = screen.find_all_by_class('ag-row')
     assert len(trs) == 3
-    heights = [int(tr.get_attribute('clientHeight')) for tr in trs]
+    heights = [int(tr.get_attribute('clientHeight') or 0) for tr in trs]
     assert 23 <= heights[0] <= 25
     assert 23 <= heights[1] <= 25
     assert 48 <= heights[2] <= 50
@@ -179,8 +179,8 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
             ui.aggrid.from_pandas(df)
             ui.aggrid.from_pandas(pd.DataFrame([['Foo', 'Bar', 'Baz']], columns=['sameName', 'sameName', 'sameName_0']))
         else:
-            df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
-            ui.aggrid.from_polars(df)
+            pl_df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
+            ui.aggrid.from_polars(pl_df)
 
     screen.open('/')
     screen.should_contain('Alice')
@@ -216,7 +216,8 @@ def test_api_method_after_creation(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_class('ag-row-selected')
+    assert screen.find_by_class('ag-row-selected') is not None
+
 
 
 def test_set_module_source(screen: Screen):
@@ -261,13 +262,13 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
             })
             ui.aggrid.from_pandas(df)
         else:
-            df = pl.DataFrame({
+            pl_df = pl.DataFrame({
                 'datetime_col': [datetime(2020, 1, 1)],
                 'datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'timedelta_col': [timedelta(days=5)],
                 'binary_col': ['hällo'.encode()],
             })
-            ui.aggrid.from_polars(df)
+            ui.aggrid.from_polars(pl_df)
 
     screen.open('/')
     screen.should_contain('Datetime_col')

@@ -23,6 +23,7 @@ def test_close_button(screen: Screen):
     screen.open('/')
     screen.click('Notify')
     screen.should_contain('Hi!')
+    assert b is not None
     assert len(b.client.layout.default_slot.children) == 2
     screen.wait_for('Close')
     screen.wait(0.1)  # wait for button to become clickable
@@ -44,6 +45,7 @@ def test_dismiss(screen: Screen):
 
     screen.open('/')
     screen.should_contain('Hi!')
+    assert b is not None
     assert len(b.client.layout.default_slot.children) == 2
     screen.wait(1)
     screen.click('Dismiss')
