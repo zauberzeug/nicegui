@@ -1,5 +1,6 @@
 import copy
 import gc
+import math
 import pickle
 import weakref
 from typing import Any
@@ -340,6 +341,7 @@ async def test_nested_propagation(user: User):
     (ui.notification, {}, 'message', 42),
     (ui.notification, {}, 'timeout', None),
     (ui.notification, {}, 'timeout', 0.0021),
+    (ui.notification, {}, 'timeout', float('nan')),
     (Sortable, {'element': ui.row, 'options': None, 'on_end': None, 'animation': 0.15, 'handle': None, 'group': None,
                 'ghost_class': ''}, 'animation', 0.0021),
     (ui.select, {'options': [1, 2]}, 'value', 7),
@@ -479,3 +481,33 @@ async def test_nested_binding(data_type: str, initialize: bool, user: User):
             assert data['config'].volume == 50
         else:
             assert data == {'config': {'volume': 50}}
+
+
+async def test_nan_two_way_binding(user: User):
+    changes: list[float] = []
+
+    class Model:
+        x = binding.BindableProperty(on_change=lambda _owner, value: changes.append(value))
+
+        def __init__(self) -> None:
+            self.x = 0.0
+
+    model = Model()
+
+    @ui.page('/')
+    def page():
+        ui.input().bind_value(model, 'x')
+
+    await user.open('/')
+    inp = user.find(ui.input).elements.pop()
+
+    model.x = math.nan
+    assert math.isnan(inp.value)
+    assert changes == [math.nan]
+
+    model.x = float('nan')  # a fresh NaN is not a change
+    assert changes == [math.nan]
+
+    model.x = 1.5
+    assert inp.value == 1.5
+    assert changes == [math.nan, 1.5]
