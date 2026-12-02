@@ -205,6 +205,32 @@ def test_none_values(screen: Screen):
     screen.should_contain('event: 1')
 
 
+@pytest.mark.parametrize('format_', [None, '%.2f', '%d'])
+@pytest.mark.parametrize('value, out_of_limits, sanitized', [
+    (float('nan'), False, float('nan')),
+    (float('inf'), True, 10),
+    (float('-inf'), False, float('-inf')),
+])
+async def test_non_finite_values(user: User, format_: str | None, value: float, out_of_limits: bool, sanitized: float):
+    number = None
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number(value=1, max=10, format=format_)
+
+    await user.open('/')
+
+    number.value = value
+    assert number.value == pytest.approx(value, nan_ok=True)
+    assert number.out_of_limits is out_of_limits
+    number.sanitize()
+    assert number.value == pytest.approx(sanitized, nan_ok=True)
+
+    number.value = 7
+    assert number.value == 7
+
+
 def test_prefix_and_suffix(screen: Screen):
     @ui.page('/')
     def page():

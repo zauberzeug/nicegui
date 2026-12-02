@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
@@ -130,13 +131,14 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         """Whether the current value is out of the allowed limits."""
         if self.value is None:
             return False
-        return not self.min <= self.value <= self.max
+        return self.value < self.min or self.value > self.max  # False for NaN, which has nothing to clamp
 
     def sanitize(self) -> None:
         """Sanitize the current value to be within the allowed limits."""
         if self.value is None:
             return
         value = float(self.value)
+        # NOTE: NaN survives because max() and min() keep the first argument when no comparison is true
         value = max(value, self.min)
         value = min(value, self.max)
         if self.precision is not None:
@@ -146,7 +148,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
                 value = float(round(value + 10 ** -self.precision, self.precision))
             elif value > self.max:
                 value = float(round(value - 10 ** -self.precision, self.precision))
-        self.value = float(self.format % value) if self.format else value
+        self.value = float(self.format % value) if self.format and math.isfinite(value) else value
         self.update()
 
     def _event_args_to_value(self, e: GenericEventArguments) -> float | None:
@@ -157,9 +159,11 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     def _value_to_model_value(self, value: Any) -> Any:
         if value is None:
             return None
+        if isinstance(value, float) and not math.isfinite(value):
+            return str(value)  # a number input shows an empty field for "nan", "inf" and "-inf"
         if self.format is None:
             old_value = float(self._props.get(self.VALUE_PROP) or 0)
-            if old_value == int(old_value) and value == int(value):
+            if math.isfinite(old_value) and old_value == int(old_value) and value == int(value):
                 return str(int(value))  # preserve integer representation
             return str(value)
         if value == '':
