@@ -363,3 +363,36 @@ async def test_construction_does_not_run_update_override(kwargs: dict, user: Use
     assert calls_after_init == 0, 'constructing the element must not run the override'
     assert calls_after_props == 1, 'changing props must run the override'
     assert calls == 2, 'changing the value must run the override'
+
+
+def _enter_new_value(screen: Screen, value: str) -> None:
+    screen.find_by_class('q-select').click()
+    screen.wait(0.5)
+    screen.find_by_tag('input').send_keys(Keys.BACKSPACE + value)
+    screen.wait(0.5)
+    screen.find_by_tag('input').click()
+    screen.wait(0.5)
+    screen.find_by_tag('input').send_keys(Keys.ENTER)
+    screen.wait(0.5)
+
+
+def test_toggle_removes_the_label_of_an_existing_option(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select({'a': 'Apple', 'b': 'Banana'}, new_value_mode='toggle', with_input=True)
+        ui.label().bind_text_from(s, 'options', lambda v: f'options = {v}')
+
+    screen.open('/')
+    _enter_new_value(screen, 'Apple')
+    screen.should_contain("options = {'b': 'Banana'}")
+
+
+def test_toggle_adds_a_label_that_is_not_an_option_yet(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select({'a': 'Apple', 'b': 'Banana'}, new_value_mode='toggle', with_input=True)
+        ui.label().bind_text_from(s, 'options', lambda v: f'options = {v}')
+
+    screen.open('/')
+    _enter_new_value(screen, 'Cherry')
+    screen.should_contain("options = {'a': 'Apple', 'b': 'Banana', 'Cherry': 'Cherry'}")

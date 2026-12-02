@@ -174,11 +174,12 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                     key = self._generate_key(value)
                     self.options[key] = value
             elif mode == 'toggle':
-                if value in self.options:
-                    self.options.pop(value)
-                else:
+                matching_key = next((k for k, label in self.options.items() if label == value), None)
+                if matching_key is None:
                     key = self._generate_key(value)
                     self.options.update({key: value})
+                else:
+                    self.options.pop(matching_key)
             self._update_values_and_labels()
             return key
 

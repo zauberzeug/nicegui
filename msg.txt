@@ -1,14 +1,14 @@
-Keep ui.range's value inside its bounds when they shrink
+Toggle a dict option by its label, not its key
 
-`ui.range`'s min and max setters only wrote the props, so narrowing a bound
-left the current position outside the range: with value={'min': 10, 'max': 90}
-and then `r.max = 50`, the value stayed {'min': 10, 'max': 90} and the browser
-kept the old model value too, because QRange does not emit an update when its
-bounds move. QPagination does emit one, which is why it recovers on its own.
+With dict options and new_value_mode="toggle", typing the label of an existing
+option added a duplicate entry keyed by that label instead of removing the
+option: {'a': 'Apple', 'b': 'Banana'} became
+{'a': 'Apple', 'b': 'Banana', 'Apple': 'Apple'} after typing "Apple".
 
-`ui.number` already clamps inside the very same setters, so this follows that
-path: both setters call `_clamp_value`, which pulls both positions into the
-current bounds and writes only when something actually moved.
+The membership test looked at the keys, while the branch right above it
+(add-unique) compares the labels, and the entry that gets stored is a label as
+well. Toggle now looks up the key whose label matches the typed text, removes
+that key, and only adds a new entry when no label matches.
 
-Covered by screen tests: the two clamping cases fail on main and pass here, and
-test_range, test_number and test_pagination pass together (31 tests).
+Covered by two screen tests: the removal case fails on main and passes here, and
+the addition case keeps working (test_select.py: 40 passed).
