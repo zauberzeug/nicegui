@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
@@ -44,7 +45,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         :param step: the step size for the stepper buttons
         :param prefix: a prefix to prepend to the displayed value
         :param suffix: a suffix to append to the displayed value
-        :param format: a string like "%.2f" to format the displayed value
+        :param format: a string like "%.2f" to format the displayed value (the value itself is not rounded, use ``precision`` for that)
         :param on_change: callback to execute when the value changes
         :param validation: dictionary of validation rules or a callable that returns an optional error message (default: None for no validation)
         """
@@ -130,18 +131,24 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         """Whether the current value is out of the allowed limits."""
         if self.value is None:
             return False
-        return not self.min <= self.value <= self.max
+        return self.value < self.min or self.value > self.max  # False for NaN, which has nothing to clamp
 
     def sanitize(self) -> None:
         """Sanitize the current value to be within the allowed limits."""
         if self.value is None:
             return
         value = float(self.value)
+        # NOTE: NaN survives because max() and min() keep the first argument when no comparison is true
         value = max(value, self.min)
         value = min(value, self.max)
         if self.precision is not None:
             value = float(round(value, self.precision))
-        self.value = float(self.format % value) if self.format else value
+            # rounding may have crossed a limit: move back inward by one grid step
+            if value < self.min:
+                value = float(round(value + 10 ** -self.precision, self.precision))
+            elif value > self.max:
+                value = float(round(value - 10 ** -self.precision, self.precision))
+        self.value = value
         self._forget_client_value()  # show the formatted value even if it did not change
         self.update()
 
@@ -153,9 +160,11 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     def _value_to_model_value(self, value: Any) -> Any:
         if value is None:
             return None
+        if isinstance(value, float) and not math.isfinite(value):
+            return str(value)  # a number input shows an empty field for "nan", "inf" and "-inf"
         if self.format is None:
             old_value = float(self._props.get(self.VALUE_PROP) or 0)
-            if old_value == int(old_value) and value == int(value):
+            if math.isfinite(old_value) and old_value == int(old_value) and value == int(value):
                 return str(int(value))  # preserve integer representation
             return str(value)
         if value == '':
