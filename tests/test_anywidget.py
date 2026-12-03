@@ -135,9 +135,9 @@ def test_custom_message_to_frontend(screen: Screen):
         counter = SendWidget()
         ui.anywidget(counter)
 
-        @ui.button("Send custom").on_click
+        @ui.button('Send custom').on_click
         def send_custom() -> None:
-            counter.send("Hi!")
+            counter.send('Hi!')
 
     screen.open('/')
     screen.click('Send custom')
@@ -157,7 +157,7 @@ def test_custom_message_from_frontend(screen: Screen):
             }
             export default { render };
         '''
-        value = traitlets.Unicode("").tag(sync=True)
+        value = traitlets.Unicode('').tag(sync=True)
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
@@ -165,7 +165,6 @@ def test_custom_message_from_frontend(screen: Screen):
 
         def _handle_msg(self, widget, msg, buffers):
             self.value = msg
-
 
     @ui.page('/')
     def page():

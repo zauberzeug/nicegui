@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from comm import BaseComm
 
 from ... import helpers, optional_features
+from ...events import GenericEventArguments
 from ..mixins.value_element import ValueElement
 
 optional_features.try_register('anywidget')
@@ -23,10 +24,12 @@ class Comm(BaseComm):
         super().__init__()
         self._element = element
 
-    def publish_msg(self, msg_type, data, metadata, buffers, **keys):
-        if msg_type == "comm_msg" and data["method"] == "custom":
+    def publish_msg(self, msg_type: str, data: dict[str, Any] | None = None,
+                    metadata: dict[str, Any] | None = None,
+                    buffers: list[bytes] | None = None, **keys):
+        if msg_type == 'comm_msg' and data and data['method'] == 'custom':
             with self._element:
-                self._element.run_method("handle_message", "msg:custom", data["content"])
+                self._element.run_method('handle_message', 'msg:custom', data['content'])
 
 
 class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/widget.js']):
@@ -61,7 +64,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
         self._props['esm_content'] = _get_attribute(widget, '_esm')
         self._props['css_content'] = _get_attribute(widget, '_css')
         self._state_lock: dict | None = None  # only used while handling a value change from the client
-        self.on("msg:custom", self._handle_custom_msg)
+        self.on('msg:custom', self._handle_custom_msg)
         widget.observe(self._observe_change, self._traits)
 
     def _observe_change(self, change: dict) -> None:
@@ -92,7 +95,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
         finally:
             self._state_lock = None
 
-    def _handle_custom_msg(self, event):
+    def _handle_custom_msg(self, event: GenericEventArguments):
         self._widget._msg_callbacks(self._widget, event.args, [])
 
 
