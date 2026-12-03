@@ -114,3 +114,64 @@ def test_lifecycle(screen: Screen):
     widget.value = 2  # the widget outlives its element, e.g. in a refreshable
     assert not [record for record in screen.caplog.records if 'still being used' in record.message], \
         'a deleted element must not be updated anymore'
+
+
+def test_custom_message_to_frontend(screen: Screen):
+
+    class SendWidget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = "anywidget";
+                model.on("msg:custom", msg => button.innerHTML = `custom: ${msg}`)
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+        value = traitlets.Int(0).tag(sync=True)
+
+    @ui.page('/')
+    def page():
+        counter = SendWidget()
+        ui.anywidget(counter)
+
+        @ui.button("Send custom").on_click
+        def send_custom() -> None:
+            counter.send("Hi!")
+
+    screen.open('/')
+    screen.click('Send custom')
+    screen.should_contain('custom: Hi!')
+
+
+def test_custom_message_from_frontend(screen: Screen):
+
+    class ReceiveWidget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = "Click me!";
+                model.on("change:value", () => (button.innerHTML = model.get("value")));
+                button.addEventListener("click", () => model.send("Hello!"));
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+        value = traitlets.Unicode("").tag(sync=True)
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.on_msg(self._handle_msg)
+
+        def _handle_msg(self, widget, msg, buffers):
+            self.value = msg
+
+
+    @ui.page('/')
+    def page():
+        ui.anywidget(ReceiveWidget())
+
+    screen.open('/')
+    screen.should_not_contain('Hello!')
+    screen.click('Click me!')
+    screen.should_contain('Hello!')
