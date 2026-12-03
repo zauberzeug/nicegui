@@ -69,7 +69,9 @@ doc.text('', '''
 
     - `ui.navigate.to()`,
     - `ui.link()`,
-    - `element.style()`
+    - `element.style()`,
+    - the `source` of `ui.image()`, `ui.interactive_image()`, `ui.audio()` and `ui.video()`,
+    - `ui.download()`
 
     **Never use with untrusted input:**
 
@@ -101,17 +103,17 @@ doc.text('', '''
 def url_validation_demo():
     from urllib.parse import urlparse
 
-    def is_safe_url(url: str) -> bool:
+    def has_safe_scheme(url: str) -> bool:
         return urlparse(url.strip()).scheme in ('', 'http', 'https')
 
     def open_link(url: str) -> None:
-        if is_safe_url(url):
+        if has_safe_scheme(url):
             ui.navigate.to(url)
         else:
             ui.notify('Invalid or unsafe URL', type='negative')
 
     def show_link(url: str) -> None:
-        if is_safe_url(url):
+        if has_safe_scheme(url):
             ui.link(target=url)
         else:
             ui.notify('Invalid or unsafe URL', type='negative')
@@ -126,6 +128,46 @@ doc.text('', '''
     ```python
     ui.navigate.to(user_url.value)  # Allows javascript: URL injection!
     ui.link(user_url.value)  # Renders javascript: URLs without validation!
+    ```
+''')
+
+
+@doc.demo('Local File Paths', '''
+    Media elements like `ui.image()`, `ui.interactive_image()`, `ui.audio()` and `ui.video()`
+    as well as `ui.download()` accept a URL or a local file path as their source.
+    A string that names an existing file on the server is treated as a path,
+    and NiceGUI serves that file to the browser.
+
+    When the source comes from user input, a query parameter or a database record,
+    make sure it is the kind of value you expect.
+    If you expect a URL, require an `http` or `https` scheme and a host.
+    The scheme check from the previous section is not enough here,
+    because it accepts relative URLs like `/etc/passwd` or `//etc/passwd`, which are valid local paths as well.
+''')
+def local_file_paths_demo():
+    from urllib.parse import urlparse
+
+    def is_web_url(url: str) -> bool:
+        parsed = urlparse(url.strip())
+        return parsed.scheme in ('http', 'https') and bool(parsed.netloc)
+
+    def show_image(url: str) -> None:
+        if is_web_url(url):
+            image.set_source(url)
+        else:
+            ui.notify('Only http and https URLs are allowed', type='negative')
+
+    user_url = ui.input('Enter image URL', placeholder='/etc/passwd')
+    ui.button('Show image', on_click=lambda: show_image(user_url.value))
+    image = ui.image().classes('w-64')
+
+
+doc.text('', '''
+    If you expect a file, resolve the path and check that it lies within the directory you intend to serve.
+
+    **Never do this:**
+    ```python
+    ui.image(request.query_params['src'])  # Serves any file the server can read, e.g. "/app/.env"!
     ```
 ''')
 
