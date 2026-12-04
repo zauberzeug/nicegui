@@ -2,46 +2,50 @@ from __future__ import annotations
 
 import inspect
 import math
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from weakref import WeakSet
-
-from comm import BaseComm
 
 from ... import helpers, optional_features
 from ...events import GenericEventArguments
 from ..mixins.value_element import ValueElement
 
-optional_features.try_register('anywidget')
+with suppress(ImportError):
+    from comm import BaseComm
+
+    class WidgetComm(BaseComm):
+
+        """A minimal Comm object for hooking elements up to an Anywidget"""
+
+        def __init__(self):
+            super().__init__()
+            self._elements = WeakSet()
+
+        def add_element(self, element):
+            self._elements.add(element)
+
+        def remove_element(self, element):
+            self._elements.discard(element)
+            if not self._elements:
+                # No element using this comm anymore
+                self.close()
+
+        def publish_msg(self, msg_type: str, data: dict[str, Any] | None = None,
+                        metadata: dict[str, Any] | None = None,
+                        buffers: list[bytes] | None = None, **keys):
+            if msg_type == 'comm_msg' and data and data.get('method') == 'custom':
+                for element in self._elements:
+                    element.run_method('handle_message', 'msg:custom', data['content'])
+            if buffers:
+                helpers.warn_once("Warning: NiceGUI doesn't support sending buffers to Anywidget.")
+
+    optional_features.register('anywidget')
+
 if TYPE_CHECKING:
     import anywidget
 
 UNDEFINED = object()
-
-
-class WidgetComm(BaseComm):
-
-    def __init__(self):
-        super().__init__()
-        self._elements = WeakSet()
-
-    def add_element(self, element):
-        self._elements.add(element)
-
-    def remove_element(self, element):
-        self._elements.discard(element)
-        if not self._elements:
-            # No element using this comm anymore
-            self.close()
-
-    def publish_msg(self, msg_type: str, data: dict[str, Any] | None = None,
-                    metadata: dict[str, Any] | None = None,
-                    buffers: list[bytes] | None = None, **keys):
-        # TODO warning about buffers not being supported
-        if msg_type == 'comm_msg' and data and data['method'] == 'custom':
-            for element in self._elements:
-                with element:
-                    element.run_method('handle_message', 'msg:custom', data['content'])
 
 
 class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/widget.js']):
