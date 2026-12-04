@@ -4,6 +4,7 @@ import inspect
 import math
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from weakref import WeakSet
 
 from comm import BaseComm
 
@@ -18,18 +19,29 @@ if TYPE_CHECKING:
 UNDEFINED = object()
 
 
-class Comm(BaseComm):
+class WidgetComm(BaseComm):
 
-    def __init__(self, element):
+    def __init__(self):
         super().__init__()
-        self._element = element
+        self._elements = WeakSet()
+
+    def add_element(self, element):
+        self._elements.add(element)
+
+    def remove_element(self, element):
+        self._elements.discard(element)
+        if not self._elements:
+            # No element using this comm anymore
+            self.close()
 
     def publish_msg(self, msg_type: str, data: dict[str, Any] | None = None,
                     metadata: dict[str, Any] | None = None,
                     buffers: list[bytes] | None = None, **keys):
+        # TODO warning about buffers not being supported
         if msg_type == 'comm_msg' and data and data['method'] == 'custom':
-            with self._element:
-                self._element.run_method('handle_message', 'msg:custom', data['content'])
+            for element in self._elements:
+                with element:
+                    element.run_method('handle_message', 'msg:custom', data['content'])
 
 
 class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/widget.js']):
@@ -57,7 +69,10 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
         :param throttle: minimum time (in seconds) between widget updates to Python (default: 0.0)
         """
         self._widget = widget
-        self._widget.comm = Comm(self)
+        if not isinstance(self._widget.comm, WidgetComm):
+            self._widget.comm.close()
+            self._widget.comm = WidgetComm()
+        self._widget.comm.add_element(self)
 
         self._traits = widget.traits(sync=True)
         super().__init__(value=widget.get_state(self._traits), throttle=throttle)
@@ -81,6 +96,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
 
     def _handle_delete(self) -> None:
         self._widget.unobserve(self._observe_change, self._traits)
+        self._widget.comm.remove_element(self)
         super()._handle_delete()
 
     def _handle_value_change(self, value: Any) -> None:
@@ -96,7 +112,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
             self._state_lock = None
 
     def _handle_custom_msg(self, event: GenericEventArguments):
-        self._widget._msg_callbacks(self._widget, event.args, [])
+        self._widget.comm.handle_msg({'content': {'data': {'method': 'custom', 'content': event.args}}, 'buffers': []})
 
 
 def _get_attribute(obj: object, name: str) -> str:

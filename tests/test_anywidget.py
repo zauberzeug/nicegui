@@ -132,12 +132,12 @@ def test_custom_message_to_frontend(screen: Screen):
 
     @ui.page('/')
     def page():
-        counter = SendWidget()
-        ui.anywidget(counter)
+        sender = SendWidget()
+        ui.anywidget(sender)
 
         @ui.button('Send custom').on_click
         def send_custom() -> None:
-            counter.send('Hi!')
+            sender.send('Hi!')
 
     screen.open('/')
     screen.click('Send custom')
@@ -161,9 +161,9 @@ def test_custom_message_from_frontend(screen: Screen):
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            self.on_msg(self._handle_msg)
+            self.on_msg(self._my_handler)
 
-        def _handle_msg(self, widget, msg, buffers):
+        def _my_handler(self, widget, msg, buffers):
             self.value = msg
 
     @ui.page('/')
@@ -174,3 +174,37 @@ def test_custom_message_from_frontend(screen: Screen):
     screen.should_not_contain('Hello!')
     screen.click('Click me!')
     screen.should_contain('Hello!')
+
+
+def test_custom_message_multiple_elements(screen: Screen):
+
+    class SendWidget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = "anywidget";
+                model.on("msg:custom", msg => button.innerHTML = `custom: ${msg}`)
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+
+    widget_1 = None
+    widget_2 = None
+
+    @ui.page('/')
+    def page():
+        sender = SendWidget()
+        nonlocal widget_1
+        nonlocal widget_2
+        widget_1 = ui.anywidget(sender)
+        widget_2 = ui.anywidget(sender)
+
+        @ui.button('Send custom').on_click
+        def send_custom() -> None:
+            sender.send('Hi!')
+
+    screen.open('/')
+    screen.click('Send custom')
+    assert screen.find_element(widget_1).text == 'custom: Hi!'
+    assert screen.find_element(widget_2).text == 'custom: Hi!'
