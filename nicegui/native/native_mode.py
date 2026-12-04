@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import multiprocessing as mp
 import pickle
 import queue
@@ -8,7 +9,7 @@ import socket
 import sys
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from multiprocessing.connection import Connection
 from multiprocessing.synchronize import Event as MultiprocessingEvent
@@ -227,15 +228,43 @@ def _split_picklable(config: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
     return picklable, dropped
 
 
-def find_open_port(start_port: int = 8000, end_port: int = 8999) -> int:
+def find_open_port(start_port: int = 8000, end_port: int = 8999, *, host: str = '127.0.0.1') -> int:
     """Reliably find an open port in a given range.
 
     This function will actually try to open the port to ensure no firewall blocks it.
     This is better than, e.g., passing port=0 to uvicorn.
+
+    :param start_port: first port to try
+    :param end_port: last port to try
+    :param host: address the server will bind to; like the server, the probe binds every address it resolves to
     """
+    addresses = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     for port in range(start_port, end_port + 1):
-        with suppress(OSError):
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(('localhost', port))
-                return port
+        if _is_port_free(addresses, port):
+            return port
     raise OSError('No open port found')
+
+
+def _is_port_free(addresses: Sequence[tuple[Any, ...]], port: int) -> bool:
+    """Bind the port on every address, as asyncio's ``create_server`` does when the server starts.
+
+    Like asyncio, it skips addresses the machine does not have (bpo-30945), e.g. ``::1`` with IPv6 disabled,
+    so that a host like ``localhost`` which resolves to both families does not block the port on the other one.
+    """
+    bound = False
+    for family, type_, proto, _, sockaddr in addresses:
+        try:
+            sock = socket.socket(family, type_, proto)
+        except OSError:
+            continue  # the address family is not supported
+        with sock:
+            if family == socket.AF_INET6 and hasattr(socket, 'IPPROTO_IPV6'):
+                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, True)  # like asyncio, so ``::`` is IPv6-only
+            try:
+                sock.bind((sockaddr[0], port, *sockaddr[2:]))
+            except OSError as e:
+                if e.errno == errno.EADDRNOTAVAIL:
+                    continue  # the address is not configured on this machine
+                return False
+        bound = True
+    return bound
