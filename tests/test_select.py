@@ -160,11 +160,14 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
                                   "options = ['a', 'b', 'c']")
 
 
-def test_id_generator(screen: Screen):
+@pytest.mark.parametrize('multiple', [False, True])
+def test_id_generator(screen: Screen, multiple: bool):
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'}
-        select = ui.select(options, value='b', new_value_mode='add', key_generator=lambda _: len(options))
+        select = ui.select(options, value=['b'] if multiple else 'b', multiple=multiple,
+                           new_value_mode='add', key_generator=lambda _: len(options))
+        ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(select, 'options', lambda v: f'options = {v}')
 
     screen.open('/')
@@ -172,6 +175,7 @@ def test_id_generator(screen: Screen):
     screen.wait(0.5)
     screen.find_by_tag('input').send_keys(Keys.ENTER)
     screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 3: 'd'}")
+    screen.should_contain("value = ['b', 3]" if multiple else 'value = 3')
 
 
 @pytest.mark.parametrize('multiple', [False, True])
