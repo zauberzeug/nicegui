@@ -331,9 +331,9 @@ class Table(FilterElement, component='table.js'):
     def rows(self) -> list[dict]:
         """List of rows.
 
-        Assigning new rows does not change the selection, because the rows may only be a filtered or paged
-        subset of the ones selected before. Use ``update_rows`` to replace rows and clear or keep the
-        selection explicitly.
+        Replacing or editing this list leaves the selection untouched,
+        because the rows may only be one page or a filtered part of the data.
+        Use ``update_rows`` to replace the rows and clear or keep the selection explicitly.
         """
         return self._props['rows']
 
@@ -375,9 +375,10 @@ class Table(FilterElement, component='table.js'):
     def selected(self) -> list[dict]:
         """List of selected rows.
 
-        The selection can hold rows that are not part of ``rows`` right now, for example after switching
-        to another page of a server-side paginated table or after narrowing the rows down by a filter.
-        Use ``update_rows`` if replacing rows should clear the selection.
+        The selection can hold rows that are not part of ``rows`` right now,
+        for example after switching to another page of a server-side paginated table
+        or after assigning a filtered subset of the rows.
+        Use ``update_rows`` if replacing the rows should clear the selection.
         """
         return self._props['selected']
 
@@ -466,9 +467,9 @@ class Table(FilterElement, component='table.js'):
         self.remove_rows([row])
 
     def update_rows(self, rows: list[dict], *, clear_selection: bool = True) -> None:
-        """Update rows in the table.
+        """Replace the rows of the table.
 
-        :param rows: list of rows to update
+        :param rows: new list of rows
         :param clear_selection: whether to clear the selection (default: True)
         """
         self.rows[:] = rows
