@@ -2,13 +2,49 @@ from __future__ import annotations
 
 import inspect
 import math
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from weakref import WeakSet
 
 from ... import helpers, optional_features
+from ...element import Element
+from ...events import GenericEventArguments
 from ..mixins.value_element import ValueElement
 
-optional_features.try_register('anywidget')
+with suppress(ImportError):
+    from comm import BaseComm
+
+    class WidgetComm(BaseComm):
+
+        """A minimal Comm object for hooking elements up to an Anywidget"""
+
+        def __init__(self):
+            super().__init__()
+            self._elements: WeakSet[Element] = WeakSet()
+
+        def add_element(self, element: Element):
+            """Add an element to be notified about messages"""
+            self._elements.add(element)
+
+        def remove_element(self, element: Element):
+            """Stop notifying an element"""
+            self._elements.discard(element)
+            if not self._elements:
+                # No element using this comm anymore
+                self.close()
+
+        def publish_msg(self, msg_type: str, data: dict[str, Any] | None = None,
+                        metadata: dict[str, Any] | None = None,
+                        buffers: list[bytes] | None = None, **keys):
+            if msg_type == 'comm_msg' and data and data.get('method') == 'custom':
+                for element in self._elements:
+                    element.run_method('handle_message', 'msg:custom', data['content'])
+            if buffers:
+                helpers.warn_once("Warning: NiceGUI doesn't support sending buffers to Anywidget.")
+
+    optional_features.register('anywidget')
+
 if TYPE_CHECKING:
     import anywidget
 
@@ -40,11 +76,17 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
         :param throttle: minimum time (in seconds) between widget updates to Python (default: 0.0)
         """
         self._widget = widget
+        if not isinstance(self._widget.comm, WidgetComm):
+            self._widget.comm.close()
+            self._widget.comm = WidgetComm()
+        self._widget.comm.add_element(self)
+
         self._traits = widget.traits(sync=True)
         super().__init__(value=widget.get_state(self._traits), throttle=throttle)
         self._props['esm_content'] = _get_attribute(widget, '_esm')
         self._props['css_content'] = _get_attribute(widget, '_css')
         self._state_lock: dict | None = None  # only used while handling a value change from the client
+        self.on('msg:custom', self._handle_custom_msg)
         widget.observe(self._observe_change, self._traits)
 
     def _observe_change(self, change: dict) -> None:
@@ -61,6 +103,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
 
     def _handle_delete(self) -> None:
         self._widget.unobserve(self._observe_change, self._traits)
+        self._widget.comm.remove_element(self)
         super()._handle_delete()
 
     def _handle_value_change(self, value: Any) -> None:
@@ -74,6 +117,9 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
                     setattr(self._widget, key, value_)
         finally:
             self._state_lock = None
+
+    def _handle_custom_msg(self, event: GenericEventArguments):
+        self._widget.comm.handle_msg({'content': {'data': {'method': 'custom', 'content': event.args}}, 'buffers': []})
 
 
 def _get_attribute(obj: object, name: str) -> str:
