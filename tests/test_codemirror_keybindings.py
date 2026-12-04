@@ -42,24 +42,23 @@ def test_map_and_unmap_callbacks(screen: Screen):
     screen.should_contain('refreshed')
 
     screen.click('Map X')
-
-    def press_for(expected: str) -> bool:
-        _press(screen, 'x')
-        return expected in screen.selenium.page_source
-
-    screen.wait_for(lambda: press_for('X pressed'))
+    screen.wait_for(lambda: (
+        _press(screen, 'x'),  # type: ignore[func-returns-value]
+        'X pressed' in screen.selenium.page_source,
+    )[1])
 
     screen.click('Re-map X')
-    screen.wait_for(lambda: press_for('X typed'))
+    screen.wait_for(lambda: (
+        _press(screen, 'x'),  # type: ignore[func-returns-value]
+        'X typed' in screen.selenium.page_source,
+    )[1])
 
     screen.click('Unmap X')
     screen.click('hello')  # focus the editor
-
-    def type_and_check() -> bool:
-        screen.type(Keys.END + 'x')
-        return 'hellox' in screen.selenium.page_source
-
-    screen.wait_for(type_and_check)
+    screen.wait_for(lambda: (
+        screen.type(Keys.END + 'x'),  # type: ignore[func-returns-value]
+        'hellox' in screen.selenium.page_source,
+    )[1])
 
 
 @pytest.mark.parametrize('prevent_default', [True, False])
