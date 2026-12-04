@@ -59,17 +59,14 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         value = self.value
         if value is None:
             return
+        lower = value.get('min')
+        upper = value.get('max')
         clamped = dict(value)
-        changed = False
-        for edge in ('min', 'max'):
-            position = clamped.get(edge)
-            if position is None:
-                continue
-            bounded = min(max(position, self.min), self.max)
-            if bounded != position:
-                clamped[edge] = bounded
-                changed = True
-        if changed:
+        if lower is not None:
+            clamped['min'] = min(max(lower, self.min), self.max)
+        if upper is not None:
+            clamped['max'] = min(max(upper, self.min), self.max)
+        if clamped != value:
             self.value = clamped
 
     @property
