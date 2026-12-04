@@ -36,7 +36,7 @@ def test_base64_image(screen: Screen):
 
     screen.open('/')
     image = screen.find_by_class('q-img__image')
-    assert 'data:image/png;base64,iVB' in image.get_attribute('src')
+    assert 'data:image/png;base64,iVB' in (image.get_attribute('src') or '')
 
 
 def test_setting_local_file(screen: Screen):

@@ -13,7 +13,7 @@ from nicegui.testing import Screen, User
 
 
 def test_classes(screen: Screen):
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -22,7 +22,7 @@ def test_classes(screen: Screen):
 
     def assert_classes(classes: str) -> None:
         assert screen.selenium.find_element(By.XPATH,
-                                            f'//*[normalize-space(@class)="{classes}" and text()="Some label"]')
+                                            f'//*[normalize-space(@class)="{classes}" and text()="Some label"]') is not None
 
     screen.open('/')
     assert_classes('')
@@ -105,7 +105,7 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
 
 
 def test_style(screen: Screen):
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -113,7 +113,8 @@ def test_style(screen: Screen):
         label = ui.label('Some label')
 
     def assert_style(style: str) -> None:
-        assert screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
+        assert screen.selenium.find_element(
+            By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]') is not None
 
     screen.open('/')
     assert_style('')
@@ -144,7 +145,7 @@ def test_style(screen: Screen):
 
 
 def test_props(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -153,7 +154,7 @@ def test_props(screen: Screen):
 
     def assert_props(*props: str) -> None:
         class_conditions = [f'contains(@class, "q-field--{prop}")' for prop in props]
-        assert screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]')
+        assert screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]') is not None
 
     screen.open('/')
     assert_props('standard')
@@ -231,7 +232,9 @@ def test_move_slots(screen: Screen):
 
 
 async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
-    card = label = other = None
+    card: ui.card
+    label: ui.label
+    other: ui.card
 
     @ui.page('/')
     def page():
@@ -254,7 +257,10 @@ async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
 
 
 async def test_move_into_descendant_is_rejected(user: User):
-    outer = inner = label = other = None
+    outer: ui.card
+    inner: ui.card
+    label: ui.label
+    other: ui.card
 
     @ui.page('/')
     def page():
@@ -270,6 +276,7 @@ async def test_move_into_descendant_is_rejected(user: User):
         outer.move(inner)
     with pytest.raises(ValueError, match='itself or one of its descendants'):
         outer.move(outer)
+    assert root is not None
     assert outer in root.children, 'a rejected move must keep the element in its original slot'
     assert list(outer.descendants()) == [inner, label]
     await user.should_see('X')
@@ -501,7 +508,7 @@ def test_no_cyclic_references_when_deleting_elements(screen: Screen):
 
 @pytest.mark.skipif(platform.python_implementation() == 'PyPy', reason='PyPy has no reference counting')
 def test_no_cyclic_references_when_deleting_clients(screen: Screen):
-    labels = weakref.WeakSet()
+    labels: weakref.WeakSet[ui.label] = weakref.WeakSet()
 
     @ui.page('/', reconnect_timeout=1.0)
     def main():

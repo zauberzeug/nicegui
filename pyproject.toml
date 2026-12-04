@@ -166,6 +166,7 @@ enable_error_code = ["ignore-without-code", "possibly-undefined", "truthy-bool"]
 
 [[tool.mypy.overrides]]
 module = [
+    "html_sanitizer",
     "markdown2",
     "matplotlib.*",
     "nicegui_highcharts",

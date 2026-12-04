@@ -63,7 +63,7 @@ def test_updating_href_prop(screen: Screen):
         link = ui.link('nicegui.io', 'https://nicegui.io')
         ui.button('change href', on_click=lambda: (
             link.props('href="https://github.com/zauberzeug/nicegui"'),
-            ui.notify('href changed'),
+            ui.notify('href changed'),  # type: ignore[func-returns-value]
         ))
 
     screen.open('/')

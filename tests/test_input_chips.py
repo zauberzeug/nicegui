@@ -1,3 +1,5 @@
+from typing import Literal
+
 import pytest
 from selenium.webdriver import Keys
 
@@ -6,7 +8,7 @@ from nicegui.testing import Screen
 
 
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle'])
-def test_add_new_values(screen: Screen, new_value_mode: str):
+def test_add_new_values(screen: Screen, new_value_mode: Literal['add', 'add-unique', 'toggle']):
     @ui.page('/')
     def page():
         chips = ui.input_chips(new_value_mode=new_value_mode)

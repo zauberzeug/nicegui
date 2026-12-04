@@ -4,9 +4,12 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import httpx2
 import pytest
+from fastapi import Request
+from fastapi.responses import StreamingResponse
 
 from nicegui import __version__, app, helpers, ui
 from nicegui.app.range_response import get_range_response
@@ -249,7 +252,7 @@ def test_auto_serving_file_from_image_source(screen: Screen):
 
     screen.open('/')
     img = screen.find_by_tag('img')
-    assert '/_nicegui/auto/static/' in img.get_attribute('src')
+    assert '/_nicegui/auto/static/' in (img.get_attribute('src') or '')
     screen.wait_for(lambda: screen.selenium.execute_script('''
     return arguments[0].complete &&
         typeof arguments[0].naturalWidth != "undefined" &&
@@ -264,8 +267,10 @@ def test_auto_serving_file_from_video_source(screen: Screen):
 
     screen.open('/')
     video = screen.find_by_tag('video')
-    assert '/_nicegui/auto/media/' in video.get_attribute('src')
-    assert_video_file_streaming(video.get_attribute('src'))
+    src = video.get_attribute('src')
+    assert src is not None
+    assert '/_nicegui/auto/media/' in src
+    assert_video_file_streaming(src)
 
 
 def test_mimetypes_of_static_files(screen: Screen):
@@ -332,8 +337,10 @@ def test_streamed_media_file_handle_is_released_on_teardown(monkeypatch: pytest.
     async def _first_chunk(gen):
         return await gen.__anext__()  # created inside the loop so the finalizer hook is captured
 
-    generator = get_range_response(VIDEO_FILE, SimpleNamespace(headers={'range': 'bytes=0-1999'}),
-                                   chunk_size=64).body_iterator
+    response = get_range_response(VIDEO_FILE, cast(Request, SimpleNamespace(headers={'range': 'bytes=0-1999'})),
+                                  chunk_size=64)
+    assert isinstance(response, StreamingResponse)
+    generator = response.body_iterator
     loop = asyncio.new_event_loop()
     try:
         # First-iterate *inside* the running loop, as uvicorn/Starlette does: this captures the asyncio
@@ -343,7 +350,7 @@ def test_streamed_media_file_handle_is_released_on_teardown(monkeypatch: pytest.
     finally:
         loop.close()  # tear down without aclose(), as Starlette does on a client disconnect
 
-    del generator
+    del generator, response
     gc.collect()
 
     media_files = [f for f in opened_files if f.name == str(VIDEO_FILE)]

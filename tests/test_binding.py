@@ -45,7 +45,7 @@ def test_ui_select_with_tuple_as_key(screen: Screen):
 
 def test_ui_select_with_list_of_tuples(screen: Screen):
     class Model:
-        selection = None
+        selection: tuple[int, int] | None = None
     data = Model()
     options = [(1, 1), (2, 2), (3, 3)]
     data.selection = options[0]
@@ -65,7 +65,7 @@ def test_ui_select_with_list_of_tuples(screen: Screen):
 
 def test_ui_select_with_list_of_lists(screen: Screen):
     class Model:
-        selection = None
+        selection: list[int] | None = None
     data = Model()
     options = [[1, 1], [2, 2], [3, 3]]
     data.selection = options[0]
@@ -87,7 +87,7 @@ def test_binding_to_input(screen: Screen):
     class Model:
         text = 'one'
     data = Model()
-    element = None
+    element: ui.input
 
     @ui.page('/')
     def page():
@@ -195,7 +195,10 @@ def test_automatic_cleanup(screen: Screen):
         label = ui.label(value).bind_text(model, 'value')
         return weakref.ref(model), label
 
-    ref1 = label1 = ref2 = label2 = None
+    ref1: weakref.ref
+    label1: ui.label
+    ref2: weakref.ref
+    label2: ui.label
 
     @ui.page('/')
     def page():
@@ -459,7 +462,8 @@ async def test_nested_binding(data_type: str, initialize: bool, user: User):
 
     @ui.page('/')
     def page():
-        ui.number('Volume', min=0, max=100, value=50).bind_value_to(data, ('config', 'volume'), forward=int)
+        ui.number('Volume', min=0, max=100, value=50).bind_value_to(data, ('config', 'volume'),
+                                                                    forward=lambda v: int(v or 0))
         ui.label().bind_text_from(data, ('config', 'volume'), backward=lambda v: f'Volume: {v}%')
         with pytest.raises((KeyError, AttributeError), match=r'Could not bind non-existing'):
             ui.input().bind_value(data, ('x', 'y'), strict=True)

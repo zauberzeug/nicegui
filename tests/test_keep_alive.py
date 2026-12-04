@@ -55,7 +55,7 @@ def test_visible_children_render_in_place(screen: Screen) -> None:
 
 
 def test_deletion_cleans_up_host(screen: Screen) -> None:
-    wrapper: ui.keep_alive | None = None
+    wrapper: ui.keep_alive
 
     @ui.page('/')
     def page():
@@ -67,7 +67,6 @@ def test_deletion_cleans_up_host(screen: Screen) -> None:
 
     screen.open('/')
     screen.should_contain('Inside keep_alive')
-    assert wrapper is not None
 
     screen.click('Drop')
     screen.wait_for(lambda: wrapper.is_deleted)

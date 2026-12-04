@@ -106,7 +106,7 @@ def isolate_pool_state() -> Generator[None, None, None]:
     """Restore run.process_pool_start_method and the forkserver preload and drop the pool."""
     original = run.process_pool_start_method
     forkserver = multiprocessing.forkserver._forkserver  # pylint: disable=protected-access
-    original_preload = forkserver._preload_modules  # pylint: disable=protected-access
+    original_preload = forkserver._preload_modules  # type: ignore[attr-defined]  # pylint: disable=protected-access
     try:
         yield
     finally:
@@ -137,7 +137,8 @@ async def test_forkserver_pool_does_not_preload_main():
     multiprocessing.set_forkserver_preload(['json', '__main__'])
     run.process_pool_start_method = 'forkserver'
     run.setup()
-    assert multiprocessing.forkserver._forkserver._preload_modules == ['json']  # pylint: disable=protected-access
+    forkserver = multiprocessing.forkserver._forkserver  # pylint: disable=protected-access
+    assert forkserver._preload_modules == ['json']  # type: ignore[attr-defined]  # pylint: disable=protected-access
     assert await run.cpu_bound(good_function)
 
 

@@ -18,7 +18,7 @@ from .test_helpers import TEST_DIR
 
 
 def test_moving_sphere_with_timer(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -46,7 +46,7 @@ def test_moving_sphere_with_timer(screen: Screen):
 
 
 def test_no_object_duplication_on_index_client(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -87,7 +87,7 @@ def test_no_object_duplication_with_page_builder(screen: Screen):
 
 
 def test_deleting_group(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -104,7 +104,7 @@ def test_deleting_group(screen: Screen):
 
 
 def test_deleting_object_right_after_creation(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -126,7 +126,7 @@ def test_deleting_object_right_after_creation(screen: Screen):
 
 
 def test_moving_right_after_detaching(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -148,7 +148,7 @@ def test_moving_right_after_detaching(screen: Screen):
 
 
 def test_replace_scene(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -178,7 +178,7 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('canvas')
+    assert screen.find_by_tag('canvas') is not None
 
 
 def test_rotation_matrix_from_euler():
@@ -191,7 +191,7 @@ def test_rotation_matrix_from_euler():
 
     axis = {'x': Rx, 'y': Ry, 'z': Rz}
     for order in ['xyz', 'xzy', 'yxz', 'yzx', 'zxy', 'zyx']:
-        a, b, c = order
+        a, b, c = order[0], order[1], order[2]
         extrinsic = Object3D.rotation_matrix_from_euler(omega, phi, kappa, order)  # type: ignore[arg-type]
         intrinsic = Object3D.rotation_matrix_from_euler(omega, phi, kappa, order.upper())  # type: ignore[arg-type]
         assert np.allclose(extrinsic, axis[c] @ axis[b] @ axis[a]), f'{order} rotates about world axes'
@@ -199,7 +199,7 @@ def test_rotation_matrix_from_euler():
 
 
 def test_object_creation_via_context(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -212,7 +212,7 @@ def test_object_creation_via_context(screen: Screen):
 
 
 def test_object_creation_via_attribute(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -225,7 +225,7 @@ def test_object_creation_via_attribute(screen: Screen):
 
 
 def test_clearing_scene(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -247,7 +247,7 @@ def test_clearing_scene(screen: Screen):
     (True, 'ff0000'),  # explicit material() overrides the model's own material
 ])
 def test_gltf(screen: Screen, set_material: bool, color: str):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -266,8 +266,8 @@ def test_gltf(screen: Screen, set_material: bool, color: str):
 
 def test_stl_wireframe(screen: Screen):
     """A wireframe STL must render as edges (a LineSegments with EdgesGeometry), be colorable, and follow renames."""
-    scene = None
-    obj = None
+    scene: ui.scene
+    obj: Object3D
 
     @ui.page('/')
     def page():
@@ -300,7 +300,7 @@ def test_stl_wireframe(screen: Screen):
 
 def test_no_cyclic_references(screen: Screen):
     objects: weakref.WeakSet = weakref.WeakSet()
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -318,7 +318,7 @@ def test_no_cyclic_references(screen: Screen):
 
 @pytest.mark.parametrize('control_type,constructor', [('map', 'MapControls'), ('trackball', 'TrackballControls')])
 def test_custom_controls(screen: Screen, control_type: Literal['map', 'trackball'], constructor: str):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -331,7 +331,7 @@ def test_custom_controls(screen: Screen, control_type: Literal['map', 'trackball
 
 
 def test_moving_camera_keeps_controls_unless_up_vector_changes(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -355,7 +355,7 @@ def test_moving_camera_keeps_controls_unless_up_vector_changes(screen: Screen):
 
 
 def test_moving_camera_keeps_trackball_controls_after_rotating(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -380,7 +380,7 @@ def test_moving_camera_keeps_trackball_controls_after_rotating(screen: Screen):
 
 
 def test_trackball_controls_follow_canvas_size(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -396,7 +396,7 @@ def test_trackball_controls_follow_canvas_size(screen: Screen):
 
 
 def test_configuring_controls_after_initialization(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     async def page():
@@ -415,8 +415,8 @@ def test_configuring_controls_after_initialization(screen: Screen):
 
 async def test_dragend_after_object_deleted(user: User):
     events: list[str] = []
-    scene = None
-    box = None
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -461,6 +461,7 @@ async def test_scene_is_collected_after_client_deletion(user: User):
         objects.add(scene)
 
     await user.open('/')
+    assert user.client is not None
     user.client.delete()
     objects.add(held[0].box())  # late access after the client is gone
     held.clear()  # the timer finishes and drops its reference
@@ -491,7 +492,7 @@ async def test_object_constructed_after_await_lands_in_own_scene(create_user: Ca
 
 
 def test_context_loss_recovery_restores_objects(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -579,7 +580,7 @@ async def test_scene_view_initialized_raises_when_scene_is_deleted(user: User, d
 
 
 def test_objects_created_before_the_scene_is_mounted(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -612,8 +613,8 @@ def test_clicking_the_grid_reports_only_the_ground(screen: Screen):
 
 
 def test_geometry_primitives(screen: Screen):
-    scene = None
-    objects = {}
+    scene: ui.scene
+    objects: dict[str, Object3D] = {}
 
     @ui.page('/')
     def page():
@@ -650,7 +651,7 @@ def test_polyline_rejects_invalid_input(points: list[list[float]], colors: list[
     ((1.0, 8, 5, 128), (1.0, 8, 5, 128)),
 ])
 def test_polar_grid(screen: Screen, polar_grid: tuple, expected_args: tuple):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -667,7 +668,7 @@ def test_polar_grid(screen: Screen, polar_grid: tuple, expected_args: tuple):
 
 def test_rotate_with_uppercase_order_matches_three_euler(screen: Screen):
     orders: list[Literal['XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX']] = ['XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX']
-    scene = None
+    scene: ui.scene
     boxes = {}
 
     @ui.page('/')
@@ -677,7 +678,7 @@ def test_rotate_with_uppercase_order_matches_three_euler(screen: Screen):
             for order in orders:
                 boxes[order] = scene.box().rotate(0.4, -0.3, 0.5, order=order)
 
-    def matrices(order: str) -> tuple[list[float], list[float]] | None:
+    def matrices(order: Literal['XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX']) -> tuple[list[float], list[float]] | None:
         return screen.selenium.execute_script(
             f'const mesh = getElement({scene.id}).objects.get("{boxes[order].id}")?.mesh;'
             'if (!mesh) return null;'
@@ -693,7 +694,7 @@ def test_rotate_with_uppercase_order_matches_three_euler(screen: Screen):
 
 
 def test_scene_initializes_when_created_hidden(screen: Screen):
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():

@@ -3,7 +3,8 @@ from nicegui.testing import Screen
 
 
 def test_preserve_borders(screen: Screen):
-    a = b = None
+    a: ui.table
+    b: ui.table
 
     @ui.page('/')
     def page():

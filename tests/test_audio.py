@@ -23,10 +23,10 @@ def test_replace_audio(screen: Screen):
         ui.button('Replace', on_click=replace)
 
     screen.open('/')
-    assert screen.find_by_tag('audio').get_attribute('src').endswith(SONG1)
+    assert (screen.find_by_tag('audio').get_attribute('src') or '').endswith(SONG1)
 
     screen.click('Replace')
-    screen.wait_for(lambda: screen.find_by_tag('audio').get_attribute('src').endswith(SONG2))
+    screen.wait_for(lambda: (screen.find_by_tag('audio').get_attribute('src') or '').endswith(SONG2))
 
 
 def test_change_source(screen: Screen):
@@ -39,7 +39,7 @@ def test_change_source(screen: Screen):
         ui.button('Change source', on_click=lambda: audio.set_source(SONG2))
 
     screen.open('/')
-    assert screen.find_by_tag('audio').get_attribute('src').endswith(SONG1)
+    assert (screen.find_by_tag('audio').get_attribute('src') or '').endswith(SONG1)
 
     screen.click('Change source')
-    screen.wait_for(lambda: screen.find_by_tag('audio').get_attribute('src').endswith(SONG2))
+    screen.wait_for(lambda: (screen.find_by_tag('audio').get_attribute('src') or '').endswith(SONG2))

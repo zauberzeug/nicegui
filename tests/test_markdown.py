@@ -22,7 +22,7 @@ def test_markdown(screen: Screen):
 
 
 def test_markdown_with_mermaid(screen: Screen):
-    m = None
+    m: ui.markdown
 
     @ui.page('/')
     def page():

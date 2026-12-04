@@ -1,12 +1,13 @@
 import asyncio
 from collections.abc import Awaitable
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
 from nicegui import ui
+from nicegui.elements.mixins.value_element import ValueElement
 from nicegui.testing import Screen, User
 
 
@@ -63,7 +64,7 @@ def test_toggle_button(screen: Screen):
 
 @pytest.mark.parametrize('method', ['dict', 'sync', 'async', 'mixed_dict'])
 def test_input_validation(method: Literal['dict', 'sync', 'async', 'mixed_dict'], screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -196,13 +197,13 @@ async def test_ui_on_exception_from_async_validation(user: User, caplog: pytest.
 
 
 async def test_validate_with_return_result_rejects_async_checks(user: User):
-    async def is_valid(value: str) -> bool:
+    async def is_valid(value: str) -> Any:
         return True
 
-    def wrapped(value: str) -> Awaitable[bool]:  # a plain function that only reveals the awaitable at runtime
+    def wrapped(value: str) -> Awaitable[Any]:  # a plain function that only reveals the awaitable at runtime
         return is_valid(value)
 
-    field = None
+    field: ui.input
 
     @ui.page('/')
     def page():
@@ -254,7 +255,7 @@ def test_validate_after_removing_error_prop(screen: Screen):
 
 
 def test_autocompletion(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -301,7 +302,7 @@ def test_autocompletion(screen: Screen):
     (ui.time_input, '12:00'),
     (ui.color_input, '#ff0000'),
 ])
-def test_clearable_input(screen: Screen, kind: type[ui.element], value: str):
+def test_clearable_input(screen: Screen, kind: type[ValueElement[str]], value: str):
     @ui.page('/')
     def page():
         element = kind(value=value).props('clearable')
@@ -325,7 +326,7 @@ def test_validation_after_clearing_input(screen: Screen):
 
 
 def test_update_input(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():

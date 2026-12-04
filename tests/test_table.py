@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -174,7 +175,7 @@ def test_slots(screen: Screen):
 
 
 def test_selection(screen: Screen):
-    table = None
+    table: ui.table
 
     @ui.page('/')
     def page():
@@ -262,6 +263,8 @@ def test_replace_rows(screen: Screen):
 def test_create_and_update_from_df(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
+        DataFrame: Any
+        update_from_df: Callable[..., None]
         if df_type == 'pandas':
             DataFrame = pd.DataFrame
             df = DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21]})
@@ -301,22 +304,22 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({
+            pandas_df = pd.DataFrame({
                 'Datetime_col': [datetime(2020, 1, 1)],
                 'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'Timedelta_col': [timedelta(days=5)],
                 'Complex_col': [1 + 2j],
                 'Period_col': pd.Series([pd.Period('2021-01')]),
             })
-            ui.table.from_pandas(df)
+            ui.table.from_pandas(pandas_df)
         else:
-            df = pl.DataFrame({
+            polars_df = pl.DataFrame({
                 'Datetime_col': [datetime(2020, 1, 1)],
                 'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'Timedelta_col': [timedelta(days=5)],
                 'Binary_col': ['hällo'.encode()],
             })
-            ui.table.from_polars(df)
+            ui.table.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Datetime_col')
@@ -408,6 +411,9 @@ def test_default_column_parameters(screen: Screen):
 def test_columns_from_df(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
+        DataFrame: Any
+        update_persons_from_df: Callable[..., None]
+        update_cars_from_df: Callable[..., None]
         if df_type == 'pandas':
             persons = ui.table.from_pandas(pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21]}))
             cars = ui.table.from_pandas(pd.DataFrame({'make': ['Ford', 'Toyota'], 'model': ['Focus', 'Corolla']}),
@@ -502,7 +508,7 @@ def test_fullscreen_scroll_behavior(screen: Screen):
 
 
 def test_client_side_fullscreen_syncs_back(screen: Screen):
-    table = None
+    table: ui.table
 
     @ui.page('/')
     def page():

@@ -36,7 +36,7 @@ def test_bad_table_update_does_not_block_other_updates(screen: Screen):
         status = ui.label('Original status')
 
         def update_with_bad_row():
-            table.rows = ['Invalid row']
+            table.rows = ['Invalid row']  # type: ignore[list-item]
             label.set_text('Same batch update')
             ui.notify('Same batch notification')
 

@@ -8,7 +8,7 @@ from nicegui.testing import Screen
 
 def test_selection_change_event(screen: Screen):
     events: list[tuple[list[tuple[int, int]], int]] = []
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():
@@ -67,7 +67,7 @@ def test_selection_change_event(screen: Screen):
 
 def test_focus_change_event(screen: Screen):
     events: list[bool] = []
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():
@@ -86,7 +86,7 @@ def test_focus_change_event(screen: Screen):
 @pytest.mark.parametrize('transform', ['none', 'scale(0.5)'])
 def test_viewport_change_event_follows_reveal_line(screen: Screen, transform: str):
     events: list[tuple[int, int]] = []
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():
@@ -114,7 +114,7 @@ def test_viewport_change_event_follows_reveal_line(screen: Screen, transform: st
 
 @pytest.mark.parametrize('layout', ['scrolling editor', 'scrolling page', 'scroll area'])
 def test_reveal_line_brings_the_line_into_sight(screen: Screen, layout: str):
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():
@@ -144,7 +144,7 @@ def test_reveal_line_brings_the_line_into_sight(screen: Screen, layout: str):
 
 def test_geometry_change_event(screen: Screen):
     events: list[tuple[int, int, int]] = []
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():

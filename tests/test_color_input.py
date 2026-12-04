@@ -28,7 +28,7 @@ async def test_empty_value_with_preview(user: User):
 
 
 def test_picking_color(screen: Screen):
-    output = None
+    output: ui.label
 
     @ui.page('/')
     def page():

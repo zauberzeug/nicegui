@@ -8,7 +8,7 @@ def test_quasar(screen: Screen):
         ui.element('q-btn')
 
     screen.open('/')
-    assert screen.find_by_tag('button')
+    assert screen.find_by_tag('button') is not None
 
 
 def test_element_plus(screen: Screen):
@@ -20,4 +20,4 @@ def test_element_plus(screen: Screen):
         ui.element('el-button')
 
     screen.open('/')
-    assert screen.find_by_tag('button')
+    assert screen.find_by_tag('button') is not None

@@ -18,7 +18,7 @@ class Tracer(Object3D, component='test_scene_custom_types.js'):
 
 
 def test_custom_type_create_and_method_dispatch(screen: Screen):
-    scene: ui.scene = None  # type: ignore
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -43,7 +43,7 @@ def test_two_classes_sharing_one_component(screen: Screen):
         def __init__(self, label: str) -> None:
             super().__init__(label)
 
-    scene: ui.scene = None  # type: ignore
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -58,7 +58,7 @@ def test_two_classes_sharing_one_component(screen: Screen):
 
 
 def test_class_registered_after_page_render(screen: Screen):
-    scene: ui.scene = None  # type: ignore
+    scene: ui.scene
 
     @ui.page('/')
     def page():
