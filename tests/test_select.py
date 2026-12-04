@@ -154,10 +154,29 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
                 screen.wait(0.5)
                 screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = b')
                 screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
+                # an existing key must not relabel its option
+                screen.find_by_tag('input').send_keys(Keys.BACKSPACE + 'a')
+                screen.wait(0.5)
+                screen.find_by_tag('input').click()
+                screen.wait(0.5)
+                screen.find_by_tag('input').send_keys(Keys.ENTER)
+                screen.wait(0.5)
+                screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = a')
+                screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
         elif new_value_mode == 'toggle':
             screen.should_contain("value = ['a']" if multiple else 'value = None')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C'}" if option_dict else
                                   "options = ['a', 'b', 'c']")
+            screen.find_by_tag('input').send_keys(Keys.BACKSPACE + ('B' if option_dict else 'b'))  # toggles by label
+            screen.wait(0.5)
+            screen.find_by_tag('input').click()
+            screen.wait(0.5)
+            screen.find_by_tag('input').send_keys(Keys.ENTER)
+            screen.wait(0.5)
+            screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
+            if multiple:  # the popup is still open and must offer the remaining options with their current indices
+                screen.find_all('C' if option_dict else 'c')[-1].click()
+                screen.should_contain("value = ['a', 'c']")
 
 
 @pytest.mark.parametrize('multiple', [False, True])

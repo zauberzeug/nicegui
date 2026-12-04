@@ -102,17 +102,12 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             if e.args is None:
                 return []
             else:
-                if self._props.get('new-value-mode') == 'add-unique':
-                    # handle issue #4896: eliminate duplicate arguments
-                    for arg1 in [a for a in e.args if isinstance(a, str)]:
-                        for arg2 in [a for a in e.args if isinstance(a, dict)]:
-                            if arg1 == arg2['label']:
-                                e.args.remove(arg1)
-                                break
                 args = [
                     self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
                     for arg in e.args
                 ]
+                if self._props.get('new-value-mode') == 'add-unique':
+                    args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
                 return [arg for arg in args if arg in self._values]
         else:  # noqa: PLR5501
             if e.args is None:
@@ -151,6 +146,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
     def _handle_new_value(self, value: str) -> Any:
         mode = self._props['new-value-mode']
+        key = value
         if isinstance(self.options, list):
             if mode == 'add':
                 self.options.append(value)
@@ -162,27 +158,26 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                     self.options.remove(value)
                 else:
                     self.options.append(value)
-            # self._labels and self._values are updated via self.options since they share the same references
-            return value
-        else:
-            key = value
+        else:  # noqa: PLR5501
             if mode == 'add':
                 key = self._generate_key(value)
                 self.options[key] = value
             elif mode == 'add-unique':
-                if value not in self.options.values():
+                if value in self.options.values():
+                    key = next(k for k, label in self.options.items() if label == value)
+                else:
+                    key = self._generate_key(value)
+                    if key not in self.options:  # an existing key selects its option instead of relabeling it
+                        self.options[key] = value
+            elif mode == 'toggle':
+                if value in self.options.values():
+                    key = next(k for k, label in self.options.items() if label == value)
+                    self.options.pop(key)
+                else:
                     key = self._generate_key(value)
                     self.options[key] = value
-                else:
-                    key = next(k for k, label in self.options.items() if label == value)
-            elif mode == 'toggle':
-                if value in self.options:
-                    self.options.pop(value)
-                else:
-                    key = self._generate_key(value)
-                    self.options.update({key: value})
-            self._update_values_and_labels()
-            return key
+        self.update()  # the value may stay the same, so the new options would not reach the client otherwise
+        return key
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         values = self.value if self.multiple else [self.value]
