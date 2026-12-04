@@ -131,11 +131,8 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
 
     def enter(text: str) -> None:
         screen.find_by_tag('input').send_keys(Keys.BACKSPACE + text)
-        screen.wait(0.5)
-        screen.find_by_tag('input').click()
-        screen.wait(0.5)
+        screen.find_by_tag('input').click()  # resets the highlighted option, so Enter creates a new value
         screen.find_by_tag('input').send_keys(Keys.ENTER)
-        screen.wait(0.5)
 
     if new_value_mode:
         for _ in range(2):
