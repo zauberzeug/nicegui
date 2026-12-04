@@ -11,8 +11,11 @@ def test_plotly(screen: Screen):
         fig = go.Figure(go.Scatter(x=[1, 2, 3], y=[1, 2, 3], name='Trace 1'))
         fig.update_layout(title='Test Figure')
         plot = ui.plotly(fig)
-        # test NumPy array support for value arrays
-        ui.button('Add trace', on_click=lambda: (fig.add_trace(go.Scatter(x=np.array([0, 1, 2]), y=np.array([2, 1, 0]), name='Trace 2')), plot.update()))  # type: ignore[func-returns-value]  # nopep8
+        ui.button('Add trace', on_click=lambda: (
+            # test NumPy array support for value arrays
+            fig.add_trace(go.Scatter(x=np.array([0, 1, 2]), y=np.array([2, 1, 0]), name='Trace 2')),
+            plot.update(),  # type: ignore[func-returns-value]
+        ))
 
     screen.open('/')
     screen.should_contain('Test Figure')

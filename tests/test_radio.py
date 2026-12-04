@@ -42,7 +42,10 @@ def test_radio_set_options(screen: Screen):
         radio = ui.radio(['A', 'B', 'C'], value='C', on_change=lambda e: ui.notify(f'Event: {e.value}'))
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
-        ui.button('reverse', on_click=lambda: (radio.options.reverse(), radio.update()))  # type: ignore[func-returns-value, union-attr]  # nopep8
+        ui.button('reverse', on_click=lambda: (
+            radio.options.reverse(),  # type: ignore[union-attr]
+            radio.update(),  # type: ignore[func-returns-value]
+        ))
         ui.button('clear', on_click=lambda: (radio.options.clear(), radio.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')

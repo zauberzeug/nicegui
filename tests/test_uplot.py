@@ -192,7 +192,6 @@ def test_delete_without_error(screen: Screen):
 
     screen.open('/')
     assert screen.find_by_tag('canvas') is not None
-
     screen.click('Delete')
     screen.wait_for_js("document.querySelector('canvas') === null", True)
 

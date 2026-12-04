@@ -32,8 +32,10 @@ def test_changing_options(screen: Screen):
     def page():
         t = ui.toggle([10, 20, 30], value=10)
         ui.label().bind_text_from(t, 'value', lambda v: f'value = {v}')
-
-        ui.button('reverse', on_click=lambda: (t.options.reverse(), t.update()))  # type: ignore[func-returns-value, union-attr]  # nopep8
+        ui.button('reverse', on_click=lambda: (
+            t.options.reverse(),  # type: ignore[union-attr]
+            t.update(),  # type: ignore[func-returns-value]
+        ))
         ui.button('clear', on_click=lambda: (t.options.clear(), t.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')

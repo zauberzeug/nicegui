@@ -18,7 +18,6 @@ def test_joystick(screen: Screen):
     screen.open('/')
     joystick = screen.find_element(j)
     assert joystick is not None
-
     screen.should_contain('start 0, 0')
 
     ActionChains(screen.selenium) \

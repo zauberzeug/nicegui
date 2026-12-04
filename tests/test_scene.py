@@ -300,7 +300,7 @@ def test_stl_wireframe(screen: Screen):
 
 def test_no_cyclic_references(screen: Screen):
     objects: weakref.WeakSet = weakref.WeakSet()
-    scene = None
+    scene: ui.scene
 
     @ui.page('/')
     def page():
