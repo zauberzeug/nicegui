@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from weakref import WeakSet
 
 from ... import helpers, optional_features
+from ...element import Element
 from ...events import GenericEventArguments
 from ..mixins.value_element import ValueElement
 
@@ -20,12 +21,14 @@ with suppress(ImportError):
 
         def __init__(self):
             super().__init__()
-            self._elements = WeakSet()
+            self._elements: WeakSet[Element] = WeakSet()
 
-        def add_element(self, element):
+        def add_element(self, element: Element):
+            """Add an element to be notified about messages"""
             self._elements.add(element)
 
-        def remove_element(self, element):
+        def remove_element(self, element: Element):
+            """Stop notifying an element"""
             self._elements.discard(element)
             if not self._elements:
                 # No element using this comm anymore
