@@ -58,13 +58,18 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
     def _clamp_value(self) -> None:
         if self.value is None:
             return
-        clamped = {
-            'min': min(max(self.value['min'], self.min), self.max),
-            'max': min(max(self.value['max'], self.min), self.max),
-        }
-        if clamped != self.value:
+        clamped = dict(self.value)
+        changed = False
+        for edge in ('min', 'max'):
+            position = clamped.get(edge)
+            if position is None:
+                continue
+            bounded = min(max(position, self.min), self.max)
+            if bounded != position:
+                clamped[edge] = bounded
+                changed = True
+        if changed:
             self.value = clamped
-            self.update()
 
     @property
     def step(self) -> float:
