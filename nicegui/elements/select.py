@@ -158,24 +158,17 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                     self.options.remove(value)
                 else:
                     self.options.append(value)
-        else:  # noqa: PLR5501
-            if mode == 'add':
+        else:
+            matches = [k for k, label in self.options.items() if label == value]
+            if not matches and self.key_generator is None and value in self.options:
+                matches = [value]  # without a key_generator the typed text can also be an existing key
+            if mode == 'add' or not matches:
                 key = self._generate_key(value)
                 self.options[key] = value
-            elif mode == 'add-unique':
-                if value in self.options.values():
-                    key = next(k for k, label in self.options.items() if label == value)
-                else:
-                    key = self._generate_key(value)
-                    if key not in self.options:  # an existing key selects its option instead of relabeling it
-                        self.options[key] = value
-            elif mode == 'toggle':
-                if value in self.options.values():
-                    key = next(k for k, label in self.options.items() if label == value)
+            else:
+                key = matches[0]  # add-unique selects the existing option, toggle removes it
+                if mode == 'toggle':
                     self.options.pop(key)
-                else:
-                    key = self._generate_key(value)
-                    self.options[key] = value
         self.update()  # the value may stay the same, so the new options would not reach the client otherwise
         return key
 
