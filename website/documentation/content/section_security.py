@@ -61,7 +61,7 @@ doc.text('', '''
     - `ui.html()`,
     - `ui.markdown()`,
     - `ui.chat_message()`,
-    - `ui.interactive_image()`,
+    - `ui.interactive_image()` (its `content`),
     - `ui.editor()`
     - Other elements with a well-defined purpose that the framework can protect automatically.
 
@@ -163,7 +163,15 @@ def local_file_paths_demo():
 
 
 doc.text('', '''
-    If you expect a file, resolve the path and check that it lies within the directory you intend to serve.
+    If you expect a file, resolve the path and check that it lies within the directory you intend to serve:
+    ```python
+    path = (MEDIA_DIR / filename).resolve()
+    if path.is_relative_to(MEDIA_DIR.resolve()) and path.is_file():
+        ui.image(path)
+    ```
+
+    For downloads, call `ui.download.file()` or `ui.download.from_url()` explicitly instead of `ui.download()`,
+    so a string is never interpreted as the other kind of source.
 
     **Never do this:**
     ```python
@@ -337,8 +345,9 @@ doc.text('Additional Resources', '''
 
     1. Keep sanitization enabled (the default)
     2. Validate URL schemes (the framework does not restrict them)
-    3. Validate CSS values (the framework does not escape them)
-    4. Only disable sanitization for trusted content you control
-    5. Apply defense in depth (iframe-blocking headers, input validation)
-    6. Keep NiceGUI up to date
+    3. Validate media sources and download targets (a string naming an existing file is served as a file)
+    4. Validate CSS values (the framework does not escape them)
+    5. Only disable sanitization for trusted content you control
+    6. Apply defense in depth (iframe-blocking headers, input validation)
+    7. Keep NiceGUI up to date
 ''')
