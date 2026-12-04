@@ -168,9 +168,10 @@ def table_with_buttons():
 
 
 @doc.demo('Table with dropdown selection', '''
-    Here is an example of how to use a dropdown selection in a table.
-    After emitting an "update:model-value" event from the `ui.select` element,
-    the `rename` function updates the table rows.
+    Bind `model-value` to the selected option's label and index so the dropdown opens with the matching option selected.
+    The `update:model-value` event passes the selected option, whose `value` is its index in the options list.
+    For `multiple=True`, bind a list of option objects and read the `value` from each object in the event payload.
+    Clearing a clearable selection can emit `null`.
 
     *Since version 3.5.0:*
     UI elements in scoped slots can access the `props` object to get the current row and column.
@@ -184,9 +185,9 @@ def table_with_dropdown_selection():
         {'name': 'age', 'label': 'Age', 'field': 'age'},
     ]
     rows = [
-        {'id': 0, 'name': 'Alice', 'age': 18},
-        {'id': 1, 'name': 'Bob', 'age': 21},
-        {'id': 2, 'name': 'Carol'},
+        {'id': 0, 'name': 'Alice', 'name_index': 0, 'age': 18},
+        {'id': 1, 'name': 'Bob', 'name_index': 1, 'age': 21},
+        {'id': 2, 'name': 'Carol', 'name_index': 2},
     ]
     name_options = ['Alice', 'Bob', 'Carol']
 
@@ -195,12 +196,14 @@ def table_with_dropdown_selection():
         for row in table.rows:
             if row['id'] == row_id:
                 row['name'] = name_options[name_index]
+                row['name_index'] = name_index
+        table.update()
         ui.notify(f'Table.rows is now: {table.rows}')
 
     table = ui.table(columns=columns, rows=rows).classes('w-full')
     with table.add_slot('body-cell-name'):
         with table.cell('name'):
-            ui.select(name_options).props(':model-value=props.row.name').on(
+            ui.select(name_options).props(':model-value="{label: props.row.name, value: props.row.name_index}"').on(
                 'update:model-value',
                 js_handler='(e) => emit(props.row.id, e.value)',
                 handler=rename,
