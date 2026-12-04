@@ -56,9 +56,10 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         self._clamp_value()
 
     def _clamp_value(self) -> None:
-        if self.value is None:
+        value = self.value
+        if value is None:
             return
-        clamped = dict(self.value)
+        clamped = dict(value)
         changed = False
         for edge in ('min', 'max'):
             position = clamped.get(edge)
