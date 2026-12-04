@@ -10,6 +10,7 @@ import pytest
 from fastapi.responses import PlainTextResponse
 
 from nicegui import ElementFilter, app, events, ui
+from nicegui.elements.mixins.value_element import ValueElement
 from nicegui.testing import User
 
 # pylint: disable=missing-function-docstring
@@ -788,7 +789,7 @@ async def test_clearing_disabled_element(user: User) -> None:
     (ui.time_input, '12:00', ''),
     (ui.color_input, '#ff0000', ''),
 ])
-async def test_clearing_value_elements(user: User, kind: type[Any], initial: Any, expected: Any) -> None:
+async def test_clearing_value_elements(user: User, kind: type[ValueElement[str]], initial: Any, expected: Any) -> None:
     @ui.page('/')
     def page():
         kind(value=initial)

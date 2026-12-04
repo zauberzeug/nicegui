@@ -8,7 +8,6 @@ import threading
 import time
 import warnings
 from collections.abc import Callable
-from typing import Any
 
 import httpx2
 import pytest
@@ -332,11 +331,8 @@ async def test_client_is_pinned_to_one_tab_id(user: User):
     client.handle_disconnect('test-reconnect')  # nulls client.tab_id, but the pin must survive it
     assert not await handshake('test-after-disconnect', 'other-tab')
 
-    foreign_environs: list[dict[str, Any]] = [
-        {'QUERY_STRING': 'client_id=somebody-else'},  # both shapes Engine.IO provides
-        {'asgi.scope': {'query_string': b'client_id=somebody-else'}},
-    ]
-    for foreign_environ in foreign_environs:
+    for foreign_environ in ({'QUERY_STRING': 'client_id=somebody-else'},  # both shapes Engine.IO provides
+                            {'asgi.scope': {'query_string': b'client_id=somebody-else'}}):
         assert not client.accept_handshake('test-foreign', user.tab_id, foreign_environ), \
             'a handshake naming a client other than the one its socket connected with must be refused'
 

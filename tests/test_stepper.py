@@ -31,7 +31,8 @@ def test_stepper(screen: Screen):
 
 
 async def test_done_decoration_with_step_object(user: User):
-    stepper = step_three = None
+    stepper: ui.stepper
+    step_three: ui.step
 
     @ui.page('/')
     def page():
@@ -42,6 +43,5 @@ async def test_done_decoration_with_step_object(user: User):
             step_three = ui.step('three')
 
     await user.open('/')
-    assert stepper is not None
     stepper.value = step_three
     assert [step.props.get(':done') for step in stepper] == ['True', 'True', 'False']

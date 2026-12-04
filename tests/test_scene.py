@@ -267,7 +267,7 @@ def test_gltf(screen: Screen, set_material: bool, color: str):
 def test_stl_wireframe(screen: Screen):
     """A wireframe STL must render as edges (a LineSegments with EdgesGeometry), be colorable, and follow renames."""
     scene: ui.scene
-    obj = None
+    obj: Object3D
 
     @ui.page('/')
     def page():
@@ -278,7 +278,6 @@ def test_stl_wireframe(screen: Screen):
         ui.button('Rename', on_click=lambda: obj.with_name('renamed'))
 
     screen.open('/')
-    assert obj is not None
     screen.wait_for_js(f'scene_{scene.id}.getObjectByProperty("object_id", "{obj.id}")?.children.length > 0', True)
     result = screen.selenium.execute_script(f'''
         const group = scene_{scene.id}.getObjectByProperty("object_id", "{obj.id}");
@@ -417,7 +416,7 @@ def test_configuring_controls_after_initialization(screen: Screen):
 async def test_dragend_after_object_deleted(user: User):
     events: list[str] = []
     scene: ui.scene
-    box = None
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -426,7 +425,6 @@ async def test_dragend_after_object_deleted(user: User):
             box = scene.box().draggable()
 
     await user.open('/')
-    assert box is not None
     box.delete()
     assert box.id not in scene.objects
     scene._handle_drag(GenericEventArguments(sender=scene, client=scene.client, args={

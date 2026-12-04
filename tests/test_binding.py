@@ -195,7 +195,10 @@ def test_automatic_cleanup(screen: Screen):
         label = ui.label(value).bind_text(model, 'value')
         return weakref.ref(model), label
 
-    ref1 = label1 = ref2 = label2 = None
+    ref1: weakref.ref
+    label1: ui.label
+    ref2: weakref.ref
+    label2: ui.label
 
     @ui.page('/')
     def page():
@@ -207,8 +210,6 @@ def test_automatic_cleanup(screen: Screen):
         return ref() is not None
 
     screen.open('/')
-    assert ref1 is not None
-    assert ref2 is not None
     screen.should_contain('first label')
     screen.should_contain('second label')
     assert is_alive(ref1)

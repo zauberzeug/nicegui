@@ -304,22 +304,22 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({
+            pandas_df = pd.DataFrame({
                 'Datetime_col': [datetime(2020, 1, 1)],
                 'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'Timedelta_col': [timedelta(days=5)],
                 'Complex_col': [1 + 2j],
                 'Period_col': pd.Series([pd.Period('2021-01')]),
             })
-            ui.table.from_pandas(df)
+            ui.table.from_pandas(pandas_df)
         else:
-            pl_df = pl.DataFrame({
+            polars_df = pl.DataFrame({
                 'Datetime_col': [datetime(2020, 1, 1)],
                 'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'Timedelta_col': [timedelta(days=5)],
                 'Binary_col': ['hällo'.encode()],
             })
-            ui.table.from_polars(pl_df)
+            ui.table.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Datetime_col')

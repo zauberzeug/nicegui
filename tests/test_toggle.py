@@ -33,16 +33,8 @@ def test_changing_options(screen: Screen):
         t = ui.toggle([10, 20, 30], value=10)
         ui.label().bind_text_from(t, 'value', lambda v: f'value = {v}')
 
-        def reverse():
-            assert isinstance(t.options, list)
-            t.options.reverse()
-            t.update()
-
-        def clear():
-            t.options.clear()
-            t.update()
-        ui.button('reverse', on_click=reverse)
-        ui.button('clear', on_click=clear)
+        ui.button('reverse', on_click=lambda: (t.options.reverse(), t.update()))  # type: ignore[func-returns-value, union-attr]  # nopep8
+        ui.button('clear', on_click=lambda: (t.options.clear(), t.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')
     screen.click('reverse')

@@ -7,6 +7,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
 from nicegui import ui
+from nicegui.elements.mixins.value_element import ValueElement
 from nicegui.testing import Screen, User
 
 
@@ -301,7 +302,7 @@ def test_autocompletion(screen: Screen):
     (ui.time_input, '12:00'),
     (ui.color_input, '#ff0000'),
 ])
-def test_clearable_input(screen: Screen, kind: type[ui.input], value: str):
+def test_clearable_input(screen: Screen, kind: type[ValueElement[str]], value: str):
     @ui.page('/')
     def page():
         element = kind(value=value).props('clearable')

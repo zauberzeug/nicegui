@@ -1,4 +1,4 @@
-from html_sanitizer import Sanitizer  # type: ignore[import-untyped]
+from html_sanitizer import Sanitizer
 
 from nicegui import html, ui
 from nicegui.testing import Screen

@@ -218,7 +218,6 @@ async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, 
         label = ui.label('hi')
 
     await user.open('/')
-    assert label is not None
     (label.client if deletion_method == 'client_delete' else label).delete()
     assert label.client.is_deleted == (deletion_method == 'client_delete')
     assert label.is_deleted
@@ -238,16 +237,15 @@ async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, 
 
 async def test_parent_slot_error(user: User):
     label: ui.label
-    card: ui.card | None = None
 
     @ui.page('/')
     def page():
-        nonlocal label, card
-        with ui.card() as card:
+        nonlocal label
+        with ui.card():
             label = ui.label('hi').mark('my_label')
 
     await user.open('/')
-    assert card is not None
+    card = next(iter(user.find(ui.card).elements))
     card.delete()
     del card  # drop the last strong reference to the card and its slots
     with pytest.raises(RuntimeError, match=r'The parent slot of Label\(id=5, markers=my_label\) has been deleted\.'):

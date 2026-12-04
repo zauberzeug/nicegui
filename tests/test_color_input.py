@@ -33,10 +33,7 @@ def test_picking_color(screen: Screen):
     @ui.page('/')
     def page():
         nonlocal output
-
-        def on_change(e):
-            output.set_text(e.value)
-        ui.color_input(label='Color', on_change=on_change)
+        ui.color_input(label='Color', on_change=lambda e: output.set_text(e.value))
         output = ui.label()
 
     screen.open('/')

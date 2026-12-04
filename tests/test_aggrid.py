@@ -175,12 +175,12 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer'})
-            ui.aggrid.from_pandas(df)
+            pandas_df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer'})
+            ui.aggrid.from_pandas(pandas_df)
             ui.aggrid.from_pandas(pd.DataFrame([['Foo', 'Bar', 'Baz']], columns=['sameName', 'sameName', 'sameName_0']))
         else:
-            pl_df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
-            ui.aggrid.from_polars(pl_df)
+            polars_df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
+            ui.aggrid.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Alice')
@@ -252,22 +252,22 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({
+            pandas_df = pd.DataFrame({
                 'datetime_col': [datetime(2020, 1, 1)],
                 'datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'timedelta_col': [timedelta(days=5)],
                 'complex_col': [1 + 2j],
                 'period_col': pd.Series([pd.Period('2021-01')]),
             })
-            ui.aggrid.from_pandas(df)
+            ui.aggrid.from_pandas(pandas_df)
         else:
-            pl_df = pl.DataFrame({
+            polars_df = pl.DataFrame({
                 'datetime_col': [datetime(2020, 1, 1)],
                 'datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'timedelta_col': [timedelta(days=5)],
                 'binary_col': ['hällo'.encode()],
             })
-            ui.aggrid.from_polars(pl_df)
+            ui.aggrid.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Datetime_col')

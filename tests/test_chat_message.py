@@ -1,5 +1,5 @@
 import pytest
-from html_sanitizer import Sanitizer  # type: ignore[import-untyped]
+from html_sanitizer import Sanitizer
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
