@@ -423,9 +423,7 @@ function createApp(elements, options) {
       options.query.tab_id = TAB_ID;
       options.query.old_tab_id = OLD_TAB_ID;
       const transportNames =
-        "prerendering" in document && document.prerendering === true
-          ? ["polling", ...options.transports]
-          : [...options.transports];
+        document.prerendering === true ? ["polling", ...options.transports] : options.transports;
       window.socket = io(url, {
         path: `${options.prefix}/_nicegui_ws/socket.io`,
         query: options.query,
