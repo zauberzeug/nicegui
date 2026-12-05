@@ -200,8 +200,7 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
 
     def _cancel_active_tasks(self) -> None:
         for task in self._active_tasks:
-            if not task.done():
-                task.cancel()
+            task.cancel()
         self._active_tasks.clear()
 
     def _handle_scrolling(self, match: RouteMatch, *, behavior: str) -> None:
