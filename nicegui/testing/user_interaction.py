@@ -134,7 +134,6 @@ class UserInteraction(Generic[T]):
                     else:
                         expanded_set.add(target_key)
                     element.props['expanded'] = list(expanded_set)
-                    element.update()
 
             else:
                 self._dispatch(element, 'click')
