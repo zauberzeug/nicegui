@@ -37,8 +37,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
         If ``new_value_mode`` is not None, it implies ``with_input=True`` and the user can enter new values in the input field.
         See `Quasar's documentation <https://quasar.dev/vue-components/select#the-new-value-mode-prop>`_ for details.
-        With dictionary options, the typed text is matched against the labels, and the key it would get against the keys:
-        "add-unique" selects the matching option, "toggle" removes it, and only text without a match becomes a new option.
+        With dictionary options, "add-unique" and "toggle" match the typed text against the labels,
+        and the key it would get against the keys:
+        "add-unique" selects the matching option, "toggle" removes it, and only text without a match becomes a new option;
+        "add" always adds one.
         Note that this mode is ineffective when setting the ``value`` property programmatically.
 
         You can use the ``validation`` parameter to define a dictionary of validation rules,
