@@ -13,7 +13,6 @@ class EventManager:
 
     def __init__(self) -> None:
         self._handlers: dict[str, list[Handler[NativeEventArguments]]] = defaultdict(list)
-        self._thread: Thread | None = None
 
     def on(self, event_type: str, handler: Handler[NativeEventArguments]) -> None:
         """Register a handler for a native window event."""
@@ -21,8 +20,7 @@ class EventManager:
 
     def start(self) -> None:
         """Start the event listener thread."""
-        self._thread = Thread(target=self._event_loop, daemon=True)
-        self._thread.start()
+        Thread(target=self._event_loop, daemon=True).start()
 
     def _dispatch(self, data: dict) -> None:
         args = NativeEventArguments(type=data['type'], args=data.get('args', {}))
