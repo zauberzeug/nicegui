@@ -214,8 +214,7 @@ class page:
                         f'The page took longer than the response_timeout of {self.response_timeout} seconds to build. '
                         'Await ui.context.client.connected() before long-running setup or increase response_timeout.',
                         request)
-                if not task_wait_for_connection.done():
-                    task_wait_for_connection.cancel()
+                task_wait_for_connection.cancel()
                 if task.done():
                     if task.cancelled():
                         reason = ' because the client was deleted' if client.is_deleted \
