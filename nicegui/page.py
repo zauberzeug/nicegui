@@ -128,7 +128,8 @@ class page:
         return func
 
     def _wrap(self, func: Callable[..., Any]) -> Callable[..., Any]:
-        parameters_of_decorated_func = list(inspect.signature(func).parameters.keys())
+        signature = inspect.signature(func)
+        parameters_of_decorated_func = list(signature.parameters)
 
         def check_for_late_return_value(task: asyncio.Task) -> None:
             try:
@@ -239,9 +240,9 @@ class page:
             binding._refresh_step()  # pylint: disable=protected-access
             return client.build_response(request, client.status_code)
 
-        parameters = [p for p in inspect.signature(func).parameters.values() if p.name != 'client']
+        parameters = [p for p in signature.parameters.values() if p.name != 'client']
         # adding request as a parameter so we can pass it to the client in the decorated function
-        if 'request' not in {p.name for p in parameters}:
+        if 'request' not in parameters_of_decorated_func:
             request = inspect.Parameter('request', inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=Request)
             parameters.insert(0, request)
         decorated.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]
