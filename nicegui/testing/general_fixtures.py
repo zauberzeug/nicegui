@@ -9,8 +9,6 @@ from .. import app
 from ..storage import Storage
 from . import general
 
-# pylint: disable=redefined-outer-name
-
 _configured = False
 
 

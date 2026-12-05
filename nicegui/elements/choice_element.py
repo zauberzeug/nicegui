@@ -7,7 +7,7 @@ from .mixins.value_element import ValueElement
 class _ChoiceValue(ValueElement._ValueProperty):  # pylint: disable=protected-access
 
     def __set__(self, owner: Any, value: Any) -> None:
-        super().__set__(owner, owner._to_valid_value(value))  # pylint: disable=protected-access
+        super().__set__(owner, owner._to_valid_value(value))
 
 
 class ChoiceElement(ValueElement[Any]):

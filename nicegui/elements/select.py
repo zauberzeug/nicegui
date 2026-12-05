@@ -125,7 +125,6 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                     return self._values[e.args['value']]
 
     def _value_to_model_value(self, value: Any) -> Any:
-        # pylint: disable=no-else-return
         if self.multiple:
             result = []
             for item in value or []:

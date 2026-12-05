@@ -81,13 +81,13 @@ class Leaflet(CancelableWaitElement, component='leaflet.js', esm={'nicegui-leafl
         return event_type == 'init'
 
     def __enter__(self) -> Self:
-        Layer._current_leaflet.set(weakref.ref(self))  # pylint: disable=protected-access
+        Layer._current_leaflet.set(weakref.ref(self))
         return super().__enter__()
 
     def __getattribute__(self, name: str) -> Any:
         attribute = super().__getattribute__(name)
         if isinstance(attribute, type) and issubclass(attribute, Layer):
-            Layer._current_leaflet.set(weakref.ref(self))  # pylint: disable=protected-access
+            Layer._current_leaflet.set(weakref.ref(self))
         return attribute
 
     def _handle_init(self) -> None:
