@@ -106,10 +106,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
 
     @prefix.setter
     def prefix(self, value: str | None) -> None:
-        if value is None:
-            self._props.pop('prefix', None)
-        else:
-            self._props['prefix'] = value
+        self._props.set_optional('prefix', value)
 
     @property
     def suffix(self) -> str | None:
@@ -121,10 +118,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
 
     @suffix.setter
     def suffix(self, value: str | None) -> None:
-        if value is None:
-            self._props.pop('suffix', None)
-        else:
-            self._props['suffix'] = value
+        self._props.set_optional('suffix', value)
 
     @property
     def out_of_limits(self) -> bool:
