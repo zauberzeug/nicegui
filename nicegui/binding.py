@@ -108,8 +108,6 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> Non
     assert visited is not None, 'propagation_visited is not set'
 
     source_obj_id = id(source_obj)
-    if (source_obj_id, source_name) in visited:
-        return
     visited.add((source_obj_id, source_name))
 
     if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
