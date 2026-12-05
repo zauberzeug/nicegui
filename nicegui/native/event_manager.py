@@ -23,7 +23,7 @@ class EventManager:
         Thread(target=self._event_loop, daemon=True).start()
 
     def _dispatch(self, data: dict) -> None:
-        args = NativeEventArguments(type=data['type'], args=data.get('args', {}))
+        args = NativeEventArguments(type=data['type'], args=data['args'])
         for handler in self._handlers.get(args.type, []):
             handle_event(handler, args)
 
@@ -34,8 +34,6 @@ class EventManager:
                 data = native.event_receiver.recv()
             except (EOFError, OSError, TypeError):
                 break  # the pipe was closed
-            if data is None:
-                break
             if core.loop and core.loop.is_running():
                 core.loop.call_soon_threadsafe(self._dispatch, data)
             else:
