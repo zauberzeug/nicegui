@@ -600,8 +600,8 @@ export default {
                   // pixels, so under a CSS transform the three disagree unless this is undone.
                   content_height: Math.round(view.contentHeight / view.scaleY),
                 }),
-                // beforeUnmount keeps the view alive, so a queued measure can outlive the editor's
-                // DOM. Without this guard a detached editor would report a 0x0 geometry.
+                // A queued measure can run while the editor's DOM is detached (e.g. in a deactivated tab panel or
+                // stepper, which use Vue's KeepAlive). Without this guard a detached editor would report a 0x0 geometry.
                 write: (payload, view) => {
                   if (view.dom.isConnected) this._maybeEmit("geometry-change", payload);
                 },
