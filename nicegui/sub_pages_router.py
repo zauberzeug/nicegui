@@ -62,7 +62,7 @@ class SubPagesRouter:
                 el._reset_match()  # pylint: disable=protected-access
         await self._handle_open(self.current_path)
 
-    async def _handle_open(self, path: str) -> bool:
+    async def _handle_open(self, path: str) -> None:
         # keep a reference to the client because _show clears the slots so that context.client does not work anymore
         client = context.client
         self.current_path = path
@@ -72,7 +72,7 @@ class SubPagesRouter:
         for child in client.layout.descendants():
             if isinstance(child, SubPages):
                 child._show()  # pylint: disable=protected-access
-        return await self._can_resolve_full_path(client)
+        await self._can_resolve_full_path(client)  # turns a remaining path of the deepest sub pages into a 404
 
     async def _handle_navigate(self, path: str) -> None:
         # keep a reference to the client because _handle_open clears the slots so that context.client does not work anymore
