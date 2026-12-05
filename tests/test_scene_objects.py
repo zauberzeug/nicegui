@@ -4,7 +4,7 @@ Unlike test_scene.py, which mostly checks scene structure (child counts, names, 
 these tests pin the observable Three.js state produced by each object type and method:
 geometry types, visibility, material color/opacity/side, position/scale/rotation, texture and point cloud updates.
 
-Assertions go through ``scene_<html_id>.getObjectByName(...)``
+Assertions go through ``scene_<id>.getObjectByName(...)``
 so they only depend on the public scene graph, not on implementation details.
 All state checks poll instead of sleeping, because object creation and method dispatch may be asynchronous on the client.
 
@@ -30,7 +30,7 @@ TEXTURE_COORDS_3X3: list[list[list[float] | None]] = [[[0.0, 0.0, 0.0], [0.5, 0.
 
 def wait_until(screen: Screen, scene: ui.scene, name: str, expression: str, expected: Any):
     """Poll the JS expression on the named object until it equals the expected value."""
-    lookup = f'scene_{scene.html_id}.getObjectByName("{name}")'
+    lookup = f'scene_{scene.id}.getObjectByName("{name}")'
     screen.wait_for_js(f'(() => {{ const o = {lookup}; return o ? ({expression}) : null; }})()', expected, timeout=5.0)
 
 
@@ -45,7 +45,7 @@ def test_create_all_object_types(screen: Screen, tmp_path):
                         'endloop\n'
                         'endfacet\n'
                         'endsolid t\n')
-    scene: ui.scene = None  # type: ignore
+    scene: ui.scene
 
     @ui.page('/')
     def page():
@@ -98,8 +98,8 @@ def test_create_all_object_types(screen: Screen, tmp_path):
 
 
 def test_visible(screen: Screen):
-    scene: ui.scene = None  # type: ignore
-    box: Object3D = None  # type: ignore
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -118,8 +118,8 @@ def test_visible(screen: Screen):
 
 
 def test_material(screen: Screen):
-    scene: ui.scene = None  # type: ignore
-    box: Object3D = None  # type: ignore
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -135,8 +135,8 @@ def test_material(screen: Screen):
 
 
 def test_move_scale_rotate(screen: Screen):
-    scene: ui.scene = None  # type: ignore
-    box: Object3D = None  # type: ignore
+    scene: ui.scene
+    box: Object3D
 
     @ui.page('/')
     def page():
@@ -154,9 +154,9 @@ def test_move_scale_rotate(screen: Screen):
 
 
 def test_attach_and_detach(screen: Screen):
-    scene: ui.scene = None  # type: ignore
-    box: Object3D = None  # type: ignore
-    group: Object3D = None  # type: ignore
+    scene: ui.scene
+    box: Object3D
+    group: Object3D
 
     @ui.page('/')
     def page():
@@ -178,8 +178,8 @@ def test_attach_and_detach(screen: Screen):
 
 
 def test_texture_set_url_and_coordinates(screen: Screen):
-    scene: ui.scene = None  # type: ignore
-    texture: ui.scene.texture = None  # type: ignore
+    scene: ui.scene
+    texture: ui.scene.texture
 
     @ui.page('/')
     def page():
@@ -201,8 +201,8 @@ def test_texture_set_url_and_coordinates(screen: Screen):
 
 
 def test_point_cloud_set_points(screen: Screen):
-    scene: ui.scene = None  # type: ignore
-    point_cloud: ui.scene.point_cloud = None  # type: ignore
+    scene: ui.scene
+    point_cloud: ui.scene.point_cloud
 
     @ui.page('/')
     def page():

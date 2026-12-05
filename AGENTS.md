@@ -15,6 +15,7 @@ Work as a pair programmer, not a silent code generator:
 
 ## What to Avoid
 
+- **Hard-wrapping prose on GitHub** — in issues, pull requests and comments, GitHub renders every line break, so keep each paragraph on a single line.
 - **Overwriting `.env` files** without explicit user confirmation
 - **Creating new files** when editing existing ones would suffice
 - **Global mutable state** in library code
@@ -27,12 +28,22 @@ Work as a pair programmer, not a silent code generator:
 
 ## Before Claiming a Task Complete
 
-Run the project's tests and linters (see [CONTRIBUTING.md](CONTRIBUTING.md)) and review your own diff for unintended scope creep.
+Run the project's tests and linters and review your own diff for unintended scope creep:
+
+```bash
+uv run pre-commit run --all-files
+uv run --isolated --python 3.11 mypy ./nicegui ./_nicegui_worker.py ./tests
+uv run --isolated --python 3.11 pylint ./nicegui ./_nicegui_worker.py
+uv run pytest
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md#before-submitting-a-pull-request) for details.
 
 ## Creating Pull Requests
 
 Always use the repository's PR template ([`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)) with its **Motivation**, **Implementation**, and **Progress** sections.
 Do not invent alternative formats like "Summary" or "Test plan".
+In the **Progress** checklist, replace each `[a | b]` placeholder with the one option that applies before ticking the box.
 
 ## Reviewing Pull Requests
 

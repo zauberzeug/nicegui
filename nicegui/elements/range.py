@@ -42,6 +42,7 @@ class Range(ReleasableElement[dict[str, float] | None], DisableableElement):
         if self._props['min'] == value:
             return
         self._props['min'] = value
+        self._clamp_value()
 
     @property
     def max(self) -> float:
@@ -53,6 +54,21 @@ class Range(ReleasableElement[dict[str, float] | None], DisableableElement):
         if self._props['max'] == value:
             return
         self._props['max'] = value
+        self._clamp_value()
+
+    def _clamp_value(self) -> None:
+        value = self.value
+        if value is None:
+            return
+        lower = value.get('min')
+        upper = value.get('max')
+        clamped = dict(value)
+        if lower is not None:
+            clamped['min'] = min(max(lower, self.min), self.max)
+        if upper is not None:
+            clamped['max'] = min(max(upper, self.min), self.max)
+        if clamped != value:
+            self.value = clamped
 
     @property
     def step(self) -> float:
