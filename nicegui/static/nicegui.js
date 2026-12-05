@@ -315,11 +315,7 @@ function renderRecursively(elements, id, propsContext) {
     }
   });
   const slots = {};
-  const element_slots = {
-    default: { ids: element.children || [] },
-    ...element.slots,
-  };
-  Object.entries(element_slots).forEach(([name, data]) => {
+  Object.entries(element.slots).forEach(([name, data]) => {
     slots[name] = (props) => {
       const rendered = [];
       if (data.template) {
