@@ -180,7 +180,7 @@ class page:
             # cleaning up the keyword args so the signature is consistent with "func" again
             dec_kwargs = {k: v for k, v in dec_kwargs.items() if k in parameters_of_decorated_func}
             with Client(self, request=request) as client:
-                if any(p.name == 'client' for p in inspect.signature(func).parameters.values()):
+                if 'client' in parameters_of_decorated_func:
                     dec_kwargs['client'] = client
                 try:
                     result = func(*dec_args, **dec_kwargs)
