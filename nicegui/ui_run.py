@@ -228,10 +228,7 @@ def run(root: Callable | None = None, *,
         log.warning('disabling auto-reloading because it is only supported when running from a file')
         core.app.config.reload = reload = False
 
-    if kwargs.get('ssl_certfile') and kwargs.get('ssl_keyfile'):
-        protocol = 'https'
-    else:
-        protocol = 'http'
+    protocol = 'https' if kwargs.get('ssl_certfile') and kwargs.get('ssl_keyfile') else 'http'
 
     if fullscreen or frameless or window_size:
         native = True
