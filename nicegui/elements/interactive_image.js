@@ -115,10 +115,7 @@ export default {
         img.naturalHeight &&
         (img.naturalWidth !== this.loaded_image_width || img.naturalHeight !== this.loaded_image_height)
       ) {
-        this.loaded_image_width = img.naturalWidth;
-        this.loaded_image_height = img.naturalHeight;
-        this.updateViewbox(this.loaded_image_width, this.loaded_image_height);
-        this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: img.src });
+        this.storeImageDimensions(img);
       }
     },
     imageSize() {
@@ -132,10 +129,13 @@ export default {
       this.y = (e.offsetY * height) / e.target.clientHeight;
     },
     onImageLoaded(e) {
-      this.loaded_image_width = e.target.naturalWidth;
-      this.loaded_image_height = e.target.naturalHeight;
+      this.storeImageDimensions(e.target);
+    },
+    storeImageDimensions(img) {
+      this.loaded_image_width = img.naturalWidth;
+      this.loaded_image_height = img.naturalHeight;
       this.updateViewbox(this.loaded_image_width, this.loaded_image_height);
-      this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: e.target.src });
+      this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: img.src });
     },
     onMouseEvent(type, e) {
       const [imageWidth, imageHeight] = this.imageSize();
