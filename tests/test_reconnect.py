@@ -1,10 +1,31 @@
 import threading
 
+import pytest
 from fastapi.responses import HTMLResponse
 from selenium.webdriver.common.by import By
 
 from nicegui import app, ui
 from nicegui.testing import Screen
+
+
+@pytest.mark.parametrize('show_popup', [True, False])
+def test_connection_lost_popup_can_be_hidden(screen: Screen, show_popup: bool):
+    app.config.show_connection_lost_popup = show_popup
+
+    @ui.page('/')
+    def page():
+        ui.label('Connection popup test')
+
+    screen.open('/')
+    screen.should_contain('Connection popup test')
+    screen.selenium.execute_script('window.socket.disconnect();')
+    screen.wait_for_js('!window.socket.connected', True)
+    screen.wait_for_js('document.getElementById("popup").getAttribute("aria-hidden")', 'false')
+    screen.wait_for(lambda: screen.selenium.find_element(By.ID, 'popup').is_displayed() is show_popup)
+
+    screen.selenium.execute_script('window.socket.connect();')
+    screen.wait_for_js('window.socket.connected', True)
+    screen.wait_for_js('document.getElementById("popup").getAttribute("aria-hidden")', 'true')
 
 
 def test_reconnecting_without_page_reload(screen: Screen):
