@@ -370,7 +370,8 @@ def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, c
     screen.wait_for(lambda: screen.selenium.execute_script(rotate) is disabled)
 
     scene.move_camera(up_y=1, up_z=0, duration=0)
-    screen.wait_for(lambda: screen.selenium.execute_script(f'return getElement({scene.id}).camera.up.y') == pytest.approx(1))
+    camera_up_y = f'return getElement({scene.id}).camera.up.y'
+    screen.wait_for(lambda: screen.selenium.execute_script(camera_up_y) == pytest.approx(1))
     assert screen.selenium.execute_script(rotate) is disabled
 
     scene.set_camera_controls(rotate=True)
