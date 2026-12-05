@@ -74,7 +74,7 @@ def _is_char(favicon: str) -> bool:
 
 
 def _is_svg(favicon: str) -> bool:
-    return favicon.strip().startswith('<svg')
+    return favicon.startswith('<svg')
 
 
 def _is_data_url(favicon: str) -> bool:
