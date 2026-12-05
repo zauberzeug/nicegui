@@ -80,14 +80,12 @@ async def refresh_loop() -> None:
 
 def _refresh_step() -> None:
     t = time.monotonic()
-    for link in active_links:
-        (source_obj, source_name, target_obj, target_name, transform) = link
+    for source_obj, source_name, target_obj, target_name, transform in active_links:
         if (source_value := _get_attribute(source_obj, source_name)) is not _MISSING:
             value = transform(source_value) if transform else source_value
             if (target_value := _get_attribute(target_obj, target_name)) is _MISSING or _values_differ(target_value, value):
                 _set_attribute(target_obj, target_name, value)
                 _propagate(target_obj, target_name)
-        del link, source_obj, target_obj  # pylint: disable=modified-iterating-list
     elapsed = time.monotonic() - t
     if elapsed > MAX_PROPAGATION_TIME:
         log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')
