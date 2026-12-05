@@ -115,8 +115,7 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
                          line_anchors=line_anchors, on_anchor_change=on_anchor_change,
                          on_selection_change=on_selection_change, on_focus_change=on_focus_change,
                          on_viewport_change=on_viewport_change, on_geometry_change=on_geometry_change)
-        self._codepoints = b''
-        self._update_codepoints()
+        self._codepoints = self._encode_codepoints(self.value or '')
         if on_change is not None:
             super().on_value_change(on_change)
 
