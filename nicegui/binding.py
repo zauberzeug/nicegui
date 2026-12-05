@@ -243,10 +243,8 @@ def bind(self_obj: Any, self_name: str | tuple[str, ...], other_obj: Any, other_
     self_name_tuple = _normalize_name(self_name)
     other_name_tuple = _normalize_name(other_name)
     _check_self_and_other_attribute(self_obj, self_name_tuple, other_obj, other_name_tuple, self_strict, other_strict)
-    bind_from(self_obj, self_name_tuple, other_obj, other_name_tuple,
-              backward=backward, self_strict=False, other_strict=False)
-    bind_to(self_obj, self_name_tuple, other_obj, other_name_tuple,
-            forward=forward, self_strict=False, other_strict=False)
+    _bind_one_way(other_obj, other_name_tuple, self_obj, self_name_tuple, backward)
+    _bind_one_way(self_obj, self_name_tuple, other_obj, other_name_tuple, forward)
 
 
 def _normalize_name(name: str | tuple[str, ...]) -> tuple[str, ...]:
