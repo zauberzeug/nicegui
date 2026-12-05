@@ -37,7 +37,7 @@ class ChoiceElement(ValueElement[Any]):
         for value in values:
             try:
                 labels.append(str(self._labels[self._values.index(value)]))
-            except (ValueError, IndexError):
+            except ValueError:
                 labels.append(str(value))
         display = ', '.join(labels)
         form_label = getattr(self, 'label', None) or ''
