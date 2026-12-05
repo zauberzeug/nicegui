@@ -230,7 +230,6 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
                                                                           list[str],
                                                                           list[str]]:
     """Generate the resources required by the elements to be sent to the client."""
-    done_libraries: set[str] = set()
     done_components: set[str] = set()
     vue_scripts: list[str] = []
     vue_html: list[str] = []
@@ -244,9 +243,7 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
 
     # build the importmap structure for libraries
     for key, library in libraries.items():
-        if key not in done_libraries:
-            imports[library.name] = f'{prefix}/_nicegui/{__version__}/libraries/{key}'
-            done_libraries.add(key)
+        imports[library.name] = f'{prefix}/_nicegui/{__version__}/libraries/{key}'
 
     # build the importmap structure for ESM modules
     for key, esm_module in esm_modules.items():
@@ -258,15 +255,14 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
 
     # build the none-optimized component (i.e. the Vue component)
     for key, vue_component in vue_components.items():
-        if key not in done_components:
-            vue_html.append(vue_component.html)
-            url = f'{prefix}/_nicegui/{__version__}/components/{vue_component.key}'
-            js_imports.append(f'import {{ default as {vue_component.name} }} from "{url}";')
-            js_imports.append(f"{vue_component.name}.template = '#tpl-{vue_component.name}';")
-            js_imports.append(f'app.component("{vue_component.tag}", {vue_component.name});')
-            js_imports_urls.append(url)
-            vue_styles.append(vue_component.style)
-            done_components.add(key)
+        vue_html.append(vue_component.html)
+        url = f'{prefix}/_nicegui/{__version__}/components/{vue_component.key}'
+        js_imports.append(f'import {{ default as {vue_component.name} }} from "{url}";')
+        js_imports.append(f"{vue_component.name}.template = '#tpl-{vue_component.name}';")
+        js_imports.append(f'app.component("{vue_component.tag}", {vue_component.name});')
+        js_imports_urls.append(url)
+        vue_styles.append(vue_component.style)
+        done_components.add(key)
 
     # build the resources associated with the elements
     for element in elements:
