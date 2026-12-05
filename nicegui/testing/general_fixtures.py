@@ -33,7 +33,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def get_path_to_main_file(request: pytest.FixtureRequest) -> Path | None:
     """Get the path to the main file from the test marker or global config."""
-    marker = next((m for m in request.node.iter_markers('nicegui_main_file')), None)
+    marker = request.node.get_closest_marker('nicegui_main_file')
     main_file = marker.args[0] if marker else request.config.getini('main_file')
     if not main_file:
         return None
