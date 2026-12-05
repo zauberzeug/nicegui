@@ -102,7 +102,7 @@ function replaceUndefinedAttributes(element) {
   element.update_method ??= null;
   element.slots = {
     default: { ids: element.children || [] },
-    ...(element.slots ?? {}),
+    ...element.slots,
   };
 }
 
