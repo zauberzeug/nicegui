@@ -354,6 +354,29 @@ def test_moving_camera_keeps_controls_unless_up_vector_changes(screen: Screen):
     assert screen.selenium.execute_script(f'return {enable_rotate}') is True, 'controls are rebuilt for a new up vector'
 
 
+@pytest.mark.parametrize('control_type,rotate_flag', [('orbit', 'enableRotate'), ('trackball', 'noRotate')])
+def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, control_type, rotate_flag):
+    scene: ui.scene
+
+    @ui.page('/')
+    def page():
+        nonlocal scene
+        scene = ui.scene(control_type=control_type).set_camera_controls(rotate=False)
+
+    screen.open('/')
+    screen.wait_for(lambda: scene is not None)
+    rotate = f'return getElement({scene.id}).controls?.{rotate_flag}'
+    disabled = control_type == 'trackball'
+    screen.wait_for(lambda: screen.selenium.execute_script(rotate) is disabled)
+
+    scene.move_camera(up_y=1, up_z=0, duration=0)
+    screen.wait_for(lambda: screen.selenium.execute_script(f'return getElement({scene.id}).camera.up.y') == pytest.approx(1))
+    assert screen.selenium.execute_script(rotate) is disabled
+
+    scene.set_camera_controls(rotate=True)
+    screen.wait_for(lambda: screen.selenium.execute_script(rotate) is (not disabled))
+
+
 def test_moving_camera_keeps_trackball_controls_after_rotating(screen: Screen):
     scene: ui.scene
 
