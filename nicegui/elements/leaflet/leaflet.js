@@ -129,7 +129,7 @@ export default {
         this.map.on("draw:created", (e) => drawnItems.addLayer(e.layer));
       }
     }
-    const connectInterval = setInterval(async () => {
+    const connectInterval = setInterval(() => {
       if (window.socket.id === undefined) return;
       this.$emit("init");
       clearInterval(connectInterval);
