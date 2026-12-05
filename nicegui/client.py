@@ -285,8 +285,7 @@ class Client:
 
     async def disconnected(self) -> None:
         """Block execution until the client disconnects."""
-        if not self.has_socket_connection:
-            await self.connected()
+        await self.connected()
         if self.id in self.instances:
             self._deleted_event.clear()
             await self._deleted_event.wait()
