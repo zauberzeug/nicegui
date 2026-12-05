@@ -258,7 +258,6 @@ def run(root: Callable | None = None, *,
         show = False
         reload = False
         native = False
-        show_welcome_message = False
 
     # These variables are only set internally (below) and removed once the server stops,
     # so a differing value must come from the user (or from a parent NiceGUI process).
