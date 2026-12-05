@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import gzip
-import json
 import logging
 import re
 from collections.abc import AsyncIterator
@@ -13,7 +12,7 @@ import socketio
 import socketio.exceptions
 
 from . import background_tasks, core, helpers
-from . import json as nicegui_json  # pylint: disable=reimported
+from . import json as nicegui_json
 from .client import Client
 from .logging import log
 from .timer import Timer as timer
@@ -176,11 +175,6 @@ class Air:
         @relay.on('event')
         def _handle_event(data: dict[str, Any]) -> None:
             if client := Client.instances.get(data['client_id']):
-                args = data['msg']['args']
-                if args and isinstance(args[0], str) and args[0].startswith('{"socket_id":'):
-                    arg0 = json.loads(args[0])
-                    arg0['socket_id'] = client.id  # HACK: translate socket_id of ui.scene's init event
-                    args[0] = json.dumps(arg0)
                 client.handle_event(data['msg'])
 
         @relay.on('log')
