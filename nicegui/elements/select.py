@@ -37,6 +37,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
         If ``new_value_mode`` is not None, it implies ``with_input=True`` and the user can enter new values in the input field.
         See `Quasar's documentation <https://quasar.dev/vue-components/select#the-new-value-mode-prop>`_ for details.
+        With dictionary options, the typed text is matched against the labels (and, without a ``key_generator``, against the keys):
+        "add-unique" selects the matching option, "toggle" removes it, and only text without a match becomes a new option.
         Note that this mode is ineffective when setting the ``value`` property programmatically.
 
         You can use the ``validation`` parameter to define a dictionary of validation rules,
@@ -97,10 +99,9 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         return self
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
-        # pylint: disable=too-many-nested-blocks
         if self.multiple:
             if e.args is None:
-                return []
+                value = []
             else:
                 args = [
                     self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
@@ -108,16 +109,17 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                 ]
                 if self._props.get('new-value-mode') == 'add-unique':
                     args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
-                return [arg for arg in args if arg in self._values]
-        else:  # noqa: PLR5501
-            if e.args is None:
-                return None
-            else:  # noqa: PLR5501
-                if isinstance(e.args, str):
-                    new_value = self._handle_new_value(e.args)
-                    return new_value if new_value in self._values else None
-                else:
-                    return self._values[e.args['value']]
+                value = [arg for arg in args if arg in self._values]
+        elif e.args is None:
+            value = None
+        elif isinstance(e.args, str):
+            new_value = self._handle_new_value(e.args)
+            value = new_value if new_value in self._values else None
+        else:
+            value = self._values[e.args['value']]
+        if value == self.value:
+            self.update()  # _handle_new_value may have changed the options, which only a value change would send otherwise
+        return value
 
     def _value_to_model_value(self, value: Any) -> Any:
         # pylint: disable=no-else-return
@@ -169,7 +171,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                 key = matches[0]  # add-unique selects the existing option, toggle removes it
                 if mode == 'toggle':
                     self.options.pop(key)
-        self.update()  # the value may stay the same, so the new options would not reach the client otherwise
+        self._update_values_and_labels()
         return key
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
