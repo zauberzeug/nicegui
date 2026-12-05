@@ -254,7 +254,7 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
     imports.update(importmap_overrides)
 
     # build the none-optimized component (i.e. the Vue component)
-    for key, vue_component in vue_components.items():
+    for vue_component in vue_components.values():
         vue_html.append(vue_component.html)
         url = f'{prefix}/_nicegui/{__version__}/components/{vue_component.key}'
         js_imports.append(f'import {{ default as {vue_component.name} }} from "{url}";')
@@ -262,17 +262,15 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
         js_imports.append(f'app.component("{vue_component.tag}", {vue_component.name});')
         js_imports_urls.append(url)
         vue_styles.append(vue_component.style)
-        done_components.add(key)
 
     # build the resources associated with the elements
     for element in elements:
-        if element.component:
-            js_component = element.component
-            if js_component.key not in done_components and js_component.path.suffix.lower() == '.js':
-                url = f'{prefix}/_nicegui/{__version__}/components/{js_component.key}'
-                js_imports.append(f'import {{ default as {js_component.name} }} from "{url}";')
-                js_imports.append(f'app.component("{js_component.tag}", {js_component.name});')
-                js_imports_urls.append(url)
-                done_components.add(js_component.key)
+        js_component = element.component
+        if isinstance(js_component, JsComponent) and js_component.key not in done_components:
+            url = f'{prefix}/_nicegui/{__version__}/components/{js_component.key}'
+            js_imports.append(f'import {{ default as {js_component.name} }} from "{url}";')
+            js_imports.append(f'app.component("{js_component.tag}", {js_component.name});')
+            js_imports_urls.append(url)
+            done_components.add(js_component.key)
 
     return vue_html, vue_styles, vue_scripts, imports, js_imports, js_imports_urls
