@@ -36,6 +36,7 @@ class AppConfig:
     language: Language | None = field(init=False)
     binding_refresh_interval: float | None = field(init=False)
     reconnect_timeout: float = field(init=False)
+    show_connection_lost_popup: bool = field(default=True, init=False)
     message_history_length: int = field(init=False)
     cache_control_directives: str = field(init=False)
     tailwind: bool = field(init=False)
@@ -55,6 +56,7 @@ class AppConfig:
                        language: Language | None,
                        binding_refresh_interval: float | None,
                        reconnect_timeout: float,
+                       show_connection_lost_popup: bool = True,
                        message_history_length: int,
                        cache_control_directives: str = 'public, max-age=31536000, immutable, stale-while-revalidate=31536000',
                        tailwind: bool,
@@ -72,6 +74,7 @@ class AppConfig:
         self.language = language
         self.binding_refresh_interval = binding_refresh_interval
         self.reconnect_timeout = reconnect_timeout
+        self.show_connection_lost_popup = show_connection_lost_popup
         self.message_history_length = message_history_length
         self.cache_control_directives = cache_control_directives
         self.tailwind = tailwind if unocss is None else False
