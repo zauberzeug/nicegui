@@ -121,10 +121,13 @@ export default {
         this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: img.src });
       }
     },
-    updateCrossHair(e) {
+    imageSize() {
       this.refreshImageDimensions();
-      const width = this.src ? this.loaded_image_width : this.size ? this.size[0] : 1;
-      const height = this.src ? this.loaded_image_height : this.size ? this.size[1] : 1;
+      if (this.src) return [this.loaded_image_width, this.loaded_image_height];
+      return this.size || [1, 1];
+    },
+    updateCrossHair(e) {
+      const [width, height] = this.imageSize();
       this.x = (e.offsetX * width) / e.target.clientWidth;
       this.y = (e.offsetY * height) / e.target.clientHeight;
     },
@@ -135,9 +138,7 @@ export default {
       this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: e.target.src });
     },
     onMouseEvent(type, e) {
-      this.refreshImageDimensions();
-      const imageWidth = this.src ? this.loaded_image_width : this.size ? this.size[0] : 1;
-      const imageHeight = this.src ? this.loaded_image_height : this.size ? this.size[1] : 1;
+      const [imageWidth, imageHeight] = this.imageSize();
       this.$emit("mouse", {
         mouse_event_type: type,
         image_x: (e.offsetX * imageWidth) / this.$refs.img.clientWidth,
@@ -151,9 +152,7 @@ export default {
       });
     },
     onPointerEvent(type, e) {
-      this.refreshImageDimensions();
-      const imageWidth = this.src ? this.loaded_image_width : this.size ? this.size[0] : 1;
-      const imageHeight = this.src ? this.loaded_image_height : this.size ? this.size[1] : 1;
+      const [imageWidth, imageHeight] = this.imageSize();
       this.$emit(`svg:${type}`, {
         type: type,
         element_id: e.target.id,
