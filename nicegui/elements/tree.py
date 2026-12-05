@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from typing import Any, Literal, Self
+from typing import Literal, Self
 
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments, handle_event
@@ -58,36 +58,19 @@ class Tree(FilterElement):
                                 'The prop "default-expand-all" is not supported by `ui.tree`. '
                                 'Use ".expand()" instead.')
 
-        def update_prop(name: str, value: Any) -> None:
-            if self._props[name] != value:
-                self._props[name] = value
-
-        def handle_selected(e: GenericEventArguments) -> None:
-            previous_value = self._props.get('selected')
-            update_prop('selected', e.args)
-            args = ValueChangeEventArguments(sender=self, client=self.client,
-                                             value=e.args, previous_value=previous_value)
-            for handler in self._select_handlers:
-                handle_event(handler, args)
-        self.on('update:selected', handle_selected)
-
-        def handle_expanded(e: GenericEventArguments) -> None:
-            previous_value = self._props.get('expanded')
-            update_prop('expanded', e.args)
-            args = ValueChangeEventArguments(sender=self, client=self.client,
-                                             value=e.args, previous_value=previous_value)
-            for handler in self._expand_handlers:
-                handle_event(handler, args)
-        self.on('update:expanded', handle_expanded)
-
-        def handle_ticked(e: GenericEventArguments) -> None:
-            previous_value = self._props.get('ticked')
-            update_prop('ticked', e.args)
-            args = ValueChangeEventArguments(sender=self, client=self.client,
-                                             value=e.args, previous_value=previous_value)
-            for handler in self._tick_handlers:
-                handle_event(handler, args)
-        self.on('update:ticked', handle_ticked)
+        def register_change_handlers(name: str, handlers: list[Handler]) -> None:
+            def handle(e: GenericEventArguments) -> None:
+                previous_value = self._props.get(name)
+                if self._props[name] != e.args:
+                    self._props[name] = e.args
+                args = ValueChangeEventArguments(sender=self, client=self.client,
+                                                 value=e.args, previous_value=previous_value)
+                for handler in handlers:
+                    handle_event(handler, args)
+            self.on(f'update:{name}', handle)
+        register_change_handlers('selected', self._select_handlers)
+        register_change_handlers('expanded', self._expand_handlers)
+        register_change_handlers('ticked', self._tick_handlers)
 
     def on_select(self, callback: Handler[ValueChangeEventArguments[str | None]]) -> Self:
         """Add a callback to be invoked when the selection changes."""

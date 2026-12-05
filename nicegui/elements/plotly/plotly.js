@@ -30,8 +30,8 @@ export default {
       // hide the "Share chart" button, which uploads the chart data to cloud.plotly.com
       options.config = { showSendToCloud: false, ...options.config };
 
-      // default responsive to true
-      if (options.config?.responsive === true) options.config.responsive = undefined;
+      // our ResizeObserver handles resizing; Plotly's own responsive mode would conflict with it (#5404)
+      if (options.config.responsive === true) options.config.responsive = undefined;
 
       // reuse plotly instance if config is the same
       if (this.last_options && JSON.stringify(options.config) === JSON.stringify(this.last_options.config)) {

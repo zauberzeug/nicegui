@@ -163,9 +163,6 @@ class Props(ObservableDict[str, Any], Generic[T]):
                         props[key] = match_groups[group]  # Vue bindings may be JS rather than Python literals (#6493)
                     break
             else:
-                if match_groups['unquoted'] is not None:
-                    props[key] = match_groups['unquoted']
-                else:
-                    props[key] = True
+                props[key] = match_groups['unquoted'] or True
 
         return props

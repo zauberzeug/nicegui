@@ -42,7 +42,7 @@ class CancelableWaitElement(Element):
 
     def _handle_delete(self) -> None:
         for task, event in self._waiting_tasks.items():
-            if not task.done() and not event.is_set():  # an interaction that was already processed wins over the deletion
+            if not event.is_set():  # an interaction that was already processed wins over the deletion
                 task.cancel()
         self._waiting_tasks.clear()
         super()._handle_delete()

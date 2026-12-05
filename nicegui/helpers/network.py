@@ -17,8 +17,6 @@ def is_port_open(host: str, port: int) -> bool:
     sock.settimeout(PORT_PROBE_TIMEOUT_SECONDS)
     try:
         sock.connect((host, port))
-    except (ConnectionRefusedError, TimeoutError):
-        return False
     except Exception:
         return False
     else:

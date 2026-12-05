@@ -45,13 +45,7 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
-                for listener in element._event_listeners.values():  # pylint: disable=protected-access
-                    if listener.type != event_type:
-                        continue
-                    event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
-                    events.handle_event(listener.handler, event_arguments)
-                    if element.is_deleted:
-                        break
+                self._dispatch(element, event_type, args)
         return self
 
     def type(self, text: str) -> Self:
@@ -82,7 +76,7 @@ class UserInteraction(Generic[T]):
         assert self.user.client
         with self.user.client:
             if isinstance(element, ui.link):
-                self._dispatch_click(element)
+                self._dispatch(element, 'click')
                 self.user.navigate.to(element.props.get('href', '#'))
 
             elif isinstance(element, ui.select):
@@ -105,10 +99,10 @@ class UserInteraction(Generic[T]):
                     else:
                         # User clicked the select itself (not a valid option): just close the popup
                         element._is_showing_popup = False  # pylint: disable=protected-access
-                        self._dispatch_click(element)
+                        self._dispatch(element, 'click')
                 else:
                     element._is_showing_popup = True  # pylint: disable=protected-access
-                    self._dispatch_click(element)
+                    self._dispatch(element, 'click')
 
             elif isinstance(element, ui.radio):
                 if isinstance(element.options, dict):
@@ -119,11 +113,11 @@ class UserInteraction(Generic[T]):
 
             elif isinstance(element, ui.tab):
                 element.tabs.value = element.props['name']
-                self._dispatch_click(element)
+                self._dispatch(element, 'click')
 
             elif isinstance(element, (ui.checkbox, ui.switch)):
                 element.value = not element.value
-                self._dispatch_click(element)
+                self._dispatch(element, 'click')
 
             elif isinstance(element, ui.tree) and isinstance(self.target, str):
                 NODE_KEY = element.props.get('node-key')
@@ -140,19 +134,18 @@ class UserInteraction(Generic[T]):
                     else:
                         expanded_set.add(target_key)
                     element.props['expanded'] = list(expanded_set)
-                    element.update()
 
             else:
-                self._dispatch_click(element)
+                self._dispatch(element, 'click')
 
         return self
 
-    def _dispatch_click(self, element: ui.element) -> None:
+    def _dispatch(self, element: ui.element, event_type: str, args: Any = None) -> None:
         assert self.user.client
         for listener in element._event_listeners.values():  # pylint: disable=protected-access
-            if listener.element_id != element.id or listener.type != 'click':
+            if listener.type != event_type:
                 continue
-            event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=None)
+            event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
             events.handle_event(listener.handler, event_arguments)
             if element.is_deleted:
                 break

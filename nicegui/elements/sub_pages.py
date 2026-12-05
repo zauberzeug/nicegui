@@ -186,10 +186,7 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
         if '{' not in pattern:
             return {} if pattern == path else None
 
-        regex_pattern = re.escape(pattern)
-        for match in re.finditer(r'\\{(.*?)\\}', regex_pattern):
-            param_name = match.group(1)
-            regex_pattern = regex_pattern.replace(f'\\{{{param_name}\\}}', f'(?P<{param_name}>[^/]+)')
+        regex_pattern = re.sub(r'\\{(.*?)\\}', r'(?P<\1>[^/]+)', re.escape(pattern))
 
         regex_match = re.match(f'^{regex_pattern}$', path)
         return regex_match.groupdict() if regex_match else None
@@ -200,8 +197,7 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
 
     def _cancel_active_tasks(self) -> None:
         for task in self._active_tasks:
-            if not task.done() and not task.cancelled():
-                task.cancel()
+            task.cancel()
         self._active_tasks.clear()
 
     def _handle_scrolling(self, match: RouteMatch, *, behavior: str) -> None:
