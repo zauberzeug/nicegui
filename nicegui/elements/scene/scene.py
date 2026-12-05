@@ -142,6 +142,19 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         self._props['drag-constraints'] = drag_constraints
         self._props['control-type'] = control_type
 
+    def set_camera_controls(self, *, zoom: bool | None = None, rotate: bool | None = None,
+                            pan: bool | None = None) -> Self:
+        """Enable or disable interactive camera controls.
+
+        :param zoom: whether the user can zoom, or ``None`` to keep the current setting
+        :param rotate: whether the user can rotate, or ``None`` to keep the current setting
+        :param pan: whether the user can pan, or ``None`` to keep the current setting
+        """
+        settings = {key: value for key, value in {'zoom': zoom, 'rotate': rotate, 'pan': pan}.items()
+                    if value is not None}
+        self._props['camera-controls'] = {**self._props.get('camera-controls', {}), **settings}
+        return self
+
     def _handles_event_while_ignoring(self, event_type: str) -> bool:
         return event_type == 'init'
 
