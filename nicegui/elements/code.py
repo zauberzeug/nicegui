@@ -10,6 +10,7 @@ from .timer import Timer as timer
 
 
 class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
+    CONTENT_PROP = 'content'
 
     def __init__(self, content: str = '', *, language: str | None = 'python') -> None:
         """Code
@@ -52,6 +53,3 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
         max_backticks = max(map(len, re.findall(r'`+', self.content)), default=0)
         fence = '`' * max(3, max_backticks + 1)
         return f'{fence}{self._language or ""}\n{self.content}\n{fence}'
-
-    def _handle_content_change(self, content: str) -> None:
-        self._props['content'] = content
