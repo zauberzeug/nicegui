@@ -96,7 +96,7 @@ class Air:
         @relay.on('range-request')
         async def _handle_range_request(data: dict[str, Any]) -> dict[str, Any]:
             headers: dict[str, Any] = data['headers']
-            url = next(iter(u for u in core.app.urls if self.remote_url != u)) + data['path']
+            url = next(u for u in core.app.urls if self.remote_url != u) + data['path']
             data['params']['nicegui_chunk_size'] = 1024
             request = httpx2.Request(data['method'], url, params=data['params'], headers=headers)
             self.streaming_client.cookies.clear()  # avoid unbounded memory growth from accumulated Set-Cookie entries
