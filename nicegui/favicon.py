@@ -50,8 +50,6 @@ def get_favicon_url(page: page, prefix: str) -> str:
 
 def get_favicon_response() -> Response:
     """Return the FastAPI response for the global favicon."""
-    if not core.app.config.favicon:
-        raise ValueError(f'invalid favicon: {core.app.config.favicon}')
     favicon = str(core.app.config.favicon).strip()
 
     if _is_svg(favicon):
