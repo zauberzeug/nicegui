@@ -267,10 +267,6 @@
 .nicegui-log .q-scrollarea__content > :last-child {
   scroll-snap-align: end;
 }
-h6.q-timeline__title {
-  font-size: 1.25rem;
-  font-weight: 500;
-}
 .nicegui-code {
   position: relative;
   background-color: rgba(127, 159, 191, 0.1);
