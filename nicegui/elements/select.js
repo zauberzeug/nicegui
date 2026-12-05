@@ -64,12 +64,9 @@ export default {
     this.removeClass();
   },
   watch: {
-    options: {
-      handler(newOptions) {
-        this.initialOptions = newOptions;
-        this.filteredOptions = newOptions;
-      },
-      immediate: true,
+    options(newOptions) {
+      this.initialOptions = newOptions;
+      this.filteredOptions = newOptions;
     },
   },
 };
