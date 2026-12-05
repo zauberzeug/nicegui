@@ -86,7 +86,7 @@ class page:
         if self._resolved_path is None and self._endpoint is not None:
             # the prefix of an included route never changes, so the path is looked up only until it is found
             self._resolved_path = next((route.path for route in core.app._iter_http_routes()  # pylint: disable=protected-access
-                                        if getattr(route, 'endpoint', None) is self._endpoint), None)
+                                        if route.endpoint is self._endpoint), None)
         return self._resolved_path or self.api_router.prefix + self._path
 
     def resolve_title(self) -> str:
