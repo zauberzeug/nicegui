@@ -146,6 +146,8 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
                             pan: bool | None = None) -> Self:
         """Enable or disable interactive camera controls.
 
+        *Added in version 4.2.0*
+
         :param zoom: whether the user can zoom, or ``None`` to keep the current setting
         :param rotate: whether the user can rotate, or ``None`` to keep the current setting
         :param pan: whether the user can pan, or ``None`` to keep the current setting
