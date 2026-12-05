@@ -318,8 +318,6 @@ class Client:
             self.outbox.enqueue_message('run_javascript', data, self.id)
 
         async def send_and_wait() -> Any:
-            if self.is_deleted:
-                return None
             request_id = str(uuid.uuid4())
             data['request_id'] = request_id
             await self.connected()
