@@ -247,8 +247,6 @@ def run(root: Callable | None = None, *,
     else:
         port = port or 8080
         host = host or '0.0.0.0'
-    assert host is not None
-    assert port is not None
 
     if helpers.is_pytest():
         port = int(os.environ['NICEGUI_SCREEN_TEST_PORT'])
