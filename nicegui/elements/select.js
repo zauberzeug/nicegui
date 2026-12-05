@@ -18,7 +18,6 @@ export default {
   emits: ["input-value", "update:model-value"],
   data() {
     return {
-      initialOptions: this.options,
       filteredOptions: this.options,
       modelValueChanged: false,
     };
@@ -36,13 +35,13 @@ export default {
       }
     },
     filterFn(val, update, abort) {
-      update(() => (this.filteredOptions = val ? this.findFilteredOptions() : this.initialOptions));
+      update(() => (this.filteredOptions = val ? this.findFilteredOptions() : this.options));
     },
     findFilteredOptions() {
       const needle = this.$el.querySelector("input[type=search]")?.value.toLocaleLowerCase();
       return needle
-        ? this.initialOptions.filter((v) => String(v.label).toLocaleLowerCase().indexOf(needle) > -1)
-        : this.initialOptions;
+        ? this.options.filter((v) => String(v.label).toLocaleLowerCase().indexOf(needle) > -1)
+        : this.options;
     },
     addClass() {
       // prevent the page from scrolling when the select popup is closed (#5031)
@@ -65,7 +64,6 @@ export default {
   },
   watch: {
     options(newOptions) {
-      this.initialOptions = newOptions;
       this.filteredOptions = newOptions;
     },
   },
