@@ -37,7 +37,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
         If ``new_value_mode`` is not None, it implies ``with_input=True`` and the user can enter new values in the input field.
         See `Quasar's documentation <https://quasar.dev/vue-components/select#the-new-value-mode-prop>`_ for details.
-        With dictionary options, the typed text is matched against the labels (and, without a ``key_generator``, against the keys):
+        With dictionary options, the typed text is matched against the labels, and the key it would get against the keys:
         "add-unique" selects the matching option, "toggle" removes it, and only text without a match becomes a new option.
         Note that this mode is ineffective when setting the ``value`` property programmatically.
 
@@ -162,15 +162,11 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                     self.options.append(value)
         else:
             matches = [k for k, label in self.options.items() if label == value]
-            if not matches and self.key_generator is None and value in self.options:
-                matches = [value]  # without a key_generator the typed text can also be an existing key
-            if mode == 'add' or not matches:
-                key = self._generate_key(value)
+            key = matches[0] if matches and mode != 'add' else self._generate_key(value)
+            if mode == 'add' or key not in self.options:
                 self.options[key] = value
-            else:
-                key = matches[0]  # add-unique selects the existing option, toggle removes it
-                if mode == 'toggle':
-                    self.options.pop(key)
+            elif mode == 'toggle':
+                self.options.pop(key)  # add-unique keeps the existing option and selects it
         self._update_values_and_labels()
         return key
 

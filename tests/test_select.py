@@ -186,6 +186,19 @@ def test_id_generator(screen: Screen, multiple: bool):
     screen.should_contain("value = ['b', 3]" if multiple else 'value = 3')
 
 
+def test_generated_key_of_existing_option(screen: Screen):
+    @ui.page('/')
+    def page():
+        select = ui.select({'a': 'Apple'}, new_value_mode='add-unique', key_generator=lambda label: label[0].lower())
+        # one text, so the options cannot lag behind the value
+        ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}, options = {select.options}')
+
+    screen.open('/')
+    screen.find_by_tag('input').send_keys('Avocado' + Keys.ENTER)
+    # the generated key exists, so its option is selected, not relabeled
+    screen.should_contain("value = a, options = {'a': 'Apple'}")
+
+
 @pytest.mark.parametrize('multiple', [False, True])
 def test_keep_filtered_options(multiple: bool, screen: Screen):
     @ui.page('/')
