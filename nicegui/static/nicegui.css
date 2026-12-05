@@ -166,11 +166,8 @@
   margin: 0.5rem 0;
 }
 .nicegui-editor .q-editor__content th,
-.nicegui-markdown th {
-  padding: 0.5rem;
-  border: 1px solid #8884;
-}
 .nicegui-editor .q-editor__content td,
+.nicegui-markdown th,
 .nicegui-markdown td {
   padding: 0.5rem;
   border: 1px solid #8884;
