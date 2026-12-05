@@ -34,9 +34,7 @@ def get_favicon_url(page: page, prefix: str) -> str:
         return f'{prefix}/_nicegui/{__version__}/static/favicon.ico'
 
     favicon = str(favicon).strip()
-    if _is_remote_url(favicon):
-        return favicon
-    if _is_data_url(favicon):
+    if _is_remote_url(favicon) or _is_data_url(favicon):
         return favicon
     if _is_svg(favicon):
         return _svg_to_data_url(favicon)
