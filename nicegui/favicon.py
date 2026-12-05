@@ -42,7 +42,7 @@ def get_favicon_url(page: page, prefix: str) -> str:
         return _svg_to_data_url(favicon)
     if _is_char(favicon):
         return _svg_to_data_url(_char_to_svg(favicon))
-    if page.path == '/' or page.favicon is None:
+    if page.favicon is None:
         return f'{prefix}/favicon.ico'
 
     return f'{prefix}{page.path.rstrip("/")}/favicon.ico'
