@@ -221,7 +221,6 @@ class Air:
                 wait_timeout=5,
             )
             assert self.relay.connected
-            return
         except socketio.exceptions.ConnectionError:
             self.log.debug('Connection error.', stack_info=True)
         except ValueError:  # a tick can land while a disconnect is finishing (Engine.IO still "disconnecting")
