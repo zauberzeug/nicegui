@@ -26,7 +26,6 @@ thread_pool = ThreadPoolExecutor()
 process_pool_start_method: Literal['spawn', 'fork', 'forkserver'] | None = 'spawn'
 
 # Always-spawn context, also used by native.py's window subprocess (#1841).
-# The cpu_bound pool derives its own context from it when process_pool_start_method == 'spawn'.
 # It is independent of the global default.
 SPAWN_CONTEXT = multiprocessing.get_context('spawn')
 
@@ -40,10 +39,6 @@ R = TypeVar('R')
 
 def _resolve_cpu_bound_context() -> BaseContext:
     """Resolve the multiprocessing context for the cpu_bound pool from ``process_pool_start_method``."""
-    if process_pool_start_method is None:
-        return multiprocessing.get_context()
-    if process_pool_start_method == 'spawn':
-        return SPAWN_CONTEXT
     try:
         return multiprocessing.get_context(process_pool_start_method)
     except ValueError as e:  # unknown method, or a method this platform lacks (e.g. "fork" on Windows)
