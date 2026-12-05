@@ -233,11 +233,7 @@ def run(root: Callable | None = None, *,
     else:
         protocol = 'http'
 
-    if fullscreen:
-        native = True
-    if frameless:
-        native = True
-    if window_size:
+    if fullscreen or frameless or window_size:
         native = True
     shutdown_event = None
     if native:
