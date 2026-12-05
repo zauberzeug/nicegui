@@ -51,9 +51,8 @@ def create(awaitable: Awaitable[Any], *,
         if handle_exceptions:
             task.add_done_callback(_retrieve_exception)  # the exception has already been handled in-context
         if asyncio.iscoroutine(awaitable):
-            inner = awaitable
             # the task may have been cancelled before awaiting the coroutine
-            task.add_done_callback(lambda _: inner.close())
+            task.add_done_callback(lambda _: awaitable.close())
     running_tasks.add(task)
     task.add_done_callback(running_tasks.discard)
     if isinstance(awaitable, _AwaitOnShutdown):
