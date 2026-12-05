@@ -246,9 +246,10 @@ def bind(self_obj: Any, self_name: str | tuple[str, ...], other_obj: Any, other_
 def _normalize_name(name: str | tuple[str, ...]) -> tuple[str, ...]:
     """Convert property name to normalized tuple format."""
     assert name, 'Property name cannot be empty'
-    if isinstance(name, tuple):
-        assert all(isinstance(key, str) for key in name), 'Property name tuple must contain only strings'
-    return name if isinstance(name, tuple) else (name,)
+    if not isinstance(name, tuple):
+        return (name,)
+    assert all(isinstance(key, str) for key in name), 'Property name tuple must contain only strings'
+    return name
 
 
 def _path_contains_dict(obj: Any, name: tuple[str, ...]) -> bool:
