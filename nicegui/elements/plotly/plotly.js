@@ -31,7 +31,7 @@ export default {
       options.config = { showSendToCloud: false, ...options.config };
 
       // default responsive to true
-      if (options.config?.responsive === true) options.config.responsive = undefined;
+      if (options.config.responsive === true) options.config.responsive = undefined;
 
       // reuse plotly instance if config is the same
       if (this.last_options && JSON.stringify(options.config) === JSON.stringify(this.last_options.config)) {
