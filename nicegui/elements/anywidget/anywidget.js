@@ -49,7 +49,10 @@ export default {
         this.callbacks[event]?.forEach((cb) => cb(value));
       },
       send: function (content, callbacks, buffers) {
-        console.warn("anywidget.send() is not yet implemented in NiceGUI", content);
+        if (buffers) {
+          console.warn("anywidget.send() buffers is not yet implemented in NiceGUI");
+        }
+        emit_to_py("msg:custom", content)
       },
     };
 
@@ -76,6 +79,9 @@ export default {
     update_trait(trait, value) {
       this.model.set(trait, value);
     },
+    handle_message(key, data) {
+      this.model.callbacks[key]?.forEach(cb => cb(data, []));
+    }
   },
   props: {
     traits: Object,
