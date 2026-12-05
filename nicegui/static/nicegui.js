@@ -327,11 +327,13 @@ function renderRecursively(elements, id, propsContext) {
         }
         rendered.push(Vue.h(slotComponents.get(data.template), { props: props }));
       }
-      const children = data.ids.map((id) => renderRecursively(elements, id, props || propsContext));
       if (name === "default" && element.text !== null) {
-        children.unshift(element.text);
+        rendered.push(element.text);
       }
-      return [...rendered, ...children];
+      for (const id of data.ids) {
+        rendered.push(renderRecursively(elements, id, props || propsContext));
+      }
+      return rendered;
     };
   });
   return Vue.h(app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag), props, slots);
