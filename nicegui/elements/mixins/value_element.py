@@ -57,7 +57,7 @@ class ValueElement(Element, Generic[ValueT]):
             self._send_update_on_value_change = self.LOOPBACK is True
             self.set_value(self._event_args_to_value(e))
             self._send_update_on_value_change = True
-            self._client_value = e.args if self.LOOPBACK is False else _NO_CLIENT_VALUE
+            self._client_value = self._props.get(self.VALUE_PROP) if self.LOOPBACK is False else _NO_CLIENT_VALUE
         with self._props.suspend_updates():  # don't run an `update()` override on a half-constructed element
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
             self._props['loopback'] = self.LOOPBACK
@@ -161,6 +161,10 @@ class ValueElement(Element, Generic[ValueT]):
                     expect_args = helpers.expects_arguments(handler)
                     self._change_handlers[i] = (handler, expect_args)
             handle_event(handler, args, expect_args=expect_args)
+
+    def _forget_client_value(self) -> None:
+        """Send the model value with the next update, even if it still reflects what the client typed."""
+        self._client_value = _NO_CLIENT_VALUE
 
     def _to_dict(self) -> dict[str, Any]:
         dict_ = super()._to_dict()
