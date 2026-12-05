@@ -580,16 +580,15 @@ function createApp(elements, options) {
           }
           socketMessageQueue.push(() => handler(...args));
           if (!isProcessingSocketMessage) {
+            isProcessingSocketMessage = true;
             while (socketMessageQueue.length > 0) {
-              const handler = socketMessageQueue.shift();
-              isProcessingSocketMessage = true;
               try {
-                await handler();
+                await socketMessageQueue.shift()();
               } catch (e) {
                 console.error(e);
               }
-              isProcessingSocketMessage = false;
             }
+            isProcessingSocketMessage = false;
           }
         });
       }
