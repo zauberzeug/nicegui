@@ -259,7 +259,8 @@ def run(root: Callable | None = None, *,
         reload = False
         native = False
 
-    # These variables are only set internally (below) and removed once the server stops,
+    # We save host, port and protocol in environment variables so the subprocess started in reload mode can access them.
+    # They are only set here and removed once the server stops,
     # so a differing value must come from the user (or from a parent NiceGUI process).
     for name, value, hint in (
         ('NICEGUI_HOST', host, 'host=...'),
@@ -268,11 +269,7 @@ def run(root: Callable | None = None, *,
     ):
         if (env_value := os.environ.get(name)) and env_value != value:
             log.warning(f'Ignoring {name}={env_value}, which is only used internally. Use ui.run({hint}) instead.')
-
-    # We save host and port in environment variables so the subprocess started in reload mode can access them.
-    os.environ['NICEGUI_HOST'] = host
-    os.environ['NICEGUI_PORT'] = str(port)
-    os.environ['NICEGUI_PROTOCOL'] = protocol
+        os.environ[name] = value
 
     if show:
         helpers.schedule_browser(protocol, host, port, show if isinstance(show, str) else '/')
