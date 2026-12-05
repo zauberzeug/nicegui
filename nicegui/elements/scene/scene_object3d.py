@@ -294,8 +294,7 @@ class Object3D:
     def _move_into_parent(self, parent: Object3D | SceneObject) -> None:
         if not isinstance(parent, Object3D):
             return
-        if isinstance(parent.parent, Object3D):
-            self._move_into_parent(parent.parent)
+        self._move_into_parent(parent.parent)
         R_inv = [list(row) for row in zip(*parent.R, strict=True)]
         t_inv = [-R_inv[i][0] * parent.x - R_inv[i][1] * parent.y - R_inv[i][2] * parent.z for i in range(3)]
         self.x, self.y, self.z = [R_inv[i][0] * self.x + R_inv[i][1] * self.y + R_inv[i][2] * self.z + t_inv[i]
@@ -323,8 +322,7 @@ class Object3D:
         self.x, self.y, self.z = [R[i][0] * self.x + R[i][1] * self.y + R[i][2] * self.z + t
                                   for i, t in enumerate((parent.x, parent.y, parent.z))]
         self.R = self._matmul3(R, self.R)
-        if isinstance(parent.parent, Object3D):
-            self._move_out_of_parent(parent.parent)
+        self._move_out_of_parent(parent.parent)
 
     @property
     def children(self) -> list[Object3D]:
