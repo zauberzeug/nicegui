@@ -282,7 +282,7 @@ function renderRecursively(elements, id, propsContext) {
 
     const emit = (...args) => {
       const emitter = () =>
-        window.socket?.emit("event", {
+        window.socket.emit("event", {
           id: id,
           client_id: window.clientId,
           listener_id: event.listener_id,
@@ -370,7 +370,7 @@ function download(src, filename, mediaType, prefix) {
 }
 
 function ack() {
-  if (!window.socket || !window.did_handshake) return;
+  if (!window.did_handshake) return;
   if (window.ackedMessageId >= window.nextMessageId) return;
   window.socket.emit("ack", {
     client_id: window.clientId,
@@ -451,7 +451,7 @@ function createApp(elements, options) {
                 const errorMessage = `Payload size ${msg.length} exceeds the maximum allowed limit.`;
                 console.error(errorMessage);
                 args[0] = `42["log",{"client_id":"${window.clientId}","level":"error","message":"${errorMessage}"}]`;
-                if (window.tooLongMessageTimerId) clearTimeout(window.tooLongMessageTimerId);
+                clearTimeout(window.tooLongMessageTimerId);
                 const popup = document.getElementById("too_long_message_popup");
                 popup.ariaHidden = false;
                 window.tooLongMessageTimerId = setTimeout(() => (popup.ariaHidden = true), 5000);
