@@ -321,11 +321,7 @@ def remove(objects: Iterable[Any]) -> None:
     if not affected_binding_keys:
         return
 
-    active_links[:] = [
-        (source_obj, source_name, target_obj, target_name, transform)
-        for source_obj, source_name, target_obj, target_name, transform in active_links
-        if id(source_obj) not in object_ids and id(target_obj) not in object_ids
-    ]
+    active_links[:] = [link for link in active_links if id(link[0]) not in object_ids and id(link[2]) not in object_ids]
     for binding_key in affected_binding_keys:
         binding_list = bindings[binding_key]
         source_obj_id = binding_key[0]
