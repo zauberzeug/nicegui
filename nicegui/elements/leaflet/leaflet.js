@@ -113,9 +113,9 @@ export default {
       this.map.addLayer(drawnItems);
 
       // Normalize drawControl options: allow boolean True -> {}
-      const dc = this.drawControl && typeof this.drawControl === "object" ? this.drawControl : {};
-      const drawOptions = dc.draw === true || dc.draw === undefined ? {} : dc.draw || {};
-      let editOptions = dc.edit === true || dc.edit === undefined ? {} : dc.edit || {};
+      const dc = typeof this.drawControl === "object" ? this.drawControl : {};
+      const drawOptions = dc.draw === true ? {} : dc.draw || {};
+      let editOptions = dc.edit === true ? {} : dc.edit || {};
       if (typeof editOptions === "object" && "edit" in editOptions) {
         const { edit: _ignoredEditFlag, ...rest } = editOptions;
         editOptions = rest;
