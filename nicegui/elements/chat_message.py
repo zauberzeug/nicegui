@@ -45,8 +45,7 @@ class ChatMessage(LabelElement):
             text = [text]
         self._original_text = list(text)
         if not text_html:
-            text = [html.escape(part) for part in text]
-            text = [part.replace('\n', '<br />') for part in text]
+            text = [html.escape(part).replace('\n', '<br />') for part in text]
             sanitize = False
 
         self._props.set_optional('name', name)
