@@ -1,3 +1,5 @@
+import DOMPurify from "dompurify";
+
 export default {
   template: `
     <div :style="{ position: 'relative', aspectRatio: aspectRatio }">
@@ -32,19 +34,11 @@ export default {
       computed_src: undefined,
       waiting_source: undefined,
       loading: false,
-      DOMPurify: null,
       previousContent: null,
     };
   },
   mounted() {
-    if (this.sanitize) {
-      import("dompurify").then(({ default: DOMPurify }) => {
-        this.DOMPurify = DOMPurify;
-        this.renderContent();
-      });
-    } else {
-      this.renderContent();
-    }
+    this.renderContent();
     setTimeout(() => this.compute_src(), 0); // wait for window.path_prefix to be set in app.mounted()
     const handle_completion = () => {
       if (this.waiting_source) {
@@ -78,8 +72,7 @@ export default {
       const content = this.content || "";
       if (content === this.previousContent) return;
       if (this.sanitize) {
-        if (!this.DOMPurify) return;
-        const sanitized = this.DOMPurify.sanitize(`<svg>${content}</svg>`, {
+        const sanitized = DOMPurify.sanitize(`<svg>${content}</svg>`, {
           USE_PROFILES: { svg: true, svgFilters: true },
         });
         const match = sanitized.match(/^<svg>(.*)<\/svg>$/is);
