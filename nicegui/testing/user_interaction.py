@@ -150,7 +150,7 @@ class UserInteraction(Generic[T]):
     def _dispatch_click(self, element: ui.element) -> None:
         assert self.user.client
         for listener in element._event_listeners.values():  # pylint: disable=protected-access
-            if listener.element_id != element.id or listener.type != 'click':
+            if listener.type != 'click':
                 continue
             event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=None)
             events.handle_event(listener.handler, event_arguments)
