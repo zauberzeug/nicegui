@@ -196,7 +196,7 @@ async def teardown() -> None:
         if not tasks:
             break
         for task in tasks:
-            if task.done() or task.cancelled() or task in _await_tasks_on_shutdown:
+            if task.done() or task in _await_tasks_on_shutdown:
                 continue
             task.cancel()
         await asyncio.sleep(0)  # ensure the loop can cancel the tasks before it shuts down
