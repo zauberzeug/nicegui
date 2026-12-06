@@ -34,6 +34,18 @@ def pil():
     ui.image(image).classes('w-32')
 
 
+@doc.demo('PIL image format', '''
+    PIL images are converted to PNG by default.
+    Use `ui.image.from_pil` to choose another format for a single image, e.g. JPEG for photos.
+''')
+def pil_format():
+    import numpy as np
+    from PIL import Image
+
+    image = Image.fromarray(np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8))
+    ui.image.from_pil(image, image_format='JPEG').classes('w-32')
+
+
 @doc.demo('Lottie files', '''
     You can also use [Lottie files](https://lottiefiles.com/) with animations.
 ''', lazy=False)

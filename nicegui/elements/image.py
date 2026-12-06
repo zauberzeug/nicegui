@@ -28,6 +28,23 @@ class Image(SourceElement, component='image.js'):
         """
         super().__init__(source=source)
 
+    @classmethod
+    def from_pil(cls, pil_image: PIL_Image, *, image_format: str = 'PNG') -> Self:
+        """Create an image from a PIL image with a specific image format.
+
+        By default, PIL images are converted to the format given by the class attribute ``PIL_CONVERT_FORMAT``.
+        This method sets the format for this image only, e.g. ``'JPEG'`` for photos.
+        The format is also used when a new PIL image is passed to ``set_source`` later.
+
+        *Added in version 4.2.0*
+
+        :param pil_image: the PIL image
+        :param image_format: the image format used to convert the PIL image (default: ``'PNG'``)
+        """
+        image = cls()
+        image.PIL_CONVERT_FORMAT = image_format
+        return image.set_source(pil_image)
+
     def set_source(self, source: str | Path | PIL_Image) -> Self:
         return super().set_source(source)
 

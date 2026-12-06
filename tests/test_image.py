@@ -154,3 +154,18 @@ async def test_removal_of_generated_route_when_switching_to_non_file(user: User,
     element.set_source('https://example.com/x.png')
     assert element.auto_route is None
     assert not any(route_prefix in getattr(route, 'path', '') for route in app.routes)
+
+
+async def test_pil_image_with_custom_format(user: User):
+    @ui.page('/')
+    def page():
+        ui.image.from_pil(Image.new('RGB', (100, 100), color='red'), image_format='JPEG')
+
+    await user.open('/')
+    image = user.find(ui.image).elements.pop()
+    response = await user.http_client.get(image.props['src'])
+    assert response.content.startswith(b'\xff\xd8\xff')  # JPEG
+
+    image.set_source(Image.new('RGB', (100, 100), color='blue'))
+    response = await user.http_client.get(image.props['src'])
+    assert response.content.startswith(b'\xff\xd8\xff')  # still JPEG
