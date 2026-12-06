@@ -30,6 +30,7 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         self._props['min'] = min
         self._props['max'] = max
         self._props['step'] = step
+        self._clamp_value()
 
     @property
     def min(self) -> float:

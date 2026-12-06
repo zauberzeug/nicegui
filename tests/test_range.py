@@ -43,3 +43,20 @@ async def test_changing_the_bounds_clamps_the_value(user: User, value: dict[str,
     r.min = new_min
     r.max = new_max
     assert r.value == expected
+
+
+@pytest.mark.parametrize('value, expected', [
+    ({'min': -20, 'max': 50}, {'min': 0, 'max': 50}),  # below the lower bound
+    ({'min': 50, 'max': 200}, {'min': 50, 'max': 100}),  # above the upper bound
+    ({'min': 20, 'max': 80}, {'min': 20, 'max': 80}),  # inside the bounds
+])
+async def test_initial_value_is_clamped(user: User, value: dict[str, float], expected: dict[str, float]):
+    r: ui.range
+
+    @ui.page('/')
+    def page():
+        nonlocal r
+        r = ui.range(min=0, max=100, value=value)
+
+    await user.open('/')
+    assert r.value == expected
