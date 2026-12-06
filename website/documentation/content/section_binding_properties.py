@@ -207,3 +207,48 @@ def bindable_dataclass():
     ui.slider(min=1, max=3).bind_value(demo, 'number')
     ui.toggle({1: 'A', 2: 'B', 3: 'C'}).bind_value(demo, 'number')
     ui.number(min=1, max=3).bind_value(demo, 'number')
+
+
+@doc.demo('Form with a file upload', '''
+    Bind the input to a data model and handle the file separately. With `auto_upload=True`, the file
+    starts uploading as soon as it is selected. The `on_upload` handler saves it to the same model
+    once the upload finishes, so the submit button can validate the fields and use them together.
+''')
+def form_demo():
+    from nicegui import binding, events
+
+    @binding.bindable_dataclass
+    class FormData:
+        name: str = ''
+        filename: str = ''
+        attachment: bytes | None = None
+
+    data = FormData()
+    max_size = 1_000_000
+    name = ui.input('Name', validation={'Enter a name': lambda value: bool(value and value.strip())})
+    name.bind_value(data, 'name')
+
+    def begin_upload() -> None:
+        data.attachment = None
+
+    async def save_attachment(e: events.UploadEventArguments) -> None:
+        if e.file.size() > max_size:
+            status.set_text('Choose an attachment of 1 MB or less.')
+            return
+        data.attachment = await e.file.read()
+        data.filename = e.file.name
+        status.set_text(f'Attachment ready: {data.filename}')
+
+    ui.upload(label='Attachment', auto_upload=True, max_file_size=max_size,
+              on_begin_upload=begin_upload, on_upload=save_attachment)
+
+    def submit() -> None:
+        if not name.validate():
+            return
+        if data.attachment is None:
+            status.set_text('Choose an attachment and wait for the upload to finish.')
+            return
+        status.set_text(f'Submitted for {data.name.strip()}: {data.filename} ({len(data.attachment)} bytes)')
+
+    ui.button('Submit', on_click=submit)
+    status = ui.label()
