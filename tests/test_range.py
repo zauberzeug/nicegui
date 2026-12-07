@@ -45,24 +45,26 @@ async def test_changing_the_bounds_clamps_the_value(user: User, value: dict[str,
     assert r.value == expected
 
 
-@pytest.mark.parametrize('on_construction', [True, False], ids=['constructor', 'assignment'])
+@pytest.mark.parametrize('entry_point', ['constructor', 'assignment', 'binding'])
 @pytest.mark.parametrize('value, expected', [
     ({'min': -20, 'max': 50}, {'min': 0, 'max': 50}),  # below the lower bound
     ({'min': 50, 'max': 200}, {'min': 50, 'max': 100}),  # above the upper bound
     ({'min': 20, 'max': 80}, {'min': 20, 'max': 80}),  # inside the bounds
     ({'min': None, 'max': 200}, {'min': None, 'max': 100}),  # QRange allows None endpoints
 ])
-async def test_value_is_clamped(user: User, on_construction: bool, value: dict[str, float], expected: dict[str, float]):
+async def test_value_is_clamped(user: User, entry_point: str, value: dict[str, float], expected: dict[str, float]):
     r: ui.range
 
     @ui.page('/')
     def page():
         nonlocal r
-        r = ui.range(min=0, max=100, value=value if on_construction else None)
+        r = ui.range(min=0, max=100, value=value if entry_point == 'constructor' else None)
 
     await user.open('/')
-    if not on_construction:
+    if entry_point == 'assignment':
         r.value = value
+    elif entry_point == 'binding':
+        r.bind_value_from({'value': value}, 'value')
     assert r.value == expected
 
 
