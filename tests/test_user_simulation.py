@@ -841,6 +841,21 @@ async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     await user.should_not_see('A22')
 
 
+async def test_tree_with_selection(user: User) -> None:
+    selections: list[str | None] = []
+
+    @ui.page('/')
+    def page():
+        ui.tree([{'id': 'A', 'children': [{'id': 'A1'}]}], label_key='id',
+                on_select=lambda e: selections.append(e.value))
+
+    await user.open('/')
+    user.find('A').click()
+    await user.should_not_see('A1')  # a label click selects instead of expanding
+    user.find('A').click()
+    assert selections == ['A', None]
+
+
 @pytest.mark.order(1)
 async def test_module_import_isolation_first_test(user: User, tmp_path) -> None:  # pylint: disable=unused-argument
     """First test that imports a module with @ui.page() - should not be there in the next test.

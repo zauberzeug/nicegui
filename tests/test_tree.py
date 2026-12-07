@@ -153,7 +153,10 @@ async def test_nodes_visibility(user: User):
                                     label_key='id').expand().set_filter('a')
         trees['filtered_parent'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}]}],
                                            label_key='id').expand().set_filter('fruit')
-        trees['incomplete'] = ui.tree([{'id': 'a', 'children': [{'label': 'leaf'}]}])  # no label on root, no id on leaf
+        trees['incomplete'] = ui.tree([  # no ids, no label on a
+            {'label': 'orphan'},
+            {'id': 'a', 'children': [{'label': 'leaf'}]},
+        ])
 
     await user.open('/')
 
@@ -174,6 +177,8 @@ async def test_nodes_visibility(user: User):
     assert ids(trees['deep'], visible=True) == ['A']
     assert ids(trees['filtered'], visible=True) == ['fruits', 'Apple', 'Banana']
     assert ids(trees['filtered_parent'], visible=True) == ['fruits']
-    assert ids(trees['incomplete'], visible=True) == ['a']
+    assert ids(trees['incomplete'], visible=True) == [None, 'a']
 
     await user.should_not_see('leaf')  # ElementFilter must cope with the incomplete tree
+    user.find('orphan').click()  # a node without key cannot be expanded, but must not raise
+    assert ids(trees['incomplete'], visible=True) == [None, 'a']

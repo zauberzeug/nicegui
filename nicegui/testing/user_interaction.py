@@ -131,17 +131,21 @@ class UserInteraction(Generic[T]):
                 NODE_KEY = element.props.get('node-key')
                 LABEL_KEY = element.props.get('label-key')
                 target_key = next((
-                    node[NODE_KEY]
+                    node.get(NODE_KEY)
                     for node in element.nodes(visible=True)
                     if self.target == node.get(LABEL_KEY)
                 ), None)
                 if target_key is not None:
-                    expanded = list(element.props.get('expanded', []))
-                    if target_key in expanded:
-                        expanded.remove(target_key)
+                    if 'selected' in element.props:  # QTree selects on label click; only the arrow expands
+                        selected = None if element.props['selected'] == target_key else target_key
+                        self._dispatch_event(element, 'update:selected', selected)
                     else:
-                        expanded.append(target_key)
-                    self._dispatch_event(element, 'update:expanded', expanded)
+                        expanded = list(element.props.get('expanded', []))
+                        if target_key in expanded:
+                            expanded.remove(target_key)
+                        else:
+                            expanded.append(target_key)
+                        self._dispatch_event(element, 'update:expanded', expanded)
 
             else:
                 self._dispatch_event(element, 'click')
