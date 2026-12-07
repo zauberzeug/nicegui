@@ -845,19 +845,21 @@ async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     await user.should_not_see('A22')
 
 
-async def test_tree_with_selection(user: User) -> None:
+@pytest.mark.parametrize('no_selection_unset', [False, True])
+async def test_tree_with_selection(user: User, no_selection_unset: bool) -> None:
     selections: list[str | None] = []
 
     @ui.page('/')
     def page():
-        ui.tree([{'id': 'A', 'children': [{'id': 'A1'}]}], label_key='id',
-                on_select=lambda e: selections.append(e.value))
+        ui.tree([{'id': 'A', 'children': [{'id': 'A1'}]}, {'id': 'B', 'disabled': True}], label_key='id',
+                on_select=lambda e: selections.append(e.value)).props('no-selection-unset' if no_selection_unset else '')
 
     await user.open('/')
     user.find('A').click()
     await user.should_not_see('A1')  # a label click selects instead of expanding
+    user.find('B').click()  # a disabled node cannot be selected
     user.find('A').click()
-    assert selections == ['A', None]
+    assert selections == (['A'] if no_selection_unset else ['A', None])
 
 
 @pytest.mark.order(1)
