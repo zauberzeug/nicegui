@@ -45,30 +45,38 @@ async def test_changing_the_bounds_clamps_the_value(user: User, value: dict[str,
     assert r.value == expected
 
 
+@pytest.mark.parametrize('on_construction', [True, False], ids=['constructor', 'assignment'])
 @pytest.mark.parametrize('value, expected', [
     ({'min': -20, 'max': 50}, {'min': 0, 'max': 50}),  # below the lower bound
     ({'min': 50, 'max': 200}, {'min': 50, 'max': 100}),  # above the upper bound
     ({'min': 20, 'max': 80}, {'min': 20, 'max': 80}),  # inside the bounds
     ({'min': None, 'max': 200}, {'min': None, 'max': 100}),  # QRange allows None endpoints
 ])
-async def test_initial_value_is_clamped(user: User, value: dict[str, float], expected: dict[str, float]):
+async def test_value_is_clamped(user: User, on_construction: bool, value: dict[str, float], expected: dict[str, float]):
     r: ui.range
 
     @ui.page('/')
     def page():
         nonlocal r
-        r = ui.range(min=0, max=100, value=value)
+        r = ui.range(min=0, max=100, value=value if on_construction else None)
 
     await user.open('/')
+    if not on_construction:
+        r.value = value
     assert r.value == expected
 
 
-async def test_clamping_the_initial_value_does_not_report_a_change(user: User):
-    changes: list[dict[str, float]] = []
+async def test_change_events_report_only_clamped_values(user: User):
+    r: ui.range
+    changes: list[tuple[dict[str, float] | None, dict[str, float] | None]] = []
 
     @ui.page('/')
     def page():
-        ui.range(min=0, max=100, value={'min': -20, 'max': 200}, on_change=lambda e: changes.append(e.value))
+        nonlocal r
+        r = ui.range(min=0, max=100, value={'min': -20, 'max': 200},
+                     on_change=lambda e: changes.append((e.previous_value, e.value)))
 
     await user.open('/')
-    assert changes == []
+    assert changes == [], 'clamping the initial value is not a change'
+    r.value = {'min': -10, 'max': 50}
+    assert changes == [({'min': 0, 'max': 100}, {'min': 0, 'max': 50})]
