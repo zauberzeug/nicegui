@@ -126,6 +126,6 @@ async def _upload_route(client_id: str, element_id: int, request: Request) -> di
     for begin_upload_handler in upload._begin_upload_handlers:  # pylint: disable=protected-access
         handle_event(begin_upload_handler, UiEventArguments(sender=upload, client=upload.client))
     async with request.form() as form:
-        files = [await create_file_upload(cast(UploadFile, data)) for data in form.values()]
+        files = [await create_file_upload(cast(UploadFile, data)) for _, data in form.multi_items()]
     await upload.handle_uploads(files)
     return {'upload': 'success'}
