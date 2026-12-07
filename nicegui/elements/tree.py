@@ -166,7 +166,8 @@ class Tree(FilterElement):
         Visibility is derived from the ``expanded`` prop and the ``filter``:
         A node is visible if all its ancestors are expanded and its label (or that of a descendant) matches the filter.
         Without an ``expanded`` prop, i.e. without ``on_expand``, ``expand()`` or ``collapse()``,
-        all nodes are considered collapsed, as in the browser.
+        all nodes are considered collapsed, as initially in the browser;
+        expansion changes made in the browser are not tracked in this case.
 
         *Updated in version 4.2.0: Visibility respects the filter, and a tree without an expanded prop counts as collapsed.*
 

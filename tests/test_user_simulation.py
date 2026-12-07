@@ -807,6 +807,7 @@ async def test_tree_with_labels(user: User, with_handler: bool) -> None:
                     {'name': 'A21'},
                     {'name': 'A22'},
                 ]},
+                {'name': 'A3', 'children': [{'name': 'A31'}], 'expandable': False},
             ]},
         ], node_key='name', label_key='name', on_expand=(lambda e: expansions.append(e.value)) if with_handler else None)
 
@@ -828,6 +829,9 @@ async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     user.find('A21').click()  # a leaf cannot be expanded
     await user.should_see('A21')
     await user.should_see('A22')
+
+    user.find('A3').click()  # a non-expandable node cannot be expanded
+    await user.should_not_see('A31')
 
     user.find('A').click()
     await user.should_not_see('A1')
@@ -851,13 +855,19 @@ async def test_tree_with_selection(user: User, no_selection_unset: bool) -> None
 
     @ui.page('/')
     def page():
-        ui.tree([{'id': 'A', 'children': [{'id': 'A1'}]}, {'id': 'B', 'disabled': True}], label_key='id',
-                on_select=lambda e: selections.append(e.value)).props('no-selection-unset' if no_selection_unset else '')
+        ui.tree([
+            {'id': 'A', 'children': [{'id': 'A1'}]},
+            {'id': 'B', 'disabled': True},
+            {'id': 'C', 'children': [{'id': 'C1'}], 'selectable': False},
+        ], label_key='id', on_select=lambda e: selections.append(e.value)) \
+            .props('no-selection-unset' if no_selection_unset else '')
 
     await user.open('/')
     user.find('A').click()
     await user.should_not_see('A1')  # a label click selects instead of expanding
     user.find('B').click()  # a disabled node cannot be selected
+    user.find('C').click()  # a non-selectable node expands instead
+    await user.should_see('C1')
     user.find('A').click()
     assert selections == (['A'] if no_selection_unset else ['A', None])
 
