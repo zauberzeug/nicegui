@@ -60,3 +60,14 @@ async def test_initial_value_is_clamped(user: User, value: dict[str, float], exp
 
     await user.open('/')
     assert r.value == expected
+
+
+async def test_clamping_the_initial_value_does_not_report_a_change(user: User):
+    changes: list[dict[str, float]] = []
+
+    @ui.page('/')
+    def page():
+        ui.range(min=0, max=100, value={'min': -20, 'max': 200}, on_change=lambda e: changes.append(e.value))
+
+    await user.open('/')
+    assert changes == []

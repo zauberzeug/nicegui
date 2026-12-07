@@ -25,12 +25,11 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         :param on_change: callback to execute when the value changes, including while dragging
             (to react only when the range is released, use ``.on('change', ...)`` instead)
         """
-        super().__init__(tag='q-range', value=value or {'min': min, 'max': max},
+        super().__init__(tag='q-range', value=self._clamped(value or {'min': min, 'max': max}, min, max),
                          on_value_change=on_change, throttle=0.05)
         self._props['min'] = min
         self._props['max'] = max
         self._props['step'] = step
-        self._clamp_value()
 
     @property
     def min(self) -> float:
@@ -56,17 +55,20 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         self._props['max'] = value
         self._clamp_value()
 
+    @staticmethod
+    def _clamped(value: dict[str, float], lower: float, upper: float) -> dict[str, float]:
+        clamped = dict(value)
+        for endpoint in ('min', 'max'):
+            position = value.get(endpoint)
+            if position is not None:
+                clamped[endpoint] = min(max(position, lower), upper)
+        return clamped
+
     def _clamp_value(self) -> None:
         value = self.value
         if value is None:
             return
-        lower = value.get('min')
-        upper = value.get('max')
-        clamped = dict(value)
-        if lower is not None:
-            clamped['min'] = min(max(lower, self.min), self.max)
-        if upper is not None:
-            clamped['max'] = min(max(upper, self.min), self.max)
+        clamped = self._clamped(value, self.min, self.max)
         if clamped != value:
             self.value = clamped
 
