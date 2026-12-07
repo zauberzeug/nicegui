@@ -163,16 +163,33 @@ class Tree(FilterElement):
     def nodes(self, *, visible: bool | None = None) -> Iterator[dict]:
         """Iterate over all nodes.
 
+        Visibility is derived from the ``expanded`` prop and the ``filter``:
+        A node is visible if all its ancestors are expanded and its label (or that of a descendant) matches the filter.
+        Without an ``expanded`` prop, i.e. without ``on_expand``, ``expand()`` or ``collapse()``,
+        all nodes are considered collapsed, as in the browser.
+
         :param visible: if ``True``, only visible nodes are returned; if ``False``, only invisible nodes are returned; if ``None``, all nodes are returned (default: ``None``)
         """
-        def iterate_nodes(nodes: list[dict], is_visible: bool = True) -> Iterator[dict]:
-            expanded = self._props.get('expanded')
-            NODE_KEY = self._props['node-key']
-            CHILDREN_KEY = self._props['children-key']
+        expanded = self._props.get('expanded') or []
+        filter_ = (self._props.get('filter') or '').lower()
+        NODE_KEY = self._props['node-key']
+        LABEL_KEY = self._props['label-key']
+        CHILDREN_KEY = self._props['children-key']
+
+        def matches_filter(node: dict) -> bool:
+            if not filter_:
+                return True
+            label = node.get(LABEL_KEY)
+            if label is not None and filter_ in str(label).lower():
+                return True
+            return any(matches_filter(child) for child in node.get(CHILDREN_KEY, []))
+
+        def iterate_nodes(nodes: list[dict], parent_is_visible: bool = True) -> Iterator[dict]:
             for node in nodes:
+                is_visible = parent_is_visible and matches_filter(node)
                 if visible is None or visible == is_visible:
                     yield node
-                is_expanded = expanded is None or node[NODE_KEY] in expanded
+                is_expanded = node[NODE_KEY] in expanded
                 yield from iterate_nodes(node.get(CHILDREN_KEY, []), is_visible and is_expanded)
         return iterate_nodes(self._props['nodes'])
 

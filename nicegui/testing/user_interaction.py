@@ -136,7 +136,7 @@ class UserInteraction(Generic[T]):
                     if self.target == node.get(LABEL_KEY)
                 ), None)
                 if target_key is not None:
-                    expanded_set = set(element.props.get('expanded', [node[NODE_KEY] for node in element.nodes()]))
+                    expanded_set = set(element.props.get('expanded', []))
                     if target_key in expanded_set:
                         expanded_set.remove(target_key)
                     else:

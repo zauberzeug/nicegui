@@ -144,20 +144,27 @@ async def test_nodes_visibility(user: User):
 
     @ui.page('/')
     def page():
+        trees['default'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id')
         trees['expanded'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id').expand(['a'])
         trees['collapsed'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id').collapse()
         trees['deep'] = ui.tree([{'id': 'A', 'children': [{'id': 'B', 'children': [{'id': 'C'}]}]}],
                                 label_key='id').expand(['B'])
+        trees['filtered'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}, {'id': 'Cherry'}]}],
+                                    label_key='id').expand().set_filter('a')
 
     await user.open('/')
 
     def ids(tree: ui.tree, *, visible: bool) -> list[str]:
         return [node['id'] for node in tree.nodes(visible=visible)]
 
+    assert ids(trees['default'], visible=False) == ['b']
     assert ids(trees['expanded'], visible=False) == []
     assert ids(trees['collapsed'], visible=False) == ['b']
     assert ids(trees['deep'], visible=False) == ['B', 'C']
+    assert ids(trees['filtered'], visible=False) == ['Cherry']
 
+    assert ids(trees['default'], visible=True) == ['a']
     assert ids(trees['expanded'], visible=True) == ['a', 'b']
     assert ids(trees['collapsed'], visible=True) == ['a']
     assert ids(trees['deep'], visible=True) == ['A']
+    assert ids(trees['filtered'], visible=True) == ['fruits', 'Apple', 'Banana']
