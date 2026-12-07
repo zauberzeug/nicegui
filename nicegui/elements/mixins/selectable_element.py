@@ -21,6 +21,7 @@ class SelectableElement(Element):
 
         self.selected = selected
         self._props['selected'] = selected
+        self.set_selected(selected)
         self.on('update:selected', lambda e: self.set_selected(e.args))
 
         self._selection_change_handlers: list[Handler[ValueChangeEventArguments[bool]]] = []
