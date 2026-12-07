@@ -1,5 +1,6 @@
 import asyncio
 import gc
+import sys
 import textwrap
 from pathlib import Path
 
@@ -79,10 +80,13 @@ async def test_with_page_definitions():
 async def test_main_file(tmp_path: Path, file_content: str):
     main_file = tmp_path / 'main.py'
     main_file.write_text(file_content, encoding='utf-8')
+    main_module = sys.modules['__main__']
 
     async with user_simulation(main_file=main_file) as user:
         await user.open('/')
         await user.should_see('Main file content')
+
+    assert sys.modules['__main__'] is main_module, "the interpreter's own __main__ module should survive the simulation"
 
 
 async def test_earlier_runs_of_main_file_are_freed(tmp_path: Path):

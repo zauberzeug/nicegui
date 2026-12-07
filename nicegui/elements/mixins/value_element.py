@@ -149,7 +149,6 @@ class ValueElement(Element, Generic[ValueT]):
         with self._props.suspend_updates():
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
         if self._send_update_on_value_change:
-            self._client_value = _NO_CLIENT_VALUE
             self.update()
         args = ValueChangeEventArguments(sender=self, client=self.client,
                                          value=self._value_to_event_value(value),
@@ -166,6 +165,8 @@ class ValueElement(Element, Generic[ValueT]):
         dict_ = super()._to_dict()
         if self._props.get(self.VALUE_PROP) == self._client_value:
             dict_['preserved_props'] = [self.VALUE_PROP]
+        else:
+            self._client_value = _NO_CLIENT_VALUE  # the client is about to show the new value
         return dict_
 
     def _event_args_to_value(self, e: GenericEventArguments) -> ValueT:
