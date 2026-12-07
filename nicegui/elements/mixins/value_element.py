@@ -54,10 +54,11 @@ class ValueElement(Element, Generic[ValueT]):
             self.on_value_change(on_value_change)
 
         def handle_change(e: GenericEventArguments) -> None:
+            new_value = self._event_args_to_value(e)
+            self._client_value = self._value_to_model_value(new_value) if self.LOOPBACK is False else _NO_CLIENT_VALUE
             self._send_update_on_value_change = self.LOOPBACK is True
-            self.set_value(self._event_args_to_value(e))
+            self.set_value(new_value)
             self._send_update_on_value_change = True
-            self._client_value = self._props.get(self.VALUE_PROP) if self.LOOPBACK is False else _NO_CLIENT_VALUE
         with self._props.suspend_updates():  # don't run an `update()` override on a half-constructed element
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
             self._props['loopback'] = self.LOOPBACK

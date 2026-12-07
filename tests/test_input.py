@@ -358,6 +358,20 @@ def test_setting_value_via_props_overrides_user_input(screen: Screen):
     screen.wait_for(lambda: element.get_attribute('value') == 'RAW')
 
 
+def test_keep_value_set_in_change_handler(screen: Screen):
+    @ui.page('/')
+    def page():
+        text = ui.input('Text', on_change=lambda e: e.sender.set_value(e.value.upper()))
+        ui.button('Update', on_click=lambda: text.props('hint=updated'))
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    element.send_keys('ab')
+    screen.click('Update')
+    screen.should_contain('updated')
+    assert element.get_attribute('value') == 'AB'
+
+
 def test_switching_focus(screen: Screen):
     @ui.page('/')
     def page():
