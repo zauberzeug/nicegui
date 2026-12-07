@@ -49,7 +49,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         :param on_change: callback to execute when the value changes
         :param validation: dictionary of validation rules or a callable that returns an optional error message (default: None for no validation)
         """
-        self.format = format
+        self._format = format
         super().__init__(tag='q-input', label=label, value=value, on_value_change=on_change, validation=validation)
         self._props['for'] = self.html_id
         self._props['type'] = 'number'
@@ -125,6 +125,21 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
             self._props.pop('suffix', None)
         else:
             self._props['suffix'] = value
+
+    @property
+    def format(self) -> str | None:
+        """A string like "%.2f" to format the displayed value.
+
+        *Updated in version 4.2.0: Changing the format updates the displayed value.*
+        """
+        return self._format
+
+    @format.setter
+    def format(self, value: str | None) -> None:
+        if self._format == value:
+            return
+        self._format = value
+        self._props[self.VALUE_PROP] = self._value_to_model_value(self.value)
 
     @property
     def out_of_limits(self) -> bool:

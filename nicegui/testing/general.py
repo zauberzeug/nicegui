@@ -119,6 +119,8 @@ def nicegui_reset_globals():
         app.exception_handlers = exception_handlers
 
         for func in Client.page_routes:
+            if func.__module__ == '__main__':
+                continue  # pages of a main file; runpy has already restored the interpreter's own `__main__`
             if not func.__module__.startswith('tests.'):
                 parts = func.__module__.split('.')
                 for i in range(len(parts)):

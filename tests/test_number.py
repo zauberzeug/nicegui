@@ -271,3 +271,22 @@ async def test_format_does_not_round_the_value_below_the_minimum(user: User):
     number.min = 0.45
     assert number.value == 0.5
     assert number.out_of_limits is False
+
+
+def test_changing_format(screen: Screen):
+    @ui.page('/')
+    def page():
+        number = ui.number('Number', value=3.14159, format='%.2f')
+        ui.button('Four decimals', on_click=lambda: setattr(number, 'format', '%.4f'))
+        ui.button('No format', on_click=lambda: setattr(number, 'format', None))
+
+    screen.open('/')
+    screen.should_contain_input('3.14')
+
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Number"]')
+    element.send_keys(Keys.BACKSPACE * 10 + '3.1')
+    screen.click('Four decimals')
+    screen.should_contain_input('3.1000')
+
+    screen.click('No format')
+    screen.should_contain_input('3.1')

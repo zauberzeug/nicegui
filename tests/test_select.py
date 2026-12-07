@@ -134,14 +134,15 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
     screen.find_all('A' if option_dict else 'a')[-1].click()
     screen.should_contain("value = ['a']" if multiple else 'value = a')
 
+    def enter(text: str) -> None:
+        screen.find_by_tag('input').send_keys(Keys.BACKSPACE + text)
+        screen.find_by_tag('input').click()  # resets the highlighted option, so Enter creates a new value
+        screen.find_by_tag('input').send_keys(Keys.ENTER)
+
     if new_value_mode:
-        for _ in range(2):
-            screen.find_by_tag('input').send_keys(Keys.BACKSPACE + 'd')
-            screen.wait(0.5)
-            screen.find_by_tag('input').click()
-            screen.wait(0.5)
-            screen.find_by_tag('input').send_keys(Keys.ENTER)
-            screen.wait(0.5)
+        enter('d')
+        screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
+        enter('d')
         if new_value_mode == 'add':
             screen.should_contain("value = ['a', 'd', 'd']" if multiple else 'value = d')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd', 'd': 'd'}" if option_dict else
@@ -150,17 +151,37 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
             screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}" if option_dict else
                                   "options = ['a', 'b', 'c', 'd']")
+            if option_dict:  # typing an existing label has to select that option, not drop it
+                enter('B')
+                screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = b')
+                screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
+                # an existing key must not relabel its option
+                enter('a')
+                screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = a')
+                screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
         elif new_value_mode == 'toggle':
             screen.should_contain("value = ['a']" if multiple else 'value = None')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C'}" if option_dict else
                                   "options = ['a', 'b', 'c']")
+            enter('B' if option_dict else 'b')  # toggles by label
+            screen.should_contain("value = ['a']" if multiple else 'value = None')
+            screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
+            enter('a')  # toggles by key, too
+            screen.should_contain('value = []' if multiple else 'value = None')
+            screen.should_contain("options = {'c': 'C'}" if option_dict else "options = ['c']")
+            if multiple:  # the popup is still open and must offer the remaining options with their current indices
+                screen.find_all('C' if option_dict else 'c')[-1].click()
+                screen.should_contain("value = ['c']")
 
 
-def test_id_generator(screen: Screen):
+@pytest.mark.parametrize('multiple', [False, True])
+def test_id_generator(screen: Screen, multiple: bool):
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'}
-        select = ui.select(options, value='b', new_value_mode='add', key_generator=lambda _: len(options))
+        select = ui.select(options, value=['b'] if multiple else 'b', multiple=multiple,
+                           new_value_mode='add', key_generator=lambda _: len(options))
+        ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(select, 'options', lambda v: f'options = {v}')
 
     screen.open('/')
@@ -168,6 +189,20 @@ def test_id_generator(screen: Screen):
     screen.wait(0.5)
     screen.find_by_tag('input').send_keys(Keys.ENTER)
     screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 3: 'd'}")
+    screen.should_contain("value = ['b', 3]" if multiple else 'value = 3')
+
+
+def test_generated_key_of_existing_option(screen: Screen):
+    @ui.page('/')
+    def page():
+        select = ui.select({'a': 'Apple'}, new_value_mode='add-unique', key_generator=lambda label: label[0].lower())
+        # one text, so the options cannot lag behind the value
+        ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}, options = {select.options}')
+
+    screen.open('/')
+    screen.find_by_tag('input').send_keys('Avocado' + Keys.ENTER)
+    # the generated key exists, so its option is selected, not relabeled
+    screen.should_contain("value = a, options = {'a': 'Apple'}")
 
 
 @pytest.mark.parametrize('multiple', [False, True])
