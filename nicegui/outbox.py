@@ -36,7 +36,7 @@ class Outbox:
 
     def __init__(self, client: Client) -> None:
         self._client = weakref.ref(client)
-        self.updates: weakref.WeakValueDictionary[ElementId, Element | Deleted] = weakref.WeakValueDictionary()
+        self.updates: dict[ElementId, Element | Deleted] = {}
         self.messages: deque[Message] = deque()
         self.message_history: deque[HistoryEntry] = deque()
         self.next_message_id: int = 0
@@ -88,52 +88,66 @@ class Outbox:
                 if not self._enqueue_event.is_set():
                     try:
                         await asyncio.wait_for(self._enqueue_event.wait(), timeout=1.0)
-                    except (TimeoutError, asyncio.TimeoutError):
+                    except TimeoutError:
                         continue
 
                 client = self.client
-                if not client or not client.has_socket_connection:
+                if not client.has_socket_connection:
                     await asyncio.sleep(0.1)
                     continue
 
                 self._enqueue_event.clear()
 
+                # Keep messages queued by exception handlers with the updates they enqueue.
+                messages, self.messages = self.messages, deque()
                 coros = []
+                failed = False
                 if self.updates:
-                    data = {
-                        element_id: None if element is deleted else element._to_dict()  # type: ignore  # pylint: disable=protected-access
-                        for element_id, element in self.updates.items()
-                    }
-                    js_components = [
-                        component
-                        for element in self.updates.values()
-                        if not isinstance(element, Deleted)
-                        and isinstance((component := element.component), JsComponent)
-                        and component.name not in self._loaded_components
-                    ]
+                    data, js_components, failed = self._serialize_updates()
                     if js_components:
                         coros.append(self._emit((client.id, 'load_js_components', {
                             'components': [{'key': c.key, 'tag': c.tag} for c in js_components],
                         })))
                         self._loaded_components.update(c.name for c in js_components)
-                    coros.append(self._emit((client.id, 'update', data)))
-                    self.updates.clear()
+                    if data:
+                        coros.append(self._emit((client.id, 'update', data)))
 
-                if self.messages:
-                    for message in self.messages:
-                        coros.append(self._emit(message))
-                    self.messages.clear()
+                coros.extend(self._emit(message) for message in messages)
 
                 for coro in coros:
                     try:
                         await coro
                     except Exception as e:
                         core.app.handle_exception(e)
+                if failed:
+                    # Throttle retries queued by exception handlers after sending the rest of the batch.
+                    await asyncio.sleep(0.1)
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 core.app.handle_exception(e)
                 await asyncio.sleep(0.1)
+
+    def _serialize_updates(self) -> tuple[dict[ElementId, dict[str, Any] | None], list[JsComponent], bool]:
+        updates, self.updates = self.updates, {}
+        data: dict[ElementId, dict[str, Any] | None] = {}
+        js_components: list[JsComponent] = []
+        failed = False
+        for element_id, element in updates.items():
+            if isinstance(element, Deleted):
+                data[element_id] = None
+                continue
+            try:
+                data[element_id] = element._to_dict()  # pylint: disable=protected-access
+            except Exception as e:
+                e.add_note(f'The update of {element.tag} #{element_id} is dropped until the element is updated again.')
+                with self.client.content:  # so that page-level handlers run and handlers have a UI context
+                    core.app.handle_exception(e)
+                failed = True
+                continue
+            if isinstance((component := element.component), JsComponent) and component.name not in self._loaded_components:
+                js_components.append(component)
+        return data, js_components, failed
 
     async def _emit(self, message: Message) -> None:
         client_id, message_type, data = message
@@ -144,13 +158,12 @@ class Outbox:
             await core.air.emit(message_type, data, room=client_id)
 
         client = self.client
-        if client:
-            self.message_history.append((self.next_message_id, time.time(), message))
-            max_age = core.sio.eio.ping_interval + core.sio.eio.ping_timeout + client.page.resolve_reconnect_timeout()
-            while self.message_history and self.message_history[0][1] < time.time() - max_age:
-                self.message_history.popleft()
-            while len(self.message_history) > core.app.config.message_history_length:
-                self.message_history.popleft()
+        self.message_history.append((self.next_message_id, time.time(), message))
+        max_age = core.sio.eio.ping_interval + core.sio.eio.ping_timeout + client.page.resolve_reconnect_timeout()
+        while self.message_history and self.message_history[0][1] < time.time() - max_age:
+            self.message_history.popleft()
+        while len(self.message_history) > core.app.config.message_history_length:
+            self.message_history.popleft()
 
         self.next_message_id += 1
 

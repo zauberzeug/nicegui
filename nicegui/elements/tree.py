@@ -1,7 +1,5 @@
 from collections.abc import Iterator
-from typing import Any, Literal
-
-from typing_extensions import Self
+from typing import Any, Literal, Self
 
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments, handle_event
@@ -201,3 +199,9 @@ class Tree(FilterElement):
             return set(node_keys)
         NODE_KEY = self._props['node-key']
         return {node[NODE_KEY] for node in self.nodes() if NODE_KEY in node}
+
+    def _displayed_contents(self, *, only_visible: bool) -> list:
+        LABEL_KEY = self._props['label-key']
+        nodes = self.nodes(visible=True if only_visible else None)
+        return [*super()._displayed_contents(only_visible=only_visible),
+                *(node[LABEL_KEY] for node in nodes if LABEL_KEY in node)]

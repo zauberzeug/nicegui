@@ -23,21 +23,25 @@ def test_number_input(screen: Screen):
 def test_apply_format_on_blur(screen: Screen):
     @ui.page('/')
     def page():
-        ui.number('Number', format='%.4f', value=3.14159)
+        number = ui.number('Number', format='%.4f', value=3.14159)
+        ui.label().bind_text_from(number, 'value', lambda value: f'value: {value}')
         ui.button('Button')
 
     screen.open('/')
     screen.should_contain_input('3.1416')
+    screen.should_contain('value: 3.14159')
 
     element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Number"]')
     element.send_keys('789')
     screen.click('Button')
     screen.should_contain_input('3.1417')
+    screen.should_contain('value: 3.1416789')  # the format affects the display only
 
     element.click()
     element.send_keys(Keys.BACKSPACE * 10 + '2')
     screen.click('Button')
     screen.should_contain_input('2.0000')
+    screen.should_contain('value: 2.0')
 
 
 def test_max_value(screen: Screen):
@@ -55,6 +59,20 @@ def test_max_value(screen: Screen):
     screen.should_contain_input('10')
 
 
+async def test_raising_the_minimum_keeps_the_value_above_it(user: User):
+    number: ui.number
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number('Number', min=0, precision=0, value=0)
+
+    await user.open('/')
+    number.min = 0.5
+    assert number.value == 1
+    assert number.out_of_limits is False
+
+
 def test_clearable_number(screen: Screen):
     @ui.page('/')
     def page():
@@ -65,13 +83,13 @@ def test_clearable_number(screen: Screen):
     screen.should_contain('value: 42')
     screen.click('cancel')
     screen.should_contain('value: None')
-    screen.click('value: None')  # loose focus
+    screen.click('value: None')  # lose focus
     screen.wait(0.5)
     screen.should_contain('value: None')
 
 
 def test_out_of_limits(screen: Screen):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():
@@ -90,7 +108,7 @@ def test_out_of_limits(screen: Screen):
 
 
 async def test_out_of_limits_without_value(user: User):
-    number = None
+    number: ui.number
 
     @ui.page('/')
     def page():
@@ -191,6 +209,32 @@ def test_none_values(screen: Screen):
     screen.should_contain('event: 1')
 
 
+@pytest.mark.parametrize('format_', [None, '%.2f', '%d'])
+@pytest.mark.parametrize('value, out_of_limits, sanitized', [
+    (float('nan'), False, float('nan')),
+    (float('inf'), True, 10),
+    (float('-inf'), False, float('-inf')),
+])
+async def test_non_finite_values(user: User, format_: str | None, value: float, out_of_limits: bool, sanitized: float):
+    number: ui.number
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number(value=1, max=10, format=format_)
+
+    await user.open('/')
+
+    number.value = value
+    assert number.value == pytest.approx(value, nan_ok=True)
+    assert number.out_of_limits is out_of_limits
+    number.sanitize()
+    assert number.value == pytest.approx(sanitized, nan_ok=True)
+
+    number.value = 7
+    assert number.value == 7
+
+
 def test_prefix_and_suffix(screen: Screen):
     @ui.page('/')
     def page():
@@ -209,3 +253,40 @@ def test_prefix_and_suffix(screen: Screen):
     screen.click('Change')
     screen.should_contain('NewPrefix')
     screen.should_contain('NewSuffix')
+
+
+async def test_format_does_not_round_the_value_below_the_minimum(user: User):
+    number: ui.number
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number('Number', value=0.5, min=0.4, format='%.0f')
+
+    await user.open('/')
+    number.sanitize()
+    assert number.value == 0.5
+    assert number.out_of_limits is False
+
+    number.min = 0.45
+    assert number.value == 0.5
+    assert number.out_of_limits is False
+
+
+def test_changing_format(screen: Screen):
+    @ui.page('/')
+    def page():
+        number = ui.number('Number', value=3.14159, format='%.2f')
+        ui.button('Four decimals', on_click=lambda: setattr(number, 'format', '%.4f'))
+        ui.button('No format', on_click=lambda: setattr(number, 'format', None))
+
+    screen.open('/')
+    screen.should_contain_input('3.14')
+
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Number"]')
+    element.send_keys(Keys.BACKSPACE * 10 + '3.1')
+    screen.click('Four decimals')
+    screen.should_contain_input('3.1000')
+
+    screen.click('No format')
+    screen.should_contain_input('3.1')

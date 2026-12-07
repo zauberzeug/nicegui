@@ -4,17 +4,28 @@ import abc
 import time
 import weakref
 from collections.abc import Callable, Collection, Iterable
-from copy import deepcopy
-from typing import Any, SupportsIndex, cast
+from collections.abc import Set as AbstractSet
+from typing import TYPE_CHECKING, Self, SupportsIndex, TypeVar, cast, overload
 
-from typing_extensions import Self
+from . import core, events, helpers
 
-from . import events, helpers
+if TYPE_CHECKING:
+    from _typeshed import SupportsKeysAndGetItem, SupportsRichComparison, SupportsRichComparisonT
+
+_T = TypeVar('_T')
+_T2 = TypeVar('_T2')
+_KT = TypeVar('_KT')
+_VT = TypeVar('_VT')
+_KT2 = TypeVar('_KT2')
+_VT2 = TypeVar('_VT2')
 
 _MISSING = object()
 
 
 class ObservableCollection(abc.ABC):  # noqa: B024
+    # pylint: disable=assigning-non-slot
+    if not TYPE_CHECKING:  # hidden from mypy, which would otherwise reject the attribute assignments in __init__
+        __slots__ = ()  # non-empty slots would conflict with dict/list/set; the concrete subclasses declare them
 
     def __init__(self, *,
                  factory: Callable,
@@ -22,12 +33,13 @@ class ObservableCollection(abc.ABC):  # noqa: B024
                  on_change: Callable | None,
                  _parent: ObservableCollection | None,
                  ) -> None:
-        super().__init__(factory() if data is None else data)  # type: ignore
+        super().__init__(factory() if data is None else data)  # type: ignore[call-arg]
         self._parent = _parent
         self.last_modified = time.time()
-        self._change_handlers: list[tuple[Callable, bool]] = \
-            [(on_change, helpers.expects_arguments(on_change))] if on_change else []
-        self._observer_refs: list[weakref.ref[ObservableCollection]] = []
+        # immutable empty tuples are shared, so collections without handlers or observers cost no extra list each
+        self._change_handlers: tuple[tuple[Callable, bool], ...] = \
+            ((on_change, helpers.expects_arguments(on_change)),) if on_change else ()
+        self._observer_refs: tuple[weakref.ref[ObservableCollection], ...] = ()
 
     @property
     def _parent(self) -> ObservableCollection | None:
@@ -46,7 +58,9 @@ class ObservableCollection(abc.ABC):  # noqa: B024
     @property
     def _change_handlers_with_args(self) -> list[tuple[Callable, bool]]:
         """Return change handlers with pre-resolved ``expect_args`` flag, including those of parents and observers."""
-        change_handlers = self._change_handlers[:]
+        # the own update takes no arguments, so skip the signature check; created on demand to not store a bound method
+        change_handlers = [(own_update, False)] if (own_update := self._own_update) is not None else []
+        change_handlers.extend(self._change_handlers)
         observers = [ref() for ref in self._observer_refs]
         change_handlers.extend((observer._handle_change, False)  # pylint: disable=protected-access
                                for observer in observers if observer is not None)
@@ -56,13 +70,27 @@ class ObservableCollection(abc.ABC):  # noqa: B024
 
     def _handle_change(self) -> None:
         self.last_modified = time.time()
+        # NOTE: fast path for element props, classes and style; the condition mirrors the handler sources
+        # of _change_handlers_with_args and the except clause the exception handling of events.handle_event
+        if not self._change_handlers and not self._observer_refs and self._parent_ref is None:
+            if (own_update := self._own_update) is not None:
+                try:
+                    own_update()  # pylint: disable=not-callable
+                except Exception as e:
+                    core.app.handle_exception(e)
+            return
         for handler, expect_args in self._change_handlers_with_args:
             events.handle_event(handler, events.ObservableChangeEventArguments(sender=self), expect_args=expect_args)
+
+    @property
+    def _own_update(self) -> Callable[[], None] | None:
+        """Update method of a subclass that is called first on every change, e.g. to update the element of its props."""
+        return None
 
     def on_change(self, handler: Callable) -> None:
         """Register a handler to be called when the collection changes."""
         if handler != self._handle_change:  # pylint: disable=comparison-with-callable
-            self._change_handlers.append((handler, helpers.expects_arguments(handler)))
+            self._change_handlers = (*self._change_handlers, (handler, helpers.expects_arguments(handler)))
 
     def _register_observer(self, observer: ObservableCollection) -> None:
         """Register a collection which contains this collection and should be notified about changes."""
@@ -71,15 +99,36 @@ class ObservableCollection(abc.ABC):  # noqa: B024
         alive_refs = [ref for ref in self._observer_refs if ref() is not None]
         if any(ref() is observer for ref in alive_refs):
             return
-        self._observer_refs = [*alive_refs, weakref.ref(observer)]
+        self._observer_refs = (*alive_refs, weakref.ref(observer))
 
     def _unregister_observer(self, observer: ObservableCollection) -> None:
         """Unregister a collection so that it is no longer notified about changes."""
         if self._parent is observer:
             self._parent = None
-        self._observer_refs = [ref for ref in self._observer_refs if ref() is not None and ref() is not observer]
+        self._observer_refs = tuple(ref for ref in self._observer_refs if ref() is not None and ref() is not observer)
 
-    def _observe(self, data: Any) -> Any:
+    @overload
+    def _observe(self, data: dict[_KT, _VT]) -> ObservableDict[_KT, _VT]:
+        ...
+
+    @overload
+    def _observe(self, data: list[_T]) -> ObservableList[_T]:
+        ...
+
+    @overload
+    def _observe(self, data: set[_T]) -> ObservableSet[_T]:
+        ...
+
+    @overload
+    def _observe(self, data: ObservableCollection) -> ObservableCollection:
+        ...
+
+    @overload
+    def _observe(self, data: _T) -> _T:
+        ...
+
+    def _observe(self, data: _T | dict | list | set | ObservableCollection
+                 ) -> _T | ObservableDict | ObservableList | ObservableSet | ObservableCollection:
         if isinstance(data, ObservableCollection):
             data._register_observer(self)  # pylint: disable=protected-access
             return data
@@ -91,7 +140,7 @@ class ObservableCollection(abc.ABC):  # noqa: B024
             return ObservableSet(data, _parent=self)
         return data
 
-    def _unobserve(self, *items: Any) -> None:
+    def _unobserve(self, *items: object) -> None:
         removed = [item for item in items if isinstance(item, ObservableCollection)]
         if not removed:
             return
@@ -101,27 +150,10 @@ class ObservableCollection(abc.ABC):  # noqa: B024
             if id(item) not in contained_ids:
                 item._unregister_observer(self)  # pylint: disable=protected-access
 
-    def __copy__(self) -> Self:
-        if isinstance(self, dict):
-            return ObservableDict(self, _parent=self._parent)
-        if isinstance(self, list):
-            return ObservableList(self, _parent=self._parent)
-        if isinstance(self, set):
-            return ObservableSet(self, _parent=self._parent)
-        raise NotImplementedError(f'ObservableCollection.__copy__ not implemented for {type(self)}')
-
-    def __deepcopy__(self, memo: dict) -> Self:
-        if isinstance(self, dict):
-            return ObservableDict({key: deepcopy(self[key]) for key in self}, _parent=self._parent)
-        if isinstance(self, list):
-            return ObservableList([deepcopy(item) for item in self], _parent=self._parent)
-        if isinstance(self, set):
-            return ObservableSet({deepcopy(item) for item in self}, _parent=self._parent)
-        raise NotImplementedError(f'ObservableCollection.__deepcopy__ not implemented for {type(self)}')
-
-    def __reduce__(self) -> tuple[Any, tuple]:
+    def __reduce__(self) -> tuple[type[ObservableCollection], tuple]:
         # reconstruct from plain contents so that the observer wiring (weak references, which are not picklable)
         # is rebuilt by __init__ instead of being pickled; a freshly loaded tree has no observers yet.
+        # copy.copy and copy.deepcopy use this as well, so copies are detached from the original's parent.
         if isinstance(self, dict):
             return ObservableDict, (dict(self),)
         if isinstance(self, list):
@@ -131,10 +163,11 @@ class ObservableCollection(abc.ABC):  # noqa: B024
         raise NotImplementedError(f'ObservableCollection.__reduce__ not implemented for {type(self)}')
 
 
-class ObservableDict(ObservableCollection, dict):
+class ObservableDict(ObservableCollection, dict[_KT, _VT]):
+    __slots__ = ('__weakref__', '_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
-                 data: dict | None = None,
+                 data: dict[_KT, _VT] | None = None,
                  *,
                  on_change: Callable | None = None,
                  _parent: ObservableCollection | None = None,
@@ -143,7 +176,19 @@ class ObservableDict(ObservableCollection, dict):
         for key, value in self.items():
             super().__setitem__(key, self._observe(value))
 
-    def pop(self, k: Any, d: Any = _MISSING) -> Any:
+    @overload
+    def pop(self, k: _KT, /) -> _VT:
+        ...
+
+    @overload
+    def pop(self, k: _KT, d: _VT, /) -> _VT:
+        ...
+
+    @overload
+    def pop(self, k: _KT, d: _T, /) -> _VT | _T:
+        ...
+
+    def pop(self, k: _KT, d: object = _MISSING, /) -> object:
         try:
             item = super().pop(k)
         except KeyError:  # nothing was removed, so skip _unobserve/_handle_change below
@@ -154,14 +199,34 @@ class ObservableDict(ObservableCollection, dict):
         self._handle_change()
         return item
 
-    def popitem(self) -> Any:
+    def popitem(self) -> tuple[_KT, _VT]:
         item = super().popitem()
         self._unobserve(item[1])
         self._handle_change()
         return item
 
-    def update(self, *args: Any, **kwargs: Any) -> None:
-        new_items = dict(*args, **kwargs)
+    @overload
+    def update(self, m: SupportsKeysAndGetItem[_KT, _VT], /) -> None:
+        ...
+
+    @overload
+    def update(self: ObservableDict[str, _VT], m: SupportsKeysAndGetItem[str, _VT], /, **kwargs: _VT) -> None:
+        ...
+
+    @overload
+    def update(self, m: Iterable[tuple[_KT, _VT]], /) -> None:
+        ...
+
+    @overload
+    def update(self: ObservableDict[str, _VT], m: Iterable[tuple[str, _VT]], /, **kwargs: _VT) -> None:
+        ...
+
+    @overload
+    def update(self: ObservableDict[str, _VT], /, **kwargs: _VT) -> None:
+        ...
+
+    def update(self, m: SupportsKeysAndGetItem | Iterable[tuple] = (), /, **kwargs: object) -> None:
+        new_items = cast('dict[_KT, _VT]', dict(m, **kwargs))
         if not new_items:
             return
         old_values = [self[key] for key in new_items if key in self]
@@ -175,37 +240,47 @@ class ObservableDict(ObservableCollection, dict):
         self._unobserve(*values)
         self._handle_change()
 
-    def setdefault(self, __key: Any, __default: Any = None) -> Any:
-        if __key in self:
-            return super().__getitem__(__key)
-        item = super().setdefault(__key, self._observe(__default))
+    @overload
+    def setdefault(self: ObservableDict[_KT, _T | None], key: _KT, default: None = None, /) -> _T | None:
+        ...
+
+    @overload
+    def setdefault(self, key: _KT, default: _VT, /) -> _VT:
+        ...
+
+    def setdefault(self, key: _KT, default: _VT | None = None, /) -> object:
+        if key in self:
+            return super().__getitem__(key)
+        item = super().setdefault(key, self._observe(cast(_VT, default)))
         self._handle_change()
         return item
 
-    def __setitem__(self, __key: Any, __value: Any) -> None:
-        old_value = self.get(__key)
-        super().__setitem__(__key, self._observe(__value))
+    def __setitem__(self, key: _KT, value: _VT, /) -> None:
+        old_value = self.get(key)
+        super().__setitem__(key, self._observe(value))
         self._unobserve(old_value)
         self._handle_change()
 
-    def __delitem__(self, __key: Any) -> None:
-        item = self[__key]
-        super().__delitem__(__key)
+    def __delitem__(self, key: _KT, /) -> None:
+        item = self[key]
+        super().__delitem__(key)
         self._unobserve(item)
         self._handle_change()
 
-    def __or__(self, other: Any) -> Any:
+    def __or__(self, other: dict[_KT2, _VT2]) -> dict[_KT | _KT2, _VT | _VT2]:
         return super().__or__(other)
 
-    def __ior__(self, other: Any) -> Any:
+    def __ior__(self,  # type: ignore[misc,override]  # See https://stackoverflow.com/a/78844946
+                other:  SupportsKeysAndGetItem[_KT, _VT] | Iterable[tuple[_KT, _VT]]) -> Self:
         self.update(other)
         return self
 
 
-class ObservableList(ObservableCollection, list):
+class ObservableList(ObservableCollection, list[_T]):
+    __slots__ = ('__weakref__', '_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
-                 data: list | None = None,
+                 data: list[_T] | None = None,
                  *,
                  on_change: Callable | None = None,
                  _parent: ObservableCollection | None = None,
@@ -214,25 +289,25 @@ class ObservableList(ObservableCollection, list):
         for i, item in enumerate(self):
             super().__setitem__(i, self._observe(item))
 
-    def append(self, item: Any) -> None:
+    def append(self, item: _T) -> None:
         super().append(self._observe(item))
         self._handle_change()
 
-    def extend(self, iterable: Iterable) -> None:
+    def extend(self, iterable: Iterable[_T]) -> None:
         items = [self._observe(item) for item in iterable]
         if not items:
             return
         super().extend(items)
         self._handle_change()
 
-    def insert(self, index: SupportsIndex, obj: Any) -> None:
+    def insert(self, index: SupportsIndex, obj: _T) -> None:
         super().insert(index, self._observe(obj))
         self._handle_change()
 
-    def remove(self, value: Any) -> None:
+    def remove(self, value: _T) -> None:
         self.pop(super().index(value))
 
-    def pop(self, index: SupportsIndex = -1) -> Any:
+    def pop(self, index: SupportsIndex = -1) -> _T:
         item = super().pop(index)
         self._unobserve(item)
         self._handle_change()
@@ -244,42 +319,58 @@ class ObservableList(ObservableCollection, list):
         self._unobserve(*items)
         self._handle_change()
 
-    def sort(self, **kwargs: Any) -> None:
-        super().sort(**kwargs)
+    @overload
+    def sort(self: ObservableList[SupportsRichComparisonT], *, key: None = None, reverse: bool = False) -> None:
+        ...
+
+    @overload
+    def sort(self, *, key: Callable[[_T], SupportsRichComparison], reverse: bool = False) -> None:
+        ...
+
+    def sort(self, *, key: Callable[[_T], SupportsRichComparison] | None = None, reverse: bool = False) -> None:
+        super().sort(key=key, reverse=reverse)
         self._handle_change()
 
     def reverse(self) -> None:
         super().reverse()
         self._handle_change()
 
-    def __delitem__(self, key: SupportsIndex | slice) -> None:
+    def __delitem__(self, key: SupportsIndex | slice[SupportsIndex | None]) -> None:
         items = self[key] if isinstance(key, slice) else [self[key]]
         super().__delitem__(key)
         self._unobserve(*items)
         self._handle_change()
 
-    def __setitem__(self, key: SupportsIndex | slice, value: Any) -> None:
+    @overload
+    def __setitem__(self, key: SupportsIndex, value: _T, /) -> None:
+        ...
+
+    @overload
+    def __setitem__(self, key: slice[SupportsIndex | None], value: Iterable[_T], /) -> None:
+        ...
+
+    def __setitem__(self, key: SupportsIndex | slice[SupportsIndex | None], value: _T | Iterable[_T], /) -> None:
         if isinstance(key, slice):
             old_items = self[key]
-            super().__setitem__(key, [self._observe(item) for item in value])
+            super().__setitem__(key, [self._observe(item) for item in cast('Iterable[_T]', value)])
             self._unobserve(*old_items)
         else:
             old_item = self[key]
-            super().__setitem__(key, self._observe(value))
+            super().__setitem__(key, self._observe(cast(_T, value)))
             self._unobserve(old_item)
         self._handle_change()
 
-    def __add__(self, other: Any) -> Any:
+    def __add__(self, other: list[_T2]) -> list[_T | _T2]:
         return super().__add__(other)
 
-    def __iadd__(self, other: Any) -> Any:
+    def __iadd__(self, other: Iterable[_T]) -> Self:  # type: ignore[misc,override]
         self.extend(other)
         return self
 
-    def __mul__(self, other: Any) -> Any:
+    def __mul__(self, other: SupportsIndex) -> list[_T]:
         return super().__mul__(other)
 
-    def __imul__(self, other: Any) -> Any:
+    def __imul__(self, other: SupportsIndex) -> Self:
         old_items = list(self)
         super().__imul__(other)
         if len(self) == len(old_items):
@@ -289,10 +380,11 @@ class ObservableList(ObservableCollection, list):
         return self
 
 
-class ObservableSet(ObservableCollection, set):
+class ObservableSet(ObservableCollection, set[_T]):
+    __slots__ = ('_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
-                 data: set | None = None,
+                 data: set[_T] | None = None,
                  *,
                  on_change: Callable | None = None,
                  _parent: ObservableCollection | None = None,
@@ -301,22 +393,22 @@ class ObservableSet(ObservableCollection, set):
         for item in self:
             super().add(self._observe(item))
 
-    def add(self, item: Any) -> None:
+    def add(self, item: _T) -> None:
         if item in self:
             return
         super().add(self._observe(item))
         self._handle_change()
 
-    def remove(self, item: Any) -> None:
+    def remove(self, item: _T) -> None:
         super().remove(item)
         self._unobserve(item)
         self._handle_change()
 
-    def discard(self, item: Any) -> None:
+    def discard(self, item: object) -> None:
         if item in self:
-            self.remove(item)
+            self.remove(cast(_T, item))
 
-    def pop(self) -> Any:
+    def pop(self) -> _T:
         item = super().pop()
         self._unobserve(item)
         self._handle_change()
@@ -328,14 +420,14 @@ class ObservableSet(ObservableCollection, set):
         self._unobserve(*items)
         self._handle_change()
 
-    def update(self, *s: Iterable[Any]) -> None:
+    def update(self, *s: Iterable[_T]) -> None:
         items = set().union(*s)
         if items <= self:
             return
         super().update({self._observe(item) for item in items})
         self._handle_change()
 
-    def intersection_update(self, *s: Iterable[Any]) -> None:
+    def intersection_update(self, *s: Iterable[object]) -> None:
         old_items = list(self)
         super().intersection_update(*s)
         if len(self) == len(old_items):
@@ -343,7 +435,7 @@ class ObservableSet(ObservableCollection, set):
         self._unobserve(*old_items)
         self._handle_change()
 
-    def difference_update(self, *s: Iterable[Any]) -> None:
+    def difference_update(self, *s: Iterable[object]) -> None:
         old_items = list(self)
         super().difference_update(*s)
         if len(self) == len(old_items):
@@ -351,7 +443,7 @@ class ObservableSet(ObservableCollection, set):
         self._unobserve(*old_items)
         self._handle_change()
 
-    def symmetric_difference_update(self, *s: Iterable[Any]) -> None:
+    def symmetric_difference_update(self, *s: Iterable[_T]) -> None:
         items = set().union(*s)
         if not items:
             return
@@ -360,30 +452,30 @@ class ObservableSet(ObservableCollection, set):
         self._unobserve(*old_items)
         self._handle_change()
 
-    def __or__(self, other: Any) -> Any:
+    def __or__(self, other: AbstractSet[_T2]) -> set[_T | _T2]:
         return super().__or__(other)
 
-    def __ior__(self, other: Any) -> Any:
+    def __ior__(self, other: AbstractSet[_T]) -> Self:  # type: ignore[misc,override]
         self.update(other)
         return self
 
-    def __and__(self, other: Any) -> set:
+    def __and__(self, other: AbstractSet[object]) -> set[_T]:
         return super().__and__(other)
 
-    def __iand__(self, other: Any) -> Any:
+    def __iand__(self, other: AbstractSet[object]) -> Self:
         self.intersection_update(other)
         return self
 
-    def __sub__(self, other: Any) -> set:
+    def __sub__(self, other: AbstractSet[object]) -> set[_T]:
         return super().__sub__(other)
 
-    def __isub__(self, other: Any) -> Any:
+    def __isub__(self, other: AbstractSet[object]) -> Self:
         self.difference_update(other)
         return self
 
-    def __xor__(self, other: Any) -> set:
+    def __xor__(self, other: AbstractSet[_T2]) -> set[_T | _T2]:
         return super().__xor__(other)
 
-    def __ixor__(self, other: Any) -> Any:
+    def __ixor__(self, other: AbstractSet[_T]) -> Self:  # type: ignore[misc,override]
         self.symmetric_difference_update(other)
         return self

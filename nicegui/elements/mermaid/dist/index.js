@@ -1,2 +1,2 @@
-export{b0 as mermaid}from"./index-DYSNGbvZ.js";
+export{bX as mermaid}from"./index-T1z2XMLg.js";
 //# sourceMappingURL=index.js.map

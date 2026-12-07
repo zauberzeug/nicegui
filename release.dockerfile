@@ -1,9 +1,9 @@
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 LABEL maintainer="Zauberzeug GmbH <info@zauberzeug.com>"
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
@@ -22,6 +22,7 @@ RUN uv sync --no-install-project --no-dev --all-extras --group website
 COPY main.py README.md ./
 COPY examples ./examples
 COPY nicegui ./nicegui
+COPY _nicegui_worker.py ./
 COPY website ./website
 RUN mkdir /resources
 COPY docker-entrypoint.sh /resources

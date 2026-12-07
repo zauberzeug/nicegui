@@ -2,7 +2,11 @@ import asyncio
 from typing import Literal
 
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.actions.action_builder import ActionBuilder
+from selenium.webdriver.common.actions.mouse_button import MouseButton
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 
 from nicegui import events, ui
 from nicegui.testing import Screen
@@ -12,7 +16,7 @@ def click_sync_no_args():
     ui.label('click_sync_no_args')
 
 
-def click_sync_with_args(_: events.ClickEventArguments):
+def click_sync_with_args(_: events.EventArguments):
     ui.label('click_sync_with_args')
 
 
@@ -21,7 +25,7 @@ async def click_async_no_args():
     ui.label('click_async_no_args')
 
 
-async def click_async_with_args(_: events.ClickEventArguments):
+async def click_async_with_args(_: events.EventArguments):
     await asyncio.sleep(0.1)
     ui.label('click_async_with_args')
 
@@ -108,6 +112,32 @@ def test_event_modifiers(screen: Screen):
     assert events == ['A', 'B', 'C', 'D']
 
 
+def test_mouse_button_and_exact_modifiers(screen: Screen):
+    events = []
+
+    @ui.page('/')
+    def page():
+        button = ui.button('Target')
+        button.on('mousedown.left', lambda: events.append('left'), [])
+        button.on('mousedown.right', lambda: events.append('right'), [])
+        button.on('mousedown.middle', lambda: events.append('middle'), [])
+        ui.input('A').on('keydown.enter.exact', lambda: events.append('exact'), [])
+        ui.input('B').on('keydown.left', lambda: events.append('arrow'), [])
+
+    screen.open('/')
+    target = screen.find('Target')
+    target.click()
+    ActionChains(screen.selenium).context_click(target).perform()
+    middle_click = ActionBuilder(screen.selenium)
+    middle_click.pointer_action.move_to(target).pointer_down(MouseButton.MIDDLE).pointer_up(MouseButton.MIDDLE)
+    middle_click.perform()
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="A"]').send_keys(Keys.ENTER)
+    ActionChains(screen.selenium).key_down(Keys.SHIFT).send_keys(Keys.ENTER).key_up(Keys.SHIFT).perform()
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="B"]').send_keys(Keys.ARROW_LEFT)
+    screen.wait_for(lambda: len(events) >= 5)
+    assert events == ['left', 'right', 'middle', 'exact', 'arrow']
+
+
 def test_throttling(screen: Screen):
     events = []
 
@@ -187,14 +217,14 @@ def test_server_side_validation(screen: Screen, attribute: Literal['disabled', '
             b.set_visibility(False)
             n.set_visibility(False)
         ui.button('Forbidden', on_click=lambda: ui.run_javascript(f'''
-            getElement({b.id}).$emit("click", {{"id": {b.id}, "listener_id": "{next(iter(b._event_listeners))}"}});
+            getElement({b.id}).$emit("click", {{"id": {b.id}, "listener_id": {next(iter(b._event_listeners))}}});
         '''))  # pylint: disable=protected-access
         ui.button('Allowed', on_click=lambda: n.set_value(42))
 
     screen.open('/')
     screen.click('Forbidden')
-    screen.wait(0.5)
-    screen.should_not_contain('Button clicked')  # triggering the click event through JavaScript does not work
+    # triggering the click event through JavaScript does not work
+    screen.should_not_contain('Button clicked', duration=1.0)
 
     screen.click('Allowed')
     screen.should_contain('Number changed')  # triggering the change event through Python works
@@ -225,7 +255,8 @@ def test_delegated_event_with_argument_filtering(screen: Screen) -> None:
     screen.click('Item A')
     screen.click('Item B')
     screen.click('Item C')
-    screen.wait(0.5)
+    screen.wait_for(lambda: len(ids) == 3)
+    screen.wait(0.1)
     assert ids == ['A', 'B', 'C']
 
 
@@ -235,15 +266,22 @@ def test_value_change_event_arguments(screen: Screen):
     @ui.page('/')
     def page():
         ui.checkbox('Checkbox', on_change=lambda e: events.append((e.value, e.previous_value)))
+        ui.radio({101: 'Alice', 205: 'Bob'}, value=101, on_change=lambda e: events.append((e.value, e.previous_value)))
 
     screen.open('/')
     screen.click('Checkbox')
-    screen.wait(0.5)
-    assert events == [(True, False)]
+    screen.wait_for(lambda: events == [(True, False)])
+    screen.wait_for(lambda: screen.find_by_class('q-checkbox').get_attribute('aria-checked') == 'true')
 
     screen.click('Checkbox')
-    screen.wait(0.5)
+    screen.wait_for(lambda: len(events) == 2)
+    screen.wait(0.1)
     assert events == [(True, False), (False, True)]
+
+    screen.click('Bob')
+    screen.wait_for(lambda: len(events) == 3)
+    screen.wait(0.1)
+    assert events == [(True, False), (False, True), (205, 101)]
 
 
 async def test_late_event_registration(screen: Screen):
@@ -264,3 +302,21 @@ async def test_late_event_registration(screen: Screen):
     assert 'Event listeners changed after initial definition. Re-rendering affected elements.' in screen.render_js_logs()
     screen.assert_py_logger('WARNING',
                             'Event listeners changed after initial definition. Re-rendering affected elements.')
+
+
+def test_late_global_event_registration(screen: Screen):
+    events = []
+
+    @ui.page('/')
+    def page():
+        ui.html('<input id="raw">', sanitize=False)
+        ui.button('Register', on_click=lambda: ui.on('some_event', lambda: events.append('fired')))
+
+    screen.open('/')
+    screen.selenium.execute_script('document.getElementById("raw").value = "kept"')
+    screen.click('Register')
+    screen.wait(0.5)
+    assert screen.selenium.execute_script('return document.getElementById("raw").value') == 'kept', \
+        'the page must not be re-rendered (see #6248)'
+    screen.selenium.execute_script('emitEvent("some_event")')
+    screen.wait_for(lambda: events == ['fired'])
