@@ -61,7 +61,7 @@ class Tree(FilterElement):
                                 'Use ".expand()" instead.')
 
         def update_prop(name: str, value: Any) -> None:
-            if self._props[name] != value:
+            if self._props.get(name) != value:
                 self._props[name] = value
 
         def handle_selected(e: GenericEventArguments) -> None:

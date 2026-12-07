@@ -792,8 +792,10 @@ async def test_context_manager(user: User) -> None:
     assert len(elements) == 1 and isinstance(elements[0], ui.button)
 
 
-async def test_tree_with_labels(user: User) -> None:
+@pytest.mark.parametrize('with_handler', [False, True])
+async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     tree = None
+    expansions: list[list[str]] = []
 
     @ui.page('/')
     def page():
@@ -806,7 +808,7 @@ async def test_tree_with_labels(user: User) -> None:
                     {'name': 'A22'},
                 ]},
             ]},
-        ], node_key='name', label_key='name')
+        ], node_key='name', label_key='name', on_expand=(lambda e: expansions.append(e.value)) if with_handler else None)
 
     await user.open('/')
     await user.should_see('A')
@@ -827,6 +829,7 @@ async def test_tree_with_labels(user: User) -> None:
     await user.should_not_see('A1')
     await user.should_not_see('A21')
     await user.should_not_see('A22')
+    assert expansions == ([['A'], ['A', 'A2'], ['A2']] if with_handler else [])
 
     tree.expand()
     await user.should_see('A21')
