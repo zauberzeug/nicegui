@@ -42,7 +42,7 @@ def throttle_events_with_leading_and_trailing_options():
     If the callback is expensive - a database query, say - use `on_release` instead,
     which is invoked once the user finishes the interaction.
 
-    *Added in version 3.17.0*
+    *Added in version 4.2.0*
 ''')
 def only_react_once_the_slider_is_released():
     ui.slider(min=0, max=100, value=50, on_release=lambda e: ui.notify(f'released at {e.value}'))

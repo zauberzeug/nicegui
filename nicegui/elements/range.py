@@ -39,7 +39,7 @@ class Range(ReleasableElement[dict[str, float] | None], DisableableElement):
         :param step: step size
         :param value: initial value to set min and max position of the range (default: ``min`` to ``max``)
         :param on_change: callback to execute when the value changes, including while dragging
-        :param on_release: callback to execute when the user releases the range (*added in version 3.17.0*)
+        :param on_release: callback to execute when the user releases the range after changing its value (*added in version 4.2.0*)
 
         *Updated in version 4.2.0: The value is kept inside the bounds. Endpoints outside ``min`` and ``max`` are
         clamped to the nearest bound, whether they come from the constructor, an assignment or a change of the bounds.*

@@ -24,7 +24,7 @@ class Slider(ReleasableElement[float | None], DisableableElement):
         :param step: step size
         :param value: initial value to set position of the slider
         :param on_change: callback to execute when the value changes, including while dragging
-        :param on_release: callback to execute when the user releases the slider (*added in version 3.17.0*)
+        :param on_release: callback to execute when the user releases the slider after changing its value (*added in version 4.2.0*)
         """
         super().__init__(tag='q-slider', value=value, on_value_change=on_change, throttle=0.05,
                          on_release=on_release)
