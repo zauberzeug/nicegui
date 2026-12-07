@@ -182,3 +182,5 @@ async def test_nodes_visibility(user: User):
     await user.should_not_see('leaf')  # ElementFilter must cope with the incomplete tree
     user.find('orphan').click()  # a node without key cannot be expanded, but must not raise
     assert ids(trees['incomplete'], visible=True) == [None, 'a']
+    trees['incomplete'].expand()  # must skip the nodes without key
+    await user.should_see('leaf')

@@ -198,4 +198,5 @@ class Tree(FilterElement):
     def _find_node_keys(self, node_keys: list[str] | None = None) -> set[str]:
         if node_keys is not None:
             return set(node_keys)
-        return {node[self._props['node-key']] for node in self.nodes()}
+        NODE_KEY = self._props['node-key']
+        return {node[NODE_KEY] for node in self.nodes() if NODE_KEY in node}
