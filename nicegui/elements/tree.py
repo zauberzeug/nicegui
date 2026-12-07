@@ -189,7 +189,7 @@ class Tree(FilterElement):
                 is_visible = parent_is_visible and matches_filter(node)
                 if visible is None or visible == is_visible:
                     yield node
-                is_expanded = node[NODE_KEY] in expanded
+                is_expanded = node.get(NODE_KEY) in expanded
                 yield from iterate_nodes(node.get(CHILDREN_KEY, []), is_visible and is_expanded)
         return iterate_nodes(self._props['nodes'])
 
