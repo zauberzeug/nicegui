@@ -100,8 +100,7 @@ class Upload(LabelElement, DisableableElement, component='upload.js'):
     def on_multi_upload(self, callback: Handler[MultiUploadEventArguments]) -> Self:
         """Add a callback to be invoked when multiple files have been uploaded."""
         self._multi_upload_handlers.append(callback)
-        if self._props.get('multiple'):
-            self._props['batch'] = True
+        self._props['batch'] = True
         return self
 
     def on_rejected(self, callback: Handler[UiEventArguments]) -> Self:
