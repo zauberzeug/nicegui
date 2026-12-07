@@ -178,7 +178,7 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('canvas') is not None
+    screen.find_by_tag('canvas')
 
 
 def test_rotation_matrix_from_euler():

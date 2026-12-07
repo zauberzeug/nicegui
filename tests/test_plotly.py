@@ -50,7 +50,7 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('svg') is not None
+    screen.find_by_tag('svg')
 
 
 def test_run_plot_method(screen: Screen):

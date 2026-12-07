@@ -216,7 +216,7 @@ def test_api_method_after_creation(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_class('ag-row-selected') is not None
+    screen.find_by_class('ag-row-selected')
 
 
 def test_set_module_source(screen: Screen):

@@ -10,7 +10,7 @@ def test_quasar(screen: Screen):
         ui.element('q-btn')
 
     screen.open('/')
-    assert screen.find_by_tag('button') is not None
+    screen.find_by_tag('button')  # q-btn was resolved to Quasar's button component
 
 
 def test_alternate_framework(screen: Screen):
@@ -32,4 +32,4 @@ def test_alternate_framework(screen: Screen):
         ui.element('alt-button')
 
     screen.open('/')
-    assert screen.find_by_tag('button') is not None
+    screen.find_by_tag('button')  # alt-button was resolved to the registered component
