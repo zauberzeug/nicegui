@@ -30,5 +30,6 @@ ENTRYPOINT ["/entrypoint.sh"]
 
 ENV PYTHONUNBUFFERED=1
 ENV ENABLE_ANALYTICS=true
+ENV FORWARDED_ALLOW_IPS=*
 
 CMD ["uv", "run", "--no-sync", "main.py"]
