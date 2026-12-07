@@ -825,6 +825,10 @@ async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     await user.should_see('A21')
     await user.should_see('A22')
 
+    user.find('A21').click()  # a leaf cannot be expanded
+    await user.should_see('A21')
+    await user.should_see('A22')
+
     user.find('A').click()
     await user.should_not_see('A1')
     await user.should_not_see('A21')

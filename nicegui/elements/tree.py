@@ -168,6 +168,8 @@ class Tree(FilterElement):
         Without an ``expanded`` prop, i.e. without ``on_expand``, ``expand()`` or ``collapse()``,
         all nodes are considered collapsed, as in the browser.
 
+        *Updated in version 4.2.0: Visibility respects the filter, and a tree without an expanded prop counts as collapsed.*
+
         :param visible: if ``True``, only visible nodes are returned; if ``False``, only invisible nodes are returned; if ``None``, all nodes are returned (default: ``None``)
         """
         expanded = self._props.get('expanded') or []
