@@ -210,45 +210,35 @@ def bindable_dataclass():
 
 
 @doc.demo('Form with a file upload', '''
-    Bind the input to a data model and handle the file separately. With `auto_upload=True`, the file
-    starts uploading as soon as it is selected. The `on_upload` handler saves it to the same model
-    once the upload finishes, so the submit button can validate the fields and use them together.
+    Bind the name to the model and store the last accepted attachment in `on_upload`.
+    With `auto_upload=True`, the upload starts as soon as a file is selected.
+    `max_file_size` checks the size in the browser; check it again on the server before keeping the file.
 ''')
 def form_demo():
     from nicegui import binding, events
+    from nicegui.elements.upload_files import FileUpload
 
     @binding.bindable_dataclass
     class FormData:
         name: str = ''
-        filename: str = ''
-        attachment: bytes | None = None
+        attachment: FileUpload | None = None
 
     data = FormData()
     max_size = 1_000_000
-    name = ui.input('Name', validation={'Enter a name': lambda value: bool(value and value.strip())})
-    name.bind_value(data, 'name')
+    ui.input('Name').bind_value(data, 'name')
 
-    def begin_upload() -> None:
-        data.attachment = None
-
-    async def save_attachment(e: events.UploadEventArguments) -> None:
+    def save_attachment(e: events.UploadEventArguments) -> None:
         if e.file.size() > max_size:
-            status.set_text('Choose an attachment of 1 MB or less.')
+            ui.notify('Choose an attachment of 1 MB or less.')
             return
-        data.attachment = await e.file.read()
-        data.filename = e.file.name
-        status.set_text(f'Attachment ready: {data.filename}')
+        data.attachment = e.file
 
-    ui.upload(label='Attachment', auto_upload=True, max_file_size=max_size,
-              on_begin_upload=begin_upload, on_upload=save_attachment)
+    ui.upload(label='Attachment', auto_upload=True, max_file_size=max_size, on_upload=save_attachment)
 
     def submit() -> None:
-        if not name.validate():
+        if not data.name or data.attachment is None:
+            ui.notify('Enter a name and upload an attachment.')
             return
-        if data.attachment is None:
-            status.set_text('Choose an attachment and wait for the upload to finish.')
-            return
-        status.set_text(f'Submitted for {data.name.strip()}: {data.filename} ({len(data.attachment)} bytes)')
+        ui.notify(f'Submitted for {data.name}: {data.attachment.name} ({data.attachment.size()} bytes)')
 
     ui.button('Submit', on_click=submit)
-    status = ui.label()
