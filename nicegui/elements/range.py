@@ -75,10 +75,10 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
     @staticmethod
     def _clamped(value: dict[str, float], lower: float, upper: float) -> dict[str, float]:
         clamped = dict(value)
-        for endpoint in ('min', 'max'):
-            position = value.get(endpoint)
-            if position is not None:
-                clamped[endpoint] = min(max(position, lower), upper)
+        if (position := value.get('min')) is not None:
+            clamped['min'] = min(max(position, lower), upper)
+        if (position := value.get('max')) is not None:
+            clamped['max'] = min(max(position, lower), upper)
         return clamped
 
     @property
