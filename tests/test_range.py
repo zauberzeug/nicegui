@@ -49,6 +49,7 @@ async def test_changing_the_bounds_clamps_the_value(user: User, value: dict[str,
     ({'min': -20, 'max': 50}, {'min': 0, 'max': 50}),  # below the lower bound
     ({'min': 50, 'max': 200}, {'min': 50, 'max': 100}),  # above the upper bound
     ({'min': 20, 'max': 80}, {'min': 20, 'max': 80}),  # inside the bounds
+    ({'min': None, 'max': 200}, {'min': None, 'max': 100}),  # QRange allows None endpoints
 ])
 async def test_initial_value_is_clamped(user: User, value: dict[str, float], expected: dict[str, float]):
     r: ui.range
