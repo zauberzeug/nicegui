@@ -43,7 +43,7 @@ class Outbox:
 
         self._loaded_components: set[str] = set()
         self._should_stop = False
-        self._enqueue_event: asyncio.Event | None = None
+        self._enqueue_event = asyncio.Event()
 
         background_tasks.create_or_defer(self.loop(), name=f'outbox loop {client.id}')
 
@@ -55,32 +55,26 @@ class Outbox:
             raise RuntimeError('The client this outbox belongs to has been deleted.')
         return client
 
-    def _set_enqueue_event(self) -> None:
-        """Set the enqueue event while accounting for lazy initialization."""
-        if self._enqueue_event:
-            self._enqueue_event.set()
-
     def enqueue_update(self, element: Element) -> None:
         """Enqueue an update for the given element."""
         self.client.check_existence()
         self.updates[element.id] = element
-        self._set_enqueue_event()
+        self._enqueue_event.set()
 
     def enqueue_delete(self, element: Element) -> None:
         """Enqueue a deletion for the given element."""
         self.client.check_existence()
         self.updates[element.id] = deleted
-        self._set_enqueue_event()
+        self._enqueue_event.set()
 
     def enqueue_message(self, message_type: MessageType, data: Payload, target_id: ClientId) -> None:
         """Enqueue a message for the given client."""
         self.client.check_existence()
         self.messages.append((target_id, message_type, data))
-        self._set_enqueue_event()
+        self._enqueue_event.set()
 
     async def loop(self) -> None:
         """Send updates and messages to all clients in an endless loop."""
-        self._enqueue_event = asyncio.Event()
         self._enqueue_event.set()
 
         while not self._should_stop:
@@ -179,7 +173,7 @@ class Outbox:
             self.messages.appendleft(message)
             if self.next_message_id == target_message_id:
                 self.message_history.clear()
-                self._set_enqueue_event()
+                self._enqueue_event.set()
                 return
 
         # target message ID not found, reload the page
@@ -193,4 +187,4 @@ class Outbox:
     def stop(self) -> None:
         """Stop the outbox loop."""
         self._should_stop = True
-        self._set_enqueue_event()  # wake the loop so it checks _should_stop immediately
+        self._enqueue_event.set()  # wake the loop so it checks _should_stop immediately

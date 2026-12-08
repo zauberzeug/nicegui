@@ -31,7 +31,7 @@ export default {
         this.emit("change:" + key, value);
       },
       save_changes: function () {
-        if (this.callbacks.change && Array.isArray(this.callbacks.change)) {
+        if (Array.isArray(this.callbacks.change)) {
           this.callbacks.change.forEach((cb) => cb());
         }
         emit_to_py("update:traits", { ...this.attributes });

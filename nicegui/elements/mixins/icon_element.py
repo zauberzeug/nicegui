@@ -9,7 +9,7 @@ class IconElement(Element):
     icon = BindableProperty(
         on_change=lambda sender, icon: cast(Self, sender)._handle_icon_change(icon))  # pylint: disable=protected-access
 
-    def __init__(self, *, icon: str | None = None, **kwargs: Any) -> None:  # pylint: disable=redefined-builtin
+    def __init__(self, *, icon: str | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.icon = icon
         self._props.set_optional('icon', icon)

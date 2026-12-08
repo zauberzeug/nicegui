@@ -91,10 +91,7 @@ class Input(LabelElement, ValidationElement[str], DisableableElement, component=
 
     @prefix.setter
     def prefix(self, value: str | None) -> None:
-        if value is None:
-            self._props.pop('prefix', None)
-        else:
-            self._props['prefix'] = value
+        self._props.set_optional('prefix', value)
 
     @property
     def suffix(self) -> str | None:
@@ -106,10 +103,7 @@ class Input(LabelElement, ValidationElement[str], DisableableElement, component=
 
     @suffix.setter
     def suffix(self, value: str | None) -> None:
-        if value is None:
-            self._props.pop('suffix', None)
-        else:
-            self._props['suffix'] = value
+        self._props.set_optional('suffix', value)
 
     def _handle_value_change(self, value: Any) -> None:
         super()._handle_value_change(value)

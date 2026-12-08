@@ -5,13 +5,14 @@ import pytest
 
 from nicegui import core
 
+from .general import prepare_simulation
 from .general_fixtures import (  # noqa: F401  # pylint: disable=unused-import
     get_path_to_main_file,
     pytest_addoption,
     pytest_configure,
 )
 from .user import User
-from .user_simulation import prepare_simulation, user_simulation
+from .user_simulation import user_simulation
 
 # pylint: disable=redefined-outer-name
 

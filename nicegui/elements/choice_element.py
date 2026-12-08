@@ -7,7 +7,7 @@ from .mixins.value_element import ValueElement
 class _ChoiceValue(ValueElement._ValueProperty):  # pylint: disable=protected-access
 
     def __set__(self, owner: Any, value: Any) -> None:
-        super().__set__(owner, owner._to_valid_value(value))  # pylint: disable=protected-access
+        super().__set__(owner, owner._to_valid_value(value))
 
 
 class ChoiceElement(ValueElement[Any]):
@@ -37,7 +37,7 @@ class ChoiceElement(ValueElement[Any]):
         for value in values:
             try:
                 labels.append(str(self._labels[self._values.index(value)]))
-            except (ValueError, IndexError):
+            except ValueError:
                 labels.append(str(value))
         display = ', '.join(labels)
         form_label = getattr(self, 'label', None) or ''

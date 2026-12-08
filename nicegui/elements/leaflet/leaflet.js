@@ -105,17 +105,13 @@ export default {
         });
       }
 
-      // HACK: set window.type to avoid a bug in leaflet-draw (https://github.com/Leaflet/Leaflet.draw/issues/1026)
-      const originalType = window.type;
-      window.type = "Feature";
       const drawnItems = new L.FeatureGroup();
-      window.type = originalType;
       this.map.addLayer(drawnItems);
 
       // Normalize drawControl options: allow boolean True -> {}
-      const dc = this.drawControl && typeof this.drawControl === "object" ? this.drawControl : {};
-      const drawOptions = dc.draw === true || dc.draw === undefined ? {} : dc.draw || {};
-      let editOptions = dc.edit === true || dc.edit === undefined ? {} : dc.edit || {};
+      const dc = typeof this.drawControl === "object" ? this.drawControl : {};
+      const drawOptions = dc.draw === true ? {} : dc.draw || {};
+      let editOptions = dc.edit === true ? {} : dc.edit || {};
       if (typeof editOptions === "object" && "edit" in editOptions) {
         const { edit: _ignoredEditFlag, ...rest } = editOptions;
         editOptions = rest;
@@ -133,7 +129,7 @@ export default {
         this.map.on("draw:created", (e) => drawnItems.addLayer(e.layer));
       }
     }
-    const connectInterval = setInterval(async () => {
+    const connectInterval = setInterval(() => {
       if (window.socket.id === undefined) return;
       this.$emit("init");
       clearInterval(connectInterval);

@@ -45,13 +45,7 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
-                for listener in element._event_listeners.values():  # pylint: disable=protected-access
-                    if listener.type != event_type:
-                        continue
-                    event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
-                    events.handle_event(listener.handler, event_arguments)
-                    if element.is_deleted:
-                        break
+                self._dispatch_event(element, event_type, args)
         return self
 
     def type(self, text: str) -> Self:
@@ -157,7 +151,7 @@ class UserInteraction(Generic[T]):
     def _dispatch_event(self, element: ui.element, event_type: str, args: Any = None) -> None:
         assert self.user.client
         for listener in element._event_listeners.values():  # pylint: disable=protected-access
-            if listener.element_id != element.id or listener.type != event_type:
+            if listener.type != event_type:
                 continue
             event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
             events.handle_event(listener.handler, event_arguments)

@@ -109,7 +109,6 @@ class Client:
         self.next_element_id: int = 0
         self.next_listener_id: int = 0
         self._waiting_for_connection = asyncio.Event()
-        self._waiting_for_disconnect = asyncio.Event()
         self._connected = asyncio.Event()
         self._deleted_event = asyncio.Event()
         self.environ: dict[str, Any] | None = None
@@ -286,10 +285,8 @@ class Client:
 
     async def disconnected(self) -> None:
         """Block execution until the client disconnects."""
-        if not self.has_socket_connection:
-            await self.connected()
+        await self.connected()
         if self.id in self.instances:
-            self._waiting_for_disconnect.set()
             self._deleted_event.clear()
             await self._deleted_event.wait()
 
@@ -320,8 +317,6 @@ class Client:
             self.outbox.enqueue_message('run_javascript', data, self.id)
 
         async def send_and_wait() -> Any:
-            if self.is_deleted:
-                return None
             request_id = str(uuid.uuid4())
             data['request_id'] = request_id
             await self.connected()
@@ -538,7 +533,6 @@ class Client:
             self.safe_invoke(t)
         for t in core.app._delete_handlers:  # pylint: disable=protected-access
             self.safe_invoke(t)
-        self._waiting_for_disconnect.clear()
         self._deleted_event.set()
         # NOTE: removing all elements before removing the client from Client.instances ensures
         # that elements are marked as deleted before their client weakref can die (Timer._should_stop relies on this)
