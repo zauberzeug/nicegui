@@ -364,18 +364,17 @@ def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, c
         scene = ui.scene(control_type=control_type).set_camera_controls(rotate=False)
 
     screen.open('/')
-    screen.wait_for(lambda: scene is not None)
-    rotate = f'return getElement({scene.id}).controls?.{rotate_flag}'
+    rotate = f'getElement({scene.id}).controls?.{rotate_flag}'
     disabled = control_type == 'trackball'
-    screen.wait_for(lambda: screen.selenium.execute_script(rotate) is disabled)
+    screen.wait_for_js(rotate, disabled)
 
     scene.move_camera(up_y=1, up_z=0, duration=0)
     camera_up_y = f'return getElement({scene.id}).camera.up.y'
     screen.wait_for(lambda: screen.selenium.execute_script(camera_up_y) == pytest.approx(1))
-    assert screen.selenium.execute_script(rotate) is disabled
+    assert screen.selenium.execute_script(f'return {rotate}') is disabled
 
     scene.set_camera_controls(rotate=True)
-    screen.wait_for(lambda: screen.selenium.execute_script(rotate) is (not disabled))
+    screen.wait_for_js(rotate, not disabled)
 
 
 def test_moving_camera_keeps_trackball_controls_after_rotating(screen: Screen):

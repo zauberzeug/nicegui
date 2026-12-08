@@ -406,7 +406,7 @@ export default {
       if (this.camera_tween) this.camera_tween.stop();
       const target_up = new THREE.Vector3(up_x, up_y, up_z);
       // the controls are only rebuilt if the up vector they were built for really changes,
-      // because rebuilding resets their configuration
+      // because rebuilding resets their configuration (only the settings from `cameraControls` are re-applied)
       const camera_up_changed = !this.controls_up.equals(target_up);
       this.camera_tween = new TWEEN.Tween([
         this.camera.position.x,
