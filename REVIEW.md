@@ -87,6 +87,6 @@ For long reviews, findings can be grouped under severity sub-headings (`### Bloc
 
 - Concise, technical, actionable. No style opinions when linters/formatters are green.
 - Use GitHub suggestion blocks for trivial, safe diffs.
-- If evidence is weak, ask a question instead of asserting.
+- If evidence is weak, ask a question instead of asserting. Existing behavior that looks wrong may be a deliberate trade-off: check the issue tracker and `git blame` before flagging it.
 - If the change is broad, propose a small follow-up PR rather than expanding this one.
 - Drop `#L...` line anchors in file links — they don't render in PR comments. Put the line range in the link text or prose instead.
