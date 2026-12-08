@@ -14,6 +14,7 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
 
     Column labels which are equal as strings are numbered to get unique keys (e.g. "a_0" and "a_1"),
     while the labels keep the original names.
+    Column labels which cannot be JSON keys (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
     objects, periods and intervals) are converted to strings.
     """
@@ -56,7 +57,11 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         df = df.copy()
         df[special_cols] = df[special_cols].astype(str)
 
-    return df.to_dict('records'), list(df.columns), list(labels)
+    def to_json_key(label: Any) -> Any:
+        return label if label is None or isinstance(label, (str, int, float)) else str(label)
+
+    df = df.set_axis(df.columns.map(to_json_key), axis=1)
+    return df.to_dict('records'), list(df.columns), [to_json_key(label) for label in labels]
 
 
 def polars_to_records(df: 'pl.DataFrame') -> tuple[list[dict], list[str]]:

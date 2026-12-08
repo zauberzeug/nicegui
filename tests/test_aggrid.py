@@ -178,6 +178,8 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
             pandas_df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer'})
             ui.aggrid.from_pandas(pandas_df)
             ui.aggrid.from_pandas(pd.DataFrame([['Foo', 'Bar', 'Baz']], columns=['sameName', 'sameName', 'sameName_0']))
+            ui.aggrid.from_pandas(pd.DataFrame([['Corge', 'Grault']],
+                                  columns=pd.to_datetime(['2024-01-01', '2024-01-02'])))
         else:
             polars_df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
             ui.aggrid.from_polars(polars_df)
@@ -195,6 +197,9 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
         screen.should_contain('Baz')
         screen.should_contain('Same Name_0')
         screen.should_not_contain('Same Name_1')
+        screen.should_contain('2024-01-02')
+        screen.should_contain('Corge')
+        screen.should_contain('Grault')
 
 
 def test_create_dynamically(screen: Screen):
