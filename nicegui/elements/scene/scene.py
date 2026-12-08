@@ -152,9 +152,13 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         :param rotate: whether the user can rotate, or ``None`` to keep the current setting
         :param pan: whether the user can pan, or ``None`` to keep the current setting
         """
-        settings = {key: value for key, value in {'zoom': zoom, 'rotate': rotate, 'pan': pan}.items()
-                    if value is not None}
-        self._props['camera-controls'] = {**self._props.get('camera-controls', {}), **settings}
+        controls = self._props.setdefault('camera-controls', {})
+        if zoom is not None:
+            controls['zoom'] = zoom
+        if rotate is not None:
+            controls['rotate'] = rotate
+        if pan is not None:
+            controls['pan'] = pan
         return self
 
     def _handles_event_while_ignoring(self, event_type: str) -> bool:

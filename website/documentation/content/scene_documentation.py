@@ -247,7 +247,7 @@ def change_controls() -> None:
         ui.scene.sphere()
 
 
-@doc.demo('Enable or disable camera gestures', '''
+@doc.demo('Enable or disable camera controls', '''
     Use ``set_camera_controls`` to enable or disable zoom, rotation, and pan independently.
     Controls you do not specify keep their current settings.
 ''')
