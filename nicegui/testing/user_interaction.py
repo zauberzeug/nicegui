@@ -12,6 +12,20 @@ if TYPE_CHECKING:
 T = TypeVar('T', bound=ui.element)
 
 
+def _accordion_siblings(tree: ui.tree, node: dict) -> set[str]:
+    """Keys QTree collapses when ``node`` expands with the ``accordion`` prop: its expandable siblings (any root node)."""
+    NODE_KEY = tree.props['node-key']
+    CHILDREN_KEY = tree.props['children-key']
+
+    def find(level: list[dict], is_root: bool) -> set[str] | None:
+        if node in level:
+            return {n[NODE_KEY] for n in level
+                    if n is not node and NODE_KEY in n and (is_root or (not n.get('disabled') and n.get('expandable') is not False))}
+        return next((found for n in level if (found := find(n.get(CHILDREN_KEY, []), False)) is not None), None)
+
+    return find(tree.props['nodes'], True) or set()
+
+
 class UserInteraction(Generic[T]):
 
     def __init__(self, user: User, elements: set[T], target: str | type[T] | None) -> None:
@@ -140,6 +154,9 @@ class UserInteraction(Generic[T]):
                         if target_key in expanded:
                             expanded.remove(target_key)
                         else:
+                            if element.props.get('accordion'):
+                                siblings = _accordion_siblings(element, target)
+                                expanded = [key for key in expanded if key not in siblings]
                             expanded.append(target_key)
                         self._dispatch_event(element, 'update:expanded', expanded)
 

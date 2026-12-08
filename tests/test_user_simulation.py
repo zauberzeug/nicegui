@@ -898,6 +898,31 @@ async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     await user.should_not_see('A22')
 
 
+async def test_tree_with_accordion(user: User) -> None:
+    expansions: list[list[str]] = []
+
+    @ui.page('/')
+    def page():
+        ui.tree([
+            {'id': 'A', 'children': [
+                {'id': 'A1', 'children': [{'id': 'A11'}]},
+                {'id': 'A2', 'children': [{'id': 'A21'}]},
+            ]},
+            {'id': 'B', 'children': [{'id': 'B1'}]},
+        ], label_key='id', on_expand=lambda e: expansions.append(e.value)).props('accordion')
+
+    await user.open('/')
+    user.find('A').click()
+    user.find('A1').click()
+    user.find('A2').click()  # collapses its sibling A1, but not its parent A
+    await user.should_see('A21')
+    await user.should_not_see('A11')
+    user.find('B').click()  # collapses its sibling A and thereby hides A2
+    await user.should_see('B1')
+    await user.should_not_see('A2')
+    assert expansions == [['A'], ['A', 'A1'], ['A', 'A2'], ['A2', 'B']]
+
+
 @pytest.mark.parametrize('no_selection_unset', [False, True])
 async def test_tree_with_selection(user: User, no_selection_unset: bool) -> None:
     selections: list[str | None] = []
