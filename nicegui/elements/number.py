@@ -164,6 +164,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
             elif value > self.max:
                 value = float(round(value - 10 ** -self.precision, self.precision))
         self.value = value
+        self._forget_client_value()  # show the formatted value even if it did not change
         self.update()
 
     def _event_args_to_value(self, e: GenericEventArguments) -> float | None:
