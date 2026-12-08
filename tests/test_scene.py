@@ -330,32 +330,14 @@ def test_custom_controls(screen: Screen, control_type: Literal['map', 'trackball
     assert screen.selenium.execute_script(f'return getElement({scene.id}).controls.constructor.name') == constructor
 
 
-def test_moving_camera_keeps_controls_unless_up_vector_changes(screen: Screen):
-    scene: ui.scene
-
-    @ui.page('/')
-    def page():
-        nonlocal scene
-        scene = ui.scene()
-
-    screen.open('/')
-    screen.wait_for(lambda: scene is not None)
-    enable_rotate = f'getElement({scene.id}).controls.enableRotate'
-    screen.selenium.execute_script(f'{enable_rotate} = false')
-
-    camera_x = f'getElement({scene.id}).camera.position.x'
-    scene.move_camera(x=1, duration=0)
-    screen.wait_for(lambda: screen.selenium.execute_script(f'return {camera_x}') == pytest.approx(1))
-    assert screen.selenium.execute_script(f'return {enable_rotate}') is False, 'controls survive a plain camera move'
-
-    camera_up_y = f'getElement({scene.id}).camera.up.y'
-    scene.move_camera(up_y=1, up_z=0, duration=0)
-    screen.wait_for(lambda: screen.selenium.execute_script(f'return {camera_up_y}') == pytest.approx(1))
-    assert screen.selenium.execute_script(f'return {enable_rotate}') is True, 'controls are rebuilt for a new up vector'
-
-
-@pytest.mark.parametrize('control_type,rotate_flag', [('orbit', 'enableRotate'), ('trackball', 'noRotate')])
-def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, control_type, rotate_flag):
+@pytest.mark.parametrize('control_type,rotate_flag,flag_when_disabled', [
+    ('orbit', 'enableRotate', False),
+    ('trackball', 'noRotate', True),
+])
+def test_moving_camera_keeps_controls_unless_up_vector_changes(screen: Screen,
+                                                               control_type: Literal['orbit', 'trackball'],
+                                                               rotate_flag: str,
+                                                               flag_when_disabled: bool):
     scene: ui.scene
 
     @ui.page('/')
@@ -366,16 +348,23 @@ def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, c
 
     screen.open('/')
     rotate = f'getElement({scene.id}).controls?.{rotate_flag}'
-    disabled = control_type == 'trackball'
-    screen.wait_for_js(rotate, disabled)
+    screen.wait_for_js(rotate, flag_when_disabled)
+    zoom_speed = f'getElement({scene.id}).controls.zoomSpeed'
+    screen.selenium.execute_script(f'{zoom_speed} = 2')  # a setting NiceGUI does not manage
 
+    camera_x = f'getElement({scene.id}).camera.position.x'
+    scene.move_camera(x=1, duration=0)
+    screen.wait_for(lambda: screen.selenium.execute_script(f'return {camera_x}') == pytest.approx(1))
+    assert screen.selenium.execute_script(f'return {zoom_speed}') == 2, 'controls survive a plain camera move'
+
+    camera_up_y = f'getElement({scene.id}).camera.up.y'
     scene.move_camera(up_y=1, up_z=0, duration=0)
-    camera_up_y = f'return getElement({scene.id}).camera.up.y'
-    screen.wait_for(lambda: screen.selenium.execute_script(camera_up_y) == pytest.approx(1))
-    assert screen.selenium.execute_script(f'return {rotate}') is disabled
+    screen.wait_for(lambda: screen.selenium.execute_script(f'return {camera_up_y}') == pytest.approx(1))
+    assert screen.selenium.execute_script(f'return {zoom_speed}') != 2, 'controls are rebuilt for a new up vector'
+    assert screen.selenium.execute_script(f'return {rotate}') is flag_when_disabled, 'flags are re-applied'
 
     scene.rotate_enabled = True
-    screen.wait_for_js(rotate, not disabled)
+    screen.wait_for_js(rotate, not flag_when_disabled)
 
 
 def test_moving_camera_keeps_trackball_controls_after_rotating(screen: Screen):

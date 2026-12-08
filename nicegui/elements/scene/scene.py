@@ -141,9 +141,9 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         self.on('dragend', self._handle_drag)
         self._props['drag-constraints'] = drag_constraints
         self._props['control-type'] = control_type
-        self._props['zoom-enabled'] = True
-        self._props['rotate-enabled'] = True
-        self._props['pan-enabled'] = True
+        self._props.setdefault('zoom-enabled', True)
+        self._props.setdefault('rotate-enabled', True)
+        self._props.setdefault('pan-enabled', True)
 
     @property
     def zoom_enabled(self) -> bool:
