@@ -59,7 +59,7 @@ class Tree(FilterElement):
                                 'Use ".expand()" instead.')
 
         def update_prop(name: str, value: Any) -> None:
-            if self._props[name] != value:
+            if self._props.get(name) != value:
                 self._props[name] = value
 
         def handle_selected(e: GenericEventArguments) -> None:
@@ -161,25 +161,47 @@ class Tree(FilterElement):
     def nodes(self, *, visible: bool | None = None) -> Iterator[dict]:
         """Iterate over all nodes.
 
+        Visibility is derived from the ``expanded`` prop and the ``filter``:
+        A node is visible if all its ancestors are expanded and its label (or that of a descendant) matches the filter.
+        Without an ``expanded`` prop, i.e. without ``on_expand``, ``expand()`` or ``collapse()``,
+        all nodes are considered collapsed, as initially in the browser;
+        expansion changes made in the browser are not tracked in this case.
+
+        *Updated in version 4.2.0: Visibility respects the filter, and a tree without an expanded prop counts as collapsed.*
+
         :param visible: if ``True``, only visible nodes are returned; if ``False``, only invisible nodes are returned; if ``None``, all nodes are returned (default: ``None``)
         """
-        def iterate_nodes(nodes: list[dict]) -> Iterator[dict]:
-            expanded = self._props.get('expanded')
-            NODE_KEY = self._props['node-key']
-            CHILDREN_KEY = self._props['children-key']
+        expanded = self._props.get('expanded') or []
+        filter_ = (self._props.get('filter') or '').lower()
+        NODE_KEY = self._props['node-key']
+        LABEL_KEY = self._props['label-key']
+        CHILDREN_KEY = self._props['children-key']
+
+        def matches_filter(node: dict) -> bool:
+            if not filter_:
+                return True
+            label = node.get(LABEL_KEY)
+            if label is not None and filter_ in str(label).lower():
+                return True
+            return any(matches_filter(child) for child in node.get(CHILDREN_KEY, []))
+
+        def iterate_nodes(nodes: list[dict], parent_is_visible: bool = True) -> Iterator[dict]:
             for node in nodes:
-                yield node
-                is_expanded = expanded is None or node[NODE_KEY] in expanded
-                if (is_expanded and visible is not False) or (not is_expanded and visible is not True):
-                    yield from iterate_nodes(node.get(CHILDREN_KEY, []))
+                is_visible = parent_is_visible and matches_filter(node)
+                if visible is None or visible == is_visible:
+                    yield node
+                is_expanded = node.get(NODE_KEY) in expanded
+                yield from iterate_nodes(node.get(CHILDREN_KEY, []), is_visible and is_expanded)
         return iterate_nodes(self._props['nodes'])
 
     def _find_node_keys(self, node_keys: list[str] | None = None) -> set[str]:
         if node_keys is not None:
             return set(node_keys)
-        return {node[self._props['node-key']] for node in self.nodes()}
+        NODE_KEY = self._props['node-key']
+        return {node[NODE_KEY] for node in self.nodes() if NODE_KEY in node}
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         LABEL_KEY = self._props['label-key']
         nodes = self.nodes(visible=True if only_visible else None)
-        return [*super()._displayed_contents(only_visible=only_visible), *(node[LABEL_KEY] for node in nodes)]
+        return [*super()._displayed_contents(only_visible=only_visible),
+                *(node[LABEL_KEY] for node in nodes if LABEL_KEY in node)]
