@@ -385,16 +385,29 @@ export default {
     },
     create_controls(up) {
       this.controls = new this.controlClass(this.camera, this.renderer.domElement);
+      this.apply_camera_controls();
       // remember the up vector the controls were built for: camera.up may differ from it after a user rotation
       // (TrackballControls) or an interrupted tween, so it cannot be used to decide whether a rebuild is needed
       this.controls_up = up.clone();
+    },
+    apply_camera_controls() {
+      if (!this.controls) return; // WebGL renderer could not be created
+      if (this.controlType === "trackball") {
+        this.controls.noZoom = !this.zoomEnabled;
+        this.controls.noRotate = !this.rotateEnabled;
+        this.controls.noPan = !this.panEnabled;
+      } else {
+        this.controls.enableZoom = this.zoomEnabled;
+        this.controls.enableRotate = this.rotateEnabled;
+        this.controls.enablePan = this.panEnabled;
+      }
     },
     move_camera(x, y, z, look_at_x, look_at_y, look_at_z, up_x, up_y, up_z, duration) {
       if (!this.controls) return; // WebGL renderer could not be created
       if (this.camera_tween) this.camera_tween.stop();
       const target_up = new THREE.Vector3(up_x, up_y, up_z);
       // the controls are only rebuilt if the up vector they were built for really changes,
-      // because rebuilding resets their configuration
+      // because rebuilding resets their configuration (only the zoom, rotate and pan flags are re-applied)
       const camera_up_changed = !this.controls_up.equals(target_up);
       this.camera_tween = new TWEEN.Tween([
         this.camera.position.x,
@@ -461,6 +474,17 @@ export default {
     },
   },
 
+  watch: {
+    zoomEnabled() {
+      this.apply_camera_controls();
+    },
+    rotateEnabled() {
+      this.apply_camera_controls();
+    },
+    panEnabled() {
+      this.apply_camera_controls();
+    },
+  },
   props: {
     width: Number,
     height: Number,
@@ -474,5 +498,8 @@ export default {
     fps: Number,
     showStats: Boolean,
     controlType: String,
+    zoomEnabled: Boolean,
+    rotateEnabled: Boolean,
+    panEnabled: Boolean,
   },
 };
