@@ -250,6 +250,8 @@ def change_controls() -> None:
 @doc.demo('Enable or disable camera controls', '''
     Use ``set_camera_controls`` to enable or disable zoom, rotation, and pan independently.
     Controls you do not specify keep their current settings.
+
+    *Added in version 4.2.0*
 ''')
 def toggle_camera_controls() -> None:
     with ui.scene(width=285, height=220) as scene:
