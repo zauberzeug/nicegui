@@ -86,16 +86,16 @@ async def test_change_events_report_only_clamped_values(user: User):
 
 
 def test_range_on_release_waits_for_the_release(screen: Screen):
-    r = None
+    r: ui.range
 
     @ui.page('/')
     def page():
         nonlocal r
+        changed = ui.label('changed -')
+        released = ui.label('released -')
         r = ui.range(min=0, max=100, value={'min': 20, 'max': 80},
                      on_change=lambda e: changed.set_text(f'changed {e.value["max"]}'),
                      on_release=lambda e: released.set_text(f'released {e.value["max"]}'))
-        changed = ui.label('changed -')
-        released = ui.label('released -')
 
     screen.open('/')
     range_ = screen.find_element(r)

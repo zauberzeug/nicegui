@@ -5,16 +5,16 @@ from nicegui.testing import Screen
 
 
 def test_slider_on_release_waits_for_the_release(screen: Screen):
-    s = None
+    s: ui.slider
 
     @ui.page('/')
     def page():
         nonlocal s
+        changed = ui.label('changed -')
+        released = ui.label('released -')
         s = ui.slider(min=0, max=100, value=50,
                       on_change=lambda e: changed.set_text(f'changed {e.value}'),
                       on_release=lambda e: released.set_text(f'released {e.value}'))
-        changed = ui.label('changed -')
-        released = ui.label('released -')
 
     screen.open('/')
     slider = screen.find_element(s)
