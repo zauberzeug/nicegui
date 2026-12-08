@@ -191,7 +191,7 @@ def test_delete_without_error(screen: Screen):
         ui.button('Delete', on_click=plot.delete)
 
     screen.open('/')
-    assert screen.find_by_tag('canvas') is not None
+    screen.find_by_tag('canvas')
     screen.click('Delete')
     screen.wait_for_js("document.querySelector('canvas') === null", True)
 

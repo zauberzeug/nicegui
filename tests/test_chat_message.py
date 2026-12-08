@@ -41,7 +41,7 @@ def test_newline(screen: Screen):
         ui.chat_message('Hello\nNiceGUI!')
 
     screen.open('/')
-    assert screen.find('Hello').find_element(By.TAG_NAME, 'br') is not None
+    screen.find('Hello').find_element(By.TAG_NAME, 'br')
 
 
 def test_slot(screen: Screen):

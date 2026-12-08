@@ -1,5 +1,5 @@
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_tree(screen: Screen):
@@ -132,3 +132,50 @@ def test_filter(screen: Screen):
     screen.should_contain('Apple')
     screen.should_contain('Banana')
     screen.should_not_contain('Cherry')
+
+
+async def test_nodes_visibility(user: User):
+    trees: dict[str, ui.tree] = {}
+
+    @ui.page('/')
+    def page():
+        trees['default'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id')
+        trees['expanded'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id').expand(['a'])
+        trees['collapsed'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id').collapse()
+        trees['deep'] = ui.tree([{'id': 'A', 'children': [{'id': 'B', 'children': [{'id': 'C'}]}]}],
+                                label_key='id').expand(['B'])
+        trees['filtered'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}, {'id': 'Cherry'}]}],
+                                    label_key='id').expand().set_filter('a')
+        trees['filtered_parent'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}]}],
+                                           label_key='id').expand().set_filter('fruit')
+        trees['incomplete'] = ui.tree([  # no ids, no label on a
+            {'label': 'orphan'},
+            {'id': 'a', 'children': [{'label': 'leaf'}]},
+        ])
+
+    await user.open('/')
+
+    def ids(tree: ui.tree, *, visible: bool) -> list[str | None]:
+        return [node.get('id') for node in tree.nodes(visible=visible)]
+
+    assert ids(trees['default'], visible=False) == ['b']
+    assert ids(trees['expanded'], visible=False) == []
+    assert ids(trees['collapsed'], visible=False) == ['b']
+    assert ids(trees['deep'], visible=False) == ['B', 'C']
+    assert ids(trees['filtered'], visible=False) == ['Cherry']
+    assert ids(trees['filtered_parent'], visible=False) == ['Apple', 'Banana']
+    assert ids(trees['incomplete'], visible=False) == [None]
+
+    assert ids(trees['default'], visible=True) == ['a']
+    assert ids(trees['expanded'], visible=True) == ['a', 'b']
+    assert ids(trees['collapsed'], visible=True) == ['a']
+    assert ids(trees['deep'], visible=True) == ['A']
+    assert ids(trees['filtered'], visible=True) == ['fruits', 'Apple', 'Banana']
+    assert ids(trees['filtered_parent'], visible=True) == ['fruits']
+    assert ids(trees['incomplete'], visible=True) == [None, 'a']
+
+    await user.should_not_see('leaf')  # ElementFilter must cope with the incomplete tree
+    user.find('orphan').click()  # a node without key cannot be expanded, but must not raise
+    assert ids(trees['incomplete'], visible=True) == [None, 'a']
+    trees['incomplete'].expand()  # must skip the nodes without key
+    await user.should_see('leaf')
