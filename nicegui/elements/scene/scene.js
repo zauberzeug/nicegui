@@ -393,13 +393,13 @@ export default {
     apply_camera_controls() {
       if (!this.controls) return; // WebGL renderer could not be created
       if (this.controlType === "trackball") {
-        this.controls.noZoom = !this.cameraControls.zoom;
-        this.controls.noRotate = !this.cameraControls.rotate;
-        this.controls.noPan = !this.cameraControls.pan;
+        this.controls.noZoom = !this.zoomEnabled;
+        this.controls.noRotate = !this.rotateEnabled;
+        this.controls.noPan = !this.panEnabled;
       } else {
-        this.controls.enableZoom = this.cameraControls.zoom;
-        this.controls.enableRotate = this.cameraControls.rotate;
-        this.controls.enablePan = this.cameraControls.pan;
+        this.controls.enableZoom = this.zoomEnabled;
+        this.controls.enableRotate = this.rotateEnabled;
+        this.controls.enablePan = this.panEnabled;
       }
     },
     move_camera(x, y, z, look_at_x, look_at_y, look_at_z, up_x, up_y, up_z, duration) {
@@ -407,7 +407,7 @@ export default {
       if (this.camera_tween) this.camera_tween.stop();
       const target_up = new THREE.Vector3(up_x, up_y, up_z);
       // the controls are only rebuilt if the up vector they were built for really changes,
-      // because rebuilding resets their configuration (only the settings from `cameraControls` are re-applied)
+      // because rebuilding resets their configuration (only the zoom, rotate and pan flags are re-applied)
       const camera_up_changed = !this.controls_up.equals(target_up);
       this.camera_tween = new TWEEN.Tween([
         this.camera.position.x,
@@ -475,7 +475,13 @@ export default {
   },
 
   watch: {
-    cameraControls() {
+    zoomEnabled() {
+      this.apply_camera_controls();
+    },
+    rotateEnabled() {
+      this.apply_camera_controls();
+    },
+    panEnabled() {
       this.apply_camera_controls();
     },
   },
@@ -492,6 +498,8 @@ export default {
     fps: Number,
     showStats: Boolean,
     controlType: String,
-    cameraControls: Object,
+    zoomEnabled: Boolean,
+    rotateEnabled: Boolean,
+    panEnabled: Boolean,
   },
 };
