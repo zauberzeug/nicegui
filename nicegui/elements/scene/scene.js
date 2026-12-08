@@ -391,14 +391,15 @@ export default {
       this.controls_up = up.clone();
     },
     apply_camera_controls() {
-      if (!this.controls || !this.cameraControls) return;
-      for (const [setting, enabled] of Object.entries(this.cameraControls)) {
-        const suffix = setting[0].toUpperCase() + setting.slice(1);
-        if (this.controlType === "trackball") {
-          this.controls[`no${suffix}`] = !enabled;
-        } else {
-          this.controls[`enable${suffix}`] = enabled;
-        }
+      if (!this.controls) return; // WebGL renderer could not be created
+      if (this.controlType === "trackball") {
+        this.controls.noZoom = !this.cameraControls.zoom;
+        this.controls.noRotate = !this.cameraControls.rotate;
+        this.controls.noPan = !this.cameraControls.pan;
+      } else {
+        this.controls.enableZoom = this.cameraControls.zoom;
+        this.controls.enableRotate = this.cameraControls.rotate;
+        this.controls.enablePan = this.cameraControls.pan;
       }
     },
     move_camera(x, y, z, look_at_x, look_at_y, look_at_z, up_x, up_y, up_z, duration) {

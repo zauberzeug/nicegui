@@ -141,25 +141,43 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         self.on('dragend', self._handle_drag)
         self._props['drag-constraints'] = drag_constraints
         self._props['control-type'] = control_type
+        self._props['camera-controls'] = {'zoom': True, 'rotate': True, 'pan': True}
 
-    def set_camera_controls(self, *, zoom: bool | None = None, rotate: bool | None = None,
-                            pan: bool | None = None) -> Self:
-        """Enable or disable interactive camera controls.
+    @property
+    def zoom_enabled(self) -> bool:
+        """Whether the user can zoom the camera.
 
         *Added in version 4.2.0*
-
-        :param zoom: whether the user can zoom, or ``None`` to keep the current setting
-        :param rotate: whether the user can rotate, or ``None`` to keep the current setting
-        :param pan: whether the user can pan, or ``None`` to keep the current setting
         """
-        controls = self._props.setdefault('camera-controls', {})
-        if zoom is not None:
-            controls['zoom'] = zoom
-        if rotate is not None:
-            controls['rotate'] = rotate
-        if pan is not None:
-            controls['pan'] = pan
-        return self
+        return self._props['camera-controls']['zoom']
+
+    @zoom_enabled.setter
+    def zoom_enabled(self, value: bool) -> None:
+        self._props['camera-controls']['zoom'] = value
+
+    @property
+    def rotate_enabled(self) -> bool:
+        """Whether the user can rotate the camera.
+
+        *Added in version 4.2.0*
+        """
+        return self._props['camera-controls']['rotate']
+
+    @rotate_enabled.setter
+    def rotate_enabled(self, value: bool) -> None:
+        self._props['camera-controls']['rotate'] = value
+
+    @property
+    def pan_enabled(self) -> bool:
+        """Whether the user can pan the camera.
+
+        *Added in version 4.2.0*
+        """
+        return self._props['camera-controls']['pan']
+
+    @pan_enabled.setter
+    def pan_enabled(self, value: bool) -> None:
+        self._props['camera-controls']['pan'] = value
 
     def _handles_event_while_ignoring(self, event_type: str) -> bool:
         return event_type == 'init'

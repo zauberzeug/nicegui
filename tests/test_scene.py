@@ -361,7 +361,8 @@ def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, c
     @ui.page('/')
     def page():
         nonlocal scene
-        scene = ui.scene(control_type=control_type).set_camera_controls(rotate=False)
+        scene = ui.scene(control_type=control_type)
+        scene.rotate_enabled = False
 
     screen.open('/')
     rotate = f'getElement({scene.id}).controls?.{rotate_flag}'
@@ -373,7 +374,7 @@ def test_camera_controls_can_change_and_survive_camera_rebuild(screen: Screen, c
     screen.wait_for(lambda: screen.selenium.execute_script(camera_up_y) == pytest.approx(1))
     assert screen.selenium.execute_script(f'return {rotate}') is disabled
 
-    scene.set_camera_controls(rotate=True)
+    scene.rotate_enabled = True
     screen.wait_for_js(rotate, not disabled)
 
 
