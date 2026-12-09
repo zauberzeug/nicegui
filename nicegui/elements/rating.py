@@ -1,7 +1,15 @@
+from typing import Any
+
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
+
+
+def _clamp(value: float | None, maximum: float) -> float | None:
+    if value is None:
+        return None
+    return min(max(value, 0), maximum)
 
 
 class Rating(ValueElement[float | None], DisableableElement):
@@ -31,8 +39,11 @@ class Rating(ValueElement[float | None], DisableableElement):
         :param color: color(s) of the icons (Quasar, Tailwind, or CSS colors or ``None``, default: "primary")
         :param size: size in CSS units, including unit name or standard size name (xs|sm|md|lg|xl), examples: 16px, 2rem
         :param on_change: callback to execute when selection changes
+
+        *Updated in version 4.2.0: The value is kept between 0 and ``max``. A rating outside this range is clamped,
+        whether it comes from the constructor, an assignment or a binding.*
         """
-        super().__init__(tag='q-rating', value=value, on_value_change=on_change)
+        super().__init__(tag='q-rating', value=_clamp(value, float(max)), on_value_change=on_change)
 
         self._props['max'] = max
         self._props.set_optional('icon', icon)
@@ -40,3 +51,6 @@ class Rating(ValueElement[float | None], DisableableElement):
         self._props.set_optional('icon-selected', icon_selected)
         self._props.set_optional('icon-half', icon_half)
         self._props.set_optional('size', size)
+
+    def _to_valid_value(self, value: Any) -> Any:
+        return _clamp(value, float(self._props['max']))

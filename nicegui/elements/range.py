@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
@@ -6,19 +6,16 @@ from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
 
 
+def _clamp(value: dict[str, float], lower: float, upper: float) -> dict[str, float]:
+    clamped = dict(value)
+    if (position := value.get('min')) is not None:
+        clamped['min'] = min(max(position, lower), upper)
+    if (position := value.get('max')) is not None:
+        clamped['max'] = min(max(position, lower), upper)
+    return clamped
+
+
 class Range(ValueElement[dict[str, float] | None], DisableableElement):
-
-    class _ClampedValueProperty(ValueElement._ValueProperty):  # pylint: disable=protected-access
-
-        def __set__(self, owner: Any, value: Any) -> None:
-            if value is not None and 'max' in owner._props:  # the bounds are not set yet while ValueElement.__init__ runs
-                value = owner._clamped(value, owner.min, owner.max)
-            super().__set__(owner, value)
-
-    value = _ClampedValueProperty()
-
-    if TYPE_CHECKING:
-        value: dict[str, float] | None  # type: ignore[no-redef]
 
     @resolve_defaults
     def __init__(self, *,
@@ -42,7 +39,7 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         *Updated in version 4.2.0: The value is kept inside the bounds. Endpoints outside ``min`` and ``max`` are
         clamped to the nearest bound, whether they come from the constructor, an assignment or a change of the bounds.*
         """
-        super().__init__(tag='q-range', value=self._clamped(value or {'min': min, 'max': max}, min, max),
+        super().__init__(tag='q-range', value=_clamp(value or {'min': min, 'max': max}, float(min), float(max)),
                          on_value_change=on_change, throttle=0.05)
         self._props['min'] = min
         self._props['max'] = max
@@ -72,14 +69,10 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         self._props['max'] = value
         self.value = self.value  # re-assigning clamps the value to the new bounds
 
-    @staticmethod
-    def _clamped(value: dict[str, float], lower: float, upper: float) -> dict[str, float]:
-        clamped = dict(value)
-        if (position := value.get('min')) is not None:
-            clamped['min'] = min(max(position, lower), upper)
-        if (position := value.get('max')) is not None:
-            clamped['max'] = min(max(position, lower), upper)
-        return clamped
+    def _to_valid_value(self, value: Any) -> Any:
+        if value is None:
+            return None
+        return _clamp(value, float(self.min), float(self.max))
 
     @property
     def step(self) -> float:
