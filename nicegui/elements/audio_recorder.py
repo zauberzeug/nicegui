@@ -1,8 +1,7 @@
-from typing import cast
+from typing import Self, cast
 
 from fastapi import HTTPException, Request
 from starlette.datastructures import UploadFile
-from typing_extensions import Self
 
 from .. import core
 from ..client import Client
@@ -32,7 +31,7 @@ class AudioRecorder(Element, component='audio_recorder.js'):
         the recording is stopped before the microphone is ready (``name`` is "AbortError")
         or the upload fails (``name`` is "UploadError"), ``on_error`` is called with ``name`` and ``message`` in ``e.args``.
 
-        :param mime_type: preferred MIME type like "audio/webm" (default: `None`, i.e. the browser's choice)
+        :param mime_type: preferred MIME type like "audio/webm" (default: ``None``, i.e. the browser's choice)
         :param on_audio_ready: callback to execute when a recording is available
         :param on_error: callback to execute when recording or uploading fails
         """
