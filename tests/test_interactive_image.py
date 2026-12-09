@@ -135,7 +135,7 @@ def test_resync_on_stream_resolution_change(screen: Screen):
         # Bulk it up by inserting a JPEG comment segment (0xFFFE marker + 2-byte length) padded with spaces after the SOI marker.
         return data[:2] + b'\xff\xfe' + struct.pack('>H', 40_002) + b' ' * 40_000 + data[2:]
 
-    frame = {'data': jpeg(300, 200)}
+    frame = {'data': jpeg(150, 100)}
     clicks = []
 
     async def generate() -> AsyncGenerator[bytes, None]:
@@ -150,7 +150,7 @@ def test_resync_on_stream_resolution_change(screen: Screen):
     @ui.page('/')
     def page():
         ui.interactive_image('/stream', events=['mousedown'], on_mouse=lambda e: clicks.append((e.image_x, e.image_y)))
-        ui.button('Change', on_click=lambda: frame.update(data=jpeg(600, 400)))
+        ui.button('Change', on_click=lambda: frame.update(data=jpeg(300, 200)))
 
     screen.open('/')
 
@@ -163,9 +163,9 @@ def test_resync_on_stream_resolution_change(screen: Screen):
         screen.wait(0.5)
         return clicks[-1]
 
-    assert click_when_width(300) == pytest.approx((150, 100), abs=2)
+    assert click_when_width(150) == pytest.approx((75, 50), abs=2)
     screen.click('Change')  # the <img> resolution changes in place, without firing a new "load" event
-    assert click_when_width(600) == pytest.approx((300, 200), abs=2)
+    assert click_when_width(300) == pytest.approx((150, 100), abs=2)
 
 
 def test_xss_sanitization(screen: Screen):
