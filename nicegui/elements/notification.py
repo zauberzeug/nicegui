@@ -215,7 +215,7 @@ class Notification(Element, component='notification.js'):
                    **kwargs: Any) -> Self:
         """Add an action button to the notification.
 
-        *Added in version 3.15.0*
+        *Added in version 4.2.0*
 
         :param on_click: callback to be invoked when the action button is clicked
         :param no_dismiss: if True, the notification will not be dismissed when the action button is clicked (default: False)
