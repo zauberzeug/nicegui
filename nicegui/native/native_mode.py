@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ctypes
+import errno
 import multiprocessing as mp
 import pickle
 import queue
@@ -7,7 +9,7 @@ import socket
 import sys
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from multiprocessing.connection import Connection
 from multiprocessing.synchronize import Event as MultiprocessingEvent
@@ -38,6 +40,13 @@ def _open_window(
     start_args: dict[str, Any] | None = None,
     dropped_keys: dict[str, list[str]] | None = None,
 ) -> None:
+    if sys.platform == 'win32':
+        # uvicorn restarts the worker with a console-wide Ctrl+C, which makes pywebview >= 6.2 close the window (#6381).
+        # Ignore it on the Windows level, because signal.SIG_IGN is not enough: webview.start() overwrites the handler.
+        # Child processes inherit this setting. NiceGUI only starts WebView2 here, but subprocesses spawned via
+        # app.native.start_args['func'] inherit it as well.
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(None, True)
+
     while not helpers.is_port_open(host, port):
         time.sleep(0.1)
 
@@ -80,6 +89,7 @@ def _open_window(
 
     _start_window_method_executor(window, method_queue, response_queue, closed)
     _warn_if_esm_unsupported(window)
+
     webview.start(**start_args)
 
 
@@ -128,11 +138,12 @@ def _start_window_method_executor(window: webview.Window,
     def window_method_executor() -> None:
         pending_executions: list[Thread] = []
         while not closed.is_set():
+            method_name = '<unknown>'
             try:
                 method_name, args, kwargs = method_queue.get(block=False)
                 if method_name == 'signal_server_shutdown':
                     if pending_executions:
-                        log.warning('shutdown is possibly blocked by opened dialogs like a file picker')
+                        log.warning('shutdown is possibly blocked by open dialogs like a file picker')
                         while pending_executions:
                             pending_executions.pop().join()
                 elif method_name == 'get_always_on_top':
@@ -217,15 +228,41 @@ def _split_picklable(config: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
     return picklable, dropped
 
 
-def find_open_port(start_port: int = 8000, end_port: int = 8999) -> int:
+def find_open_port(start_port: int = 8000, end_port: int = 8999, *, host: str = '127.0.0.1') -> int:
     """Reliably find an open port in a given range.
 
     This function will actually try to open the port to ensure no firewall blocks it.
     This is better than, e.g., passing port=0 to uvicorn.
+
+    :param start_port: first port to try
+    :param end_port: last port to try
+    :param host: address the server will bind to; like the server, the probe binds every address it resolves to
     """
+    addresses = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     for port in range(start_port, end_port + 1):
-        with suppress(OSError):
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(('localhost', port))
-                return port
+        if _is_port_free(addresses, port):
+            return port
     raise OSError('No open port found')
+
+
+def _is_port_free(addresses: Sequence[tuple[Any, ...]], port: int) -> bool:
+    """Bind the port on every address, as asyncio's ``create_server`` does when the server starts.
+
+    Like asyncio, it skips addresses the machine does not have (bpo-30945), e.g. ``::1`` with IPv6 disabled,
+    so that a host like ``localhost`` which resolves to both families does not block the port on the other one.
+    """
+    bound = False
+    for family, type_, proto, _, sockaddr in addresses:
+        try:
+            sock = socket.socket(family, type_, proto)
+        except OSError:
+            continue  # the address family is not supported
+        with sock:
+            try:
+                sock.bind((sockaddr[0], port, *sockaddr[2:]))
+            except OSError as e:
+                if e.errno == errno.EADDRNOTAVAIL:
+                    continue  # the address is not configured on this machine
+                return False
+        bound = True
+    return bound

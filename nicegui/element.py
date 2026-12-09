@@ -8,9 +8,7 @@ import weakref
 from collections.abc import Callable, Iterator, Sequence
 from copy import copy
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 from . import binding, core, events, helpers, json, storage
 from .awaitable_response import AwaitableResponse, NullResponse
@@ -62,14 +60,14 @@ class Element(Visibility):
         self._client = weakref.ref(client)
         self.id = client.next_element_id
         client.next_element_id += 1
-        self.tag = tag if tag else self.component.tag if self.component else 'div'
+        self.tag = tag or (self.component.tag if self.component else 'div')
         if not TAG_PATTERN.match(self.tag):
             raise ValueError(f'Invalid HTML tag: {self.tag}')
         self._classes: Classes[Self] = Classes(self._default_classes, element=cast(Self, self))
         self._style: Style[Self] = Style(self._default_style, element=cast(Self, self))
         self._props: Props[Self] = Props(self._default_props, element=cast(Self, self))
         self._markers: list[str] = []
-        self._event_listeners: dict[str, EventListener] = {}
+        self._event_listeners: dict[int, EventListener] = {}
         self._text: str | None = None
         self.slots: dict[str, Slot] = {}
         self.default_slot = self.add_slot('default')
@@ -78,22 +76,18 @@ class Element(Visibility):
 
         client.elements[self.id] = self
         self._parent_slot: weakref.ref[Slot] | None = None
+        client.outbox.enqueue_update(self)
         slot_stack = context.slot_stack
         if slot_stack:
             parent_slot = slot_stack[-1]
             parent_slot.children.append(self)
             self._parent_slot = weakref.ref(parent_slot)
-
-        client.outbox.enqueue_update(self)
-        if self._parent_slot:
-            client.outbox.enqueue_update(parent_slot.parent)
-
-        self._props.add_rename('resource_path', 'resource-path')  # DEPRECATED: remove in NiceGUI 4.0
-        self._props.add_rename('dynamic_resource_path', 'dynamic-resource-path')  # DEPRECATED: remove in NiceGUI 4.0
+            if not parent_slot.parent.is_deleted:
+                client.outbox.enqueue_update(parent_slot.parent)
 
     def __init_subclass__(cls, *,
                           component: str | Path | None = None,
-                          dependencies: list[str | Path] = [],  # noqa: B006
+                          dependencies: list[str | Path] | tuple[str | Path, ...] = (),
                           esm: dict[str, str] | None = None,
                           default_classes: str | None = None,
                           default_style: str | None = None,
@@ -102,32 +96,33 @@ class Element(Visibility):
         super().__init_subclass__()
         base = Path(inspect.getfile(cls)).parent
 
-        def glob_absolute_paths(file: str | Path) -> list[Path]:
+        def absolute_path(file: str | Path) -> Path:
             path = Path(file)
-            if not path.is_absolute():
-                path = base / path
+            return path if path.is_absolute() else base / path
+
+        def glob_absolute_paths(file: str | Path) -> list[Path]:
+            path = absolute_path(file)
             return sorted(path.parent.glob(path.name), key=lambda p: p.stem)
+
+        def max_mtime(paths: list[Path]) -> float | None:
+            return max((path.stat().st_mtime for path in paths), default=None)
 
         cls.component = copy(cls.component)
         cls.exposed_libraries = copy(cls.exposed_libraries)
         if component:
-            max_time = max((path.stat().st_mtime for path in glob_absolute_paths(component)), default=None)
-            for path in glob_absolute_paths(component):
+            paths = glob_absolute_paths(component)
+            max_time = max_mtime(paths)
+            for path in paths:
                 cls.component = register_vue_component(path, max_time=max_time)
         for library in dependencies:
-            max_time = max((path.stat().st_mtime for path in glob_absolute_paths(library)), default=None)
-            for path in glob_absolute_paths(library):
+            paths = glob_absolute_paths(library)
+            max_time = max_mtime(paths)
+            for path in paths:
                 cls.exposed_libraries.append(register_library(path, max_time=max_time))
         for key, esm_path in (esm or {}).items():
-            path = Path(esm_path)
-            if not path.is_absolute():
-                path = base / path
-            max_time = max((path.stat().st_mtime for path in glob_absolute_paths(path)), default=None)
-            register_esm(key, path, max_time=max_time)
+            path = absolute_path(esm_path)
+            register_esm(key, path, max_time=max_mtime(glob_absolute_paths(path)))
 
-        cls._default_props = copy(cls._default_props)
-        cls._default_classes = copy(cls._default_classes)
-        cls._default_style = copy(cls._default_style)
         cls.default_classes(default_classes)
         cls.default_style(default_style)
         cls.default_props(default_props)
@@ -204,14 +199,14 @@ class Element(Visibility):
 
         NiceGUI is using the slot concept from Vue:
         Elements can have multiple slots, each possibly with a number of children.
-        Most elements only have one slot, e.g. a `ui.card` (QCard) only has a default slot.
-        But more complex elements like `ui.table` (QTable) can have more slots like "header", "body" and so on.
-        If you nest NiceGUI elements via with `ui.row(): ...` you place new elements inside of the row's default slot.
-        But if you use with `table.add_slot(...): ...`, you enter a different slot.
+        Most elements only have one slot, e.g. a ``ui.card`` (QCard) only has a default slot.
+        But more complex elements like ``ui.table`` (QTable) can have more slots like "header", "body" and so on.
+        If you nest NiceGUI elements via ``with ui.row(): ...`` you place new elements inside of the row's default slot.
+        But if you use ``with table.add_slot(...): ...``, you enter a different slot.
 
         The slot stack helps NiceGUI to keep track of which slot is currently used for new elements.
-        The `parent` field holds a reference to its element.
-        Whenever an element is entered via a `with` expression, its default slot is automatically entered as well.
+        The ``parent`` field holds a reference to its element.
+        Whenever an element is entered via a ``with`` expression, its default slot is automatically entered as well.
 
         :param name: name of the slot
         :param template: Vue template of the slot
@@ -271,23 +266,24 @@ class Element(Visibility):
         }
 
     def _to_dict(self) -> dict[str, Any]:
-        return {
-            'tag': self.tag,
-            **({'text': self._text} if self._text is not None else {}),
-            **{
-                key: value
-                for key, value in {
-                    'class': self._classes,
-                    'style': self._style,
-                    'props': self._props,
-                    'slots': self._collect_slot_dict(),
-                    'children': [child.id for child in self.default_slot.children],
-                    'events': [listener.to_dict() for listener in self._event_listeners.values()],
-                    'update_method': self._update_method,
-                }.items()
-                if value
-            },
-        }
+        dict_: dict[str, Any] = {'tag': self.tag}
+        if self._text is not None:
+            dict_['text'] = self._text
+        if self._classes:
+            dict_['class'] = self._classes
+        if self._style:
+            dict_['style'] = self._style
+        if self._props:
+            dict_['props'] = self._props
+        if slots := self._collect_slot_dict():
+            dict_['slots'] = slots
+        if children := self.default_slot.children:
+            dict_['children'] = [child.id for child in children]
+        if self._event_listeners:
+            dict_['events'] = [listener.to_dict() for listener in self._event_listeners.values()]
+        if self._update_method:
+            dict_['update_method'] = self._update_method
+        return dict_
 
     @property
     def classes(self) -> Classes[Self]:
@@ -360,21 +356,19 @@ class Element(Visibility):
         :param add: whitespace-delimited list of either boolean values or key=value pair to add
         :param remove: whitespace-delimited list of property keys to remove
         """
-        for key in Props.parse(remove):
-            if key in cls._default_props:
-                del cls._default_props[key]
-        for key, value in Props.parse(add).items():
-            cls._default_props[key] = value
+        removed = Props.parse(remove)
+        kept = {key: value for key, value in cls._default_props.items() if key not in removed}
+        cls._default_props = kept | Props.parse(add)
         return cls
 
     def mark(self, *markers: str) -> Self:
-        """Replace markers of the element.
+        r"""Replace markers of the element.
 
         Markers are used to identify elements for querying with `ElementFilter </documentation/element_filter>`_
         which is heavily used in testing
         but can also be used to reduce the number of global variables or passing around dependencies.
 
-        :param markers: list of strings or single string with whitespace-delimited markers; replaces existing markers
+        :param \*markers: list of strings or single string with whitespace-delimited markers; replaces existing markers
         """
         self._markers = [word for marker in markers for word in marker.split()]
         return self
@@ -391,7 +385,7 @@ class Element(Visibility):
     def on(self,
            type: str,  # pylint: disable=redefined-builtin
            handler: events.Handler[events.GenericEventArguments] | None = None,
-           args: None | Sequence[str] | Sequence[Sequence[str] | None] = None,
+           args: Sequence[str] | Sequence[Sequence[str] | None] | None = None,
            *,
            throttle: float = 0.0,
            leading_events: bool = True,
@@ -426,10 +420,14 @@ class Element(Visibility):
         :param js_handler: JavaScript function that is handling the event on the client (default: "(...args) => emit(...args)")
         """
         if handler or js_handler:
+            client = self._client()
+            if client is None:
+                return self
             listener = EventListener(
+                id=client.next_listener_id,
                 element_id=self.id,
                 type=helpers.event_type_to_camel_case(type),
-                args=[args] if args and isinstance(args[0], str) else args,  # type: ignore
+                args=[args] if args and isinstance(args[0], str) else args,  # type: ignore[list-item]
                 handler=handler,
                 js_handler=None if js_handler == '(...args) => emit(...args)' else js_handler,
                 throttle=throttle,
@@ -437,16 +435,28 @@ class Element(Visibility):
                 trailing_events=trailing_events,
                 request=storage.request_contextvar.get(),
             )
+            client.next_listener_id += 1
             self._event_listeners[listener.id] = listener
             if not self._props._suspend_count:  # pylint: disable=protected-access
                 self.update()
         return self
 
+    def _handles_event_while_ignoring(self, event_type: str) -> bool:  # pylint: disable=unused-argument
+        """Return whether the element handles the given event type even while it is ignoring events.
+
+        Initialization events are sent once when the component mounts, so dropping them for a
+        hidden or disabled element leaves the component uninitialized for good.
+        """
+        return False
+
     def _handle_event(self, msg: dict) -> None:
         listener = self._event_listeners[msg['listener_id']]
         storage.request_contextvar.set(listener.request)
         args = events.GenericEventArguments(sender=self, client=self.client, args=msg['args'])
-        events.handle_event(listener.handler, args)
+        if listener.expect_args is None and listener.handler is not None:
+            with contextlib.suppress(Exception):  # if this fails, `handle_event` fails as well and reports the error
+                listener.expect_args = helpers.expects_arguments(listener.handler)
+        events.handle_event(listener.handler, args, expect_args=listener.expect_args)
 
     def _is_safe_to_interact(self) -> bool:
         """Return True if it is safe to send messages to this element's client.
@@ -477,13 +487,13 @@ class Element(Visibility):
         self.client.outbox.enqueue_update(self)
 
     def run_method(self, name: str, *args: Any, timeout: float = 1) -> AwaitableResponse:
-        """Run a method on the client side.
+        r"""Run a method on the client side.
 
         If the function is awaited, the result of the method call is returned.
         Otherwise, the method is executed without waiting for a response.
 
         :param name: name of the method
-        :param args: arguments to pass to the method
+        :param \*args: arguments to pass to the method
         :param timeout: maximum time to wait for a response (default: 1 second)
         """
         if not core.is_loop_running() or not self._is_safe_to_interact():
@@ -638,6 +648,6 @@ class Element(Visibility):
     def html_id(self) -> str:
         """The ID of the element in the HTML DOM.
 
-        *Added in version 2.16.0*
+        *Added in version 2.16.0*, *updated in version 4.0.0*: ``ng-<id>`` instead of ``c<id>``
         """
-        return f'c{self.id}'
+        return f'ng-{self.id}'

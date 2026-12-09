@@ -1,6 +1,5 @@
 import asyncio
-
-from typing_extensions import Self
+from typing import Self
 
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import ClickEventArguments, Handler, handle_event
@@ -30,9 +29,9 @@ class Button(IconElement, TextElement, DisableableElement, BackgroundColorElemen
         In such cases the Quasar color will be used.
 
         :param text: the label of the button
-        :param on_click: callback which is invoked when button is pressed
-        :param color: the color of the button (either a Quasar, Tailwind, or CSS color or `None`, default: 'primary')
-        :param icon: the name of an icon to be displayed on the button (default: `None`)
+        :param on_click: callback which is invoked when the button is pressed
+        :param color: the color of the button (either a Quasar, Tailwind, or CSS color or ``None``, default: 'primary')
+        :param icon: the name of an icon to be displayed on the button (default: ``None``)
         """
         self._clicked_waiters: set[asyncio.Event] = set()
         self._clicked_waiters_registered = False

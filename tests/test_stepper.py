@@ -31,7 +31,8 @@ def test_stepper(screen: Screen):
 
 
 async def test_done_decoration_with_step_object(user: User):
-    stepper = step_three = None
+    stepper: ui.stepper
+    step_three: ui.step
 
     @ui.page('/')
     def page():

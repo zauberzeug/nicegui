@@ -52,7 +52,7 @@ export default {
     this.objects = new Map();
     this.objects.set("scene", { mesh: this.scene });
 
-    this.clock = new THREE.Clock();
+    this.timer = new THREE.Timer();
     this.draggable_objects = [];
 
     if (this.showStats) {
@@ -62,7 +62,7 @@ export default {
       this.$el.appendChild(this.stats.domElement);
     }
 
-    window["scene_" + this.$el.id] = this.scene; // NOTE: for selenium tests only
+    window["scene_" + parseHtmlId(this.$el.id)] = this.scene; // NOTE: for selenium tests only
 
     if (this.cameraType === "perspective") {
       this.camera = new THREE.PerspectiveCamera(
@@ -104,6 +104,8 @@ export default {
       this.$el.style.height = this.height + "px";
       this.$el.style.padding = "10px";
       this.$el.style.border = "1px solid silver";
+      this.$el.removeAttribute("data-initializing");
+      this.$emit("init-failed");
       return;
     }
     this.renderer.setClearColor(this.backgroundColor);
@@ -118,7 +120,7 @@ export default {
       this.$el.addEventListener(
         "click",
         () => {
-          const elementDefinition = mounted_app.elements[this.$el.id.slice(1)];
+          const elementDefinition = mounted_app.elements[parseHtmlId(this.$el.id)];
           const originalTag = elementDefinition.tag;
           elementDefinition.tag = "";
           this.$nextTick(() => (elementDefinition.tag = originalTag));
@@ -140,19 +142,26 @@ export default {
     this.$nextTick(() => this.resize());
     window.addEventListener("resize", this.resize, false);
     window.addEventListener("DOMContentLoaded", this.resize, false);
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(this.$el);
 
-    const gridSize = this.grid[0] || 100;
-    const gridDivisions = this.grid[1] || 100;
-    if (this.grid) {
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(gridSize, gridSize),
-        new THREE.MeshPhongMaterial({ color: this.backgroundColor }),
-      );
+    let groundGeometry, grid;
+    if (this.polarGrid) {
+      const [radius, sectors, rings, divisions = 64] = this.polarGrid;
+      groundGeometry = new THREE.CircleGeometry(radius, divisions, -Math.PI / 2);
+      grid = new THREE.PolarGridHelper(radius, sectors, rings, divisions);
+    } else if (this.grid) {
+      const gridSize = this.grid[0] || 100;
+      const gridDivisions = this.grid[1] || 100;
+      groundGeometry = new THREE.PlaneGeometry(gridSize, gridSize);
+      grid = new THREE.GridHelper(gridSize, gridDivisions);
+    }
+    if (grid) {
+      const ground = new THREE.Mesh(groundGeometry, new THREE.MeshPhongMaterial({ color: this.backgroundColor }));
       ground.translateZ(-0.01);
       ground.object_id = "ground";
       this.scene.add(ground);
 
-      const grid = new THREE.GridHelper(gridSize, gridDivisions);
       grid.material.transparent = true;
       grid.material.opacity = 0.2;
       grid.rotateX(Math.PI / 2);
@@ -188,7 +197,8 @@ export default {
     const render = () => {
       requestAnimationFrame(() => setTimeout(() => render(), 1000 / this.fps));
       this.camera_tween?.update();
-      this.controls.update(this.clock.getDelta());
+      this.timer.update();
+      this.controls.update(this.timer.getDelta());
       this.renderer.render(this.scene, this.camera);
       this.text_renderer.render(this.scene, this.camera);
       this.text3d_renderer.render(this.scene, this.camera);
@@ -234,6 +244,7 @@ export default {
   beforeUnmount() {
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("DOMContentLoaded", this.resize);
+    this.resizeObserver?.disconnect();
   },
 
   methods: {
@@ -374,16 +385,29 @@ export default {
     },
     create_controls(up) {
       this.controls = new this.controlClass(this.camera, this.renderer.domElement);
+      this.apply_camera_controls();
       // remember the up vector the controls were built for: camera.up may differ from it after a user rotation
       // (TrackballControls) or an interrupted tween, so it cannot be used to decide whether a rebuild is needed
       this.controls_up = up.clone();
+    },
+    apply_camera_controls() {
+      if (!this.controls) return; // WebGL renderer could not be created
+      if (this.controlType === "trackball") {
+        this.controls.noZoom = !this.zoomEnabled;
+        this.controls.noRotate = !this.rotateEnabled;
+        this.controls.noPan = !this.panEnabled;
+      } else {
+        this.controls.enableZoom = this.zoomEnabled;
+        this.controls.enableRotate = this.rotateEnabled;
+        this.controls.enablePan = this.panEnabled;
+      }
     },
     move_camera(x, y, z, look_at_x, look_at_y, look_at_z, up_x, up_y, up_z, duration) {
       if (!this.controls) return; // WebGL renderer could not be created
       if (this.camera_tween) this.camera_tween.stop();
       const target_up = new THREE.Vector3(up_x, up_y, up_z);
       // the controls are only rebuilt if the up vector they were built for really changes,
-      // because rebuilding resets their configuration
+      // because rebuilding resets their configuration (only the zoom, rotate and pan flags are re-applied)
       const camera_up_changed = !this.controls_up.equals(target_up);
       this.camera_tween = new TWEEN.Tween([
         this.camera.position.x,
@@ -433,6 +457,9 @@ export default {
       };
     },
     resize() {
+      // skip while the element has no layout box (e.g. hidden), otherwise the canvas would end up 0x0;
+      // the resize observer catches up once the element is shown
+      if (!this.$el.getClientRects().length) return;
       const { clientWidth, clientHeight } = this.$el;
       this.renderer.setSize(clientWidth, clientHeight);
       this.text_renderer.setSize(clientWidth, clientHeight);
@@ -447,10 +474,22 @@ export default {
     },
   },
 
+  watch: {
+    zoomEnabled() {
+      this.apply_camera_controls();
+    },
+    rotateEnabled() {
+      this.apply_camera_controls();
+    },
+    panEnabled() {
+      this.apply_camera_controls();
+    },
+  },
   props: {
     width: Number,
     height: Number,
     grid: Object,
+    polarGrid: Array,
     cameraType: String,
     cameraParams: Object,
     clickEvents: Array,
@@ -459,5 +498,8 @@ export default {
     fps: Number,
     showStats: Boolean,
     controlType: String,
+    zoomEnabled: Boolean,
+    rotateEnabled: Boolean,
+    panEnabled: Boolean,
   },
 };

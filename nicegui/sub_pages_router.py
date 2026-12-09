@@ -26,7 +26,7 @@ class SubPagesRouter:
         if request is not None:
             forwarded_prefix = request.headers.get('X-Forwarded-Prefix', '')
             root = _normalize(request.scope.get('root_path', ''))
-            combined = _normalize(forwarded_prefix or '') + _normalize(root or '')
+            combined = _normalize(forwarded_prefix) + _normalize(root or '')
             path = request.url.path
             for p in (combined, root):
                 if p and (path == p or path.startswith(p + '/')):
@@ -62,7 +62,7 @@ class SubPagesRouter:
                 el._reset_match()  # pylint: disable=protected-access
         await self._handle_open(self.current_path)
 
-    async def _handle_open(self, path: str) -> bool:
+    async def _handle_open(self, path: str) -> None:
         # keep a reference to the client because _show clears the slots so that context.client does not work anymore
         client = context.client
         self.current_path = path
@@ -72,7 +72,7 @@ class SubPagesRouter:
         for child in client.layout.descendants():
             if isinstance(child, SubPages):
                 child._show()  # pylint: disable=protected-access
-        return await self._can_resolve_full_path(client)
+        await self._can_resolve_full_path(client)  # turns a remaining path of the deepest sub pages into a 404
 
     async def _handle_navigate(self, path: str) -> None:
         # keep a reference to the client because _handle_open clears the slots so that context.client does not work anymore
@@ -83,6 +83,7 @@ class SubPagesRouter:
             not self._other_page_builder_matches_path(path, client)  # `ui.sub_pages` is still responsible
         ):
             current_path_string = json.dumps(self.current_path)
+            # NOTE: the user simulation recognizes this JavaScript in `User._simulate_javascript`
             client.run_javascript(f'''
                 const fullPath = (window.path_prefix || '') + {current_path_string};
                 if (window.location.pathname + window.location.search + window.location.hash !== fullPath) {{
@@ -147,6 +148,7 @@ class SubPagesRouter:
 def has_any_unresolved_path(client: Client, *, with_404_enabled_only: bool = False) -> bool:
     """Check if any sub_pages has an unresolved path.
 
+    :param client: client whose sub_pages are checked
     :param with_404_enabled_only: whether to only consider sub_pages with show_404 enabled
     """
     return any(

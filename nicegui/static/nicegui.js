@@ -82,39 +82,45 @@ function setDark(dark) {
     .setAttribute("content", dark === None ? "normal" : dark ? "dark" : "light");
 }
 
-function parseElements(raw_elements) {
-  return JSON.parse(
-    raw_elements
-      .replace(/&#36;/g, "$")
-      .replace(/&#96;/g, "`")
-      .replace(/&gt;/g, ">")
-      .replace(/&lt;/g, "<")
-      .replace(/&amp;/g, "&"),
-  );
-}
-
 function replaceUndefinedAttributes(element) {
   element.class ??= [];
   element.style ??= {};
   element.props ??= {};
   element.text ??= null;
   element.events ??= [];
+  // NOTE: these are the defaults omitted by `EventListener.to_dict` in event_listener.py
+  element.events.forEach((event) => {
+    event.specials ??= [];
+    event.modifiers ??= [];
+    event.keys ??= [];
+    event.args ??= null;
+    event.throttle ??= 0;
+    event.leading_events ??= true;
+    event.trailing_events ??= true;
+    event.js_handler ??= null;
+  });
   element.update_method ??= null;
   element.slots = {
     default: { ids: element.children || [] },
-    ...(element.slots ?? {}),
+    ...element.slots,
   };
 }
 
+const HTML_ID_PREFIX = "ng-";
+
+function parseHtmlId(htmlId) {
+  return htmlId.startsWith(HTML_ID_PREFIX) ? Number(htmlId.slice(HTML_ID_PREFIX.length)) : NaN;
+}
+
 function getElement(id) {
-  const _id = id instanceof Element ? id.id.slice(1) : id;
+  const _id = id instanceof Element ? parseHtmlId(id.id) : id;
   return mounted_app.$refs["r" + _id];
 }
 
 function getHtmlElement(id) {
   let id_as_a_string = id.toString();
-  if (!id_as_a_string.startsWith("c")) {
-    id_as_a_string = "c" + id_as_a_string;
+  if (!id_as_a_string.startsWith(HTML_ID_PREFIX)) {
+    id_as_a_string = HTML_ID_PREFIX + id_as_a_string;
   }
   return document.getElementById(id_as_a_string);
 }
@@ -243,7 +249,7 @@ function renderRecursively(elements, id, propsContext) {
   }
 
   const props = {
-    id: "c" + id,
+    id: HTML_ID_PREFIX + id,
     ref: "r" + id,
     key: id, // HACK: workaround for #600 and #898
     class: element.class.join(" ") || undefined,
@@ -252,6 +258,12 @@ function renderRecursively(elements, id, propsContext) {
   };
   Object.entries(props).forEach(([key, value]) => {
     if (key.startsWith(":")) {
+      if (typeof value !== "string") {
+        // parsed lists and dicts are values, not JS expressions (#6493)
+        props[key.substring(1)] = value;
+        delete props[key];
+        return;
+      }
       try {
         try {
           props[key.substring(1)] = new Function("props", `return (${value})`)(propsContext);
@@ -270,7 +282,7 @@ function renderRecursively(elements, id, propsContext) {
 
     const emit = (...args) => {
       const emitter = () =>
-        window.socket?.emit("event", {
+        window.socket.emit("event", {
           id: id,
           client_id: window.clientId,
           listener_id: event.listener_id,
@@ -303,11 +315,7 @@ function renderRecursively(elements, id, propsContext) {
     }
   });
   const slots = {};
-  const element_slots = {
-    default: { ids: element.children || [] },
-    ...element.slots,
-  };
-  Object.entries(element_slots).forEach(([name, data]) => {
+  Object.entries(element.slots).forEach(([name, data]) => {
     slots[name] = (props) => {
       const rendered = [];
       if (data.template) {
@@ -319,11 +327,13 @@ function renderRecursively(elements, id, propsContext) {
         }
         rendered.push(Vue.h(slotComponents.get(data.template), { props: props }));
       }
-      const children = data.ids.map((id) => renderRecursively(elements, id, props || propsContext));
       if (name === "default" && element.text !== null) {
-        children.unshift(element.text);
+        rendered.push(element.text);
       }
-      return [...rendered, ...children];
+      for (const id of data.ids) {
+        rendered.push(renderRecursively(elements, id, props || propsContext));
+      }
+      return rendered;
     };
   });
   return Vue.h(app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag), props, slots);
@@ -360,7 +370,7 @@ function download(src, filename, mediaType, prefix) {
 }
 
 function ack() {
-  if (!window.socket || !window.did_handshake) return;
+  if (!window.did_handshake) return;
   if (window.ackedMessageId >= window.nextMessageId) return;
   window.socket.emit("ack", {
     client_id: window.clientId,
@@ -415,9 +425,7 @@ function createApp(elements, options) {
       options.query.tab_id = TAB_ID;
       options.query.old_tab_id = OLD_TAB_ID;
       const transportNames =
-        "prerendering" in document && document.prerendering === true
-          ? ["polling", ...options.transports]
-          : [...options.transports];
+        document.prerendering === true ? ["polling", ...options.transports] : options.transports;
       window.socket = io(url, {
         path: `${options.prefix}/_nicegui_ws/socket.io`,
         query: options.query,
@@ -431,8 +439,10 @@ function createApp(elements, options) {
         options.query.next_message_id = window.nextMessageId;
       });
       window.did_handshake = false;
+      let skipAuthProbe = false; // while probing, or once the page answered without an auth wall since the last connect
       const messageHandlers = {
         connect: () => {
+          skipAuthProbe = false;
           function wrapFunction(originalFunction) {
             const MAX_WEBSOCKET_MESSAGE_SIZE = 1000000 - 100; // 1MB without 100 bytes of slack for the message header
             return function (...args) {
@@ -441,7 +451,7 @@ function createApp(elements, options) {
                 const errorMessage = `Payload size ${msg.length} exceeds the maximum allowed limit.`;
                 console.error(errorMessage);
                 args[0] = `42["log",{"client_id":"${window.clientId}","level":"error","message":"${errorMessage}"}]`;
-                if (window.tooLongMessageTimerId) clearTimeout(window.tooLongMessageTimerId);
+                clearTimeout(window.tooLongMessageTimerId);
                 const popup = document.getElementById("too_long_message_popup");
                 popup.ariaHidden = false;
                 window.tooLongMessageTimerId = setTimeout(() => (popup.ariaHidden = true), 5000);
@@ -483,6 +493,19 @@ function createApp(elements, options) {
           } else if (err.message == "Implicit handshake failed") {
             console.log("reloading because implicit handshake failed for clientId " + window.clientId);
             window.location.reload();
+          } else if (!skipAuthProbe) {
+            // the error is indistinguishable from an outage, so probe the page before reloading (see #6289)
+            skipAuthProbe = true;
+            fetch(window.location.href, { headers: { "NiceGUI-Check": "connect_error" }, redirect: "manual" })
+              .then((response) => {
+                response.body?.cancel();
+                if (response.status >= 500) skipAuthProbe = false; // the page can't be served right now, so probe again on the next error
+                if (window.socket.connected) return; // recovered while probing
+                if (response.type !== "opaqueredirect" && ![401, 403].includes(response.status)) return; // not an auth wall
+                console.log("reloading because the connection was rejected: " + err.message);
+                window.location.reload();
+              })
+              .catch(() => (skipAuthProbe = false)); // the origin is unreachable, so probe again on the next error
           }
         },
         try_reconnect: async () => {
@@ -559,16 +582,15 @@ function createApp(elements, options) {
           }
           socketMessageQueue.push(() => handler(...args));
           if (!isProcessingSocketMessage) {
+            isProcessingSocketMessage = true;
             while (socketMessageQueue.length > 0) {
-              const handler = socketMessageQueue.shift();
-              isProcessingSocketMessage = true;
               try {
-                await handler();
+                await socketMessageQueue.shift()();
               } catch (e) {
                 console.error(e);
               }
-              isProcessingSocketMessage = false;
             }
+            isProcessingSocketMessage = false;
           }
         });
       }
@@ -581,7 +603,7 @@ for (const importRule of document.styleSheets[0].cssRules) {
   if (importRule instanceof CSSImportRule && /quasar/.test(importRule.styleSheet?.href)) {
     for (const rule of Array.from(importRule.styleSheet.cssRules)) {
       if (rule instanceof CSSStyleRule && /\.q-card > div/.test(rule.selectorText)) {
-        if (/\.q-card > div/.test(rule.selectorText)) rule.selectorText = ".nicegui-card-tight" + rule.selectorText;
+        rule.selectorText = ".nicegui-card-tight" + rule.selectorText;
       }
     }
   }

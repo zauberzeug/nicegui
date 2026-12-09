@@ -1,8 +1,7 @@
-from typing import cast
+from typing import Self, cast
 
 from fastapi import HTTPException, Request
 from starlette.datastructures import UploadFile
-from typing_extensions import Self
 
 from .. import core
 from ..client import Client
@@ -45,16 +44,16 @@ class Upload(LabelElement, DisableableElement, component='upload.js'):
 
         - ``on_rejected``: One or more files have been rejected.
 
-        :param multiple: allow uploading multiple files at once (default: `False`)
-        :param max_file_size: maximum file size in bytes (default: `0`)
-        :param max_total_size: maximum total size of all files in bytes (default: `0`)
-        :param max_files: maximum number of files (default: `0`)
-        :param on_begin_upload: callback to execute when upload begins  (*added in version 2.14.0*)
+        :param multiple: allow uploading multiple files at once (default: ``False``)
+        :param max_file_size: maximum file size in bytes (default: ``None``, no limit)
+        :param max_total_size: maximum total size of all files in bytes (default: ``None``, no limit)
+        :param max_files: maximum number of files (default: ``None``, no limit)
+        :param on_begin_upload: callback to execute when upload begins (*added in version 2.14.0*)
         :param on_upload: callback to execute for each uploaded file
         :param on_multi_upload: callback to execute after multiple files have been uploaded
         :param on_rejected: callback to execute when one or more files have been rejected during file selection
-        :param label: label for the uploader (default: `''`)
-        :param auto_upload: automatically upload files when they are selected (default: `False`)
+        :param label: label for the uploader (default: ``''``)
+        :param auto_upload: automatically upload files when they are selected (default: ``False``)
         """
         super().__init__(label=label)
         self._props.set_bool('multiple', multiple)
@@ -65,12 +64,11 @@ class Upload(LabelElement, DisableableElement, component='upload.js'):
         self._props.set_optional('max-total-size', max_total_size)
         self._props.set_optional('max-files', max_files)
 
-        if multiple and on_multi_upload:
-            self._props['batch'] = True
-
         self._begin_upload_handlers = [on_begin_upload] if on_begin_upload else []
         self._upload_handlers = [on_upload] if on_upload else []
-        self._multi_upload_handlers = [on_multi_upload] if on_multi_upload else []
+        self._multi_upload_handlers: list[Handler[MultiUploadEventArguments]] = []
+        if on_multi_upload:
+            self.on_multi_upload(on_multi_upload)
 
         if on_rejected:
             self.on_rejected(on_rejected)
@@ -102,6 +100,7 @@ class Upload(LabelElement, DisableableElement, component='upload.js'):
     def on_multi_upload(self, callback: Handler[MultiUploadEventArguments]) -> Self:
         """Add a callback to be invoked when multiple files have been uploaded."""
         self._multi_upload_handlers.append(callback)
+        self._props['batch'] = True
         return self
 
     def on_rejected(self, callback: Handler[UiEventArguments]) -> Self:
@@ -127,6 +126,6 @@ async def _upload_route(client_id: str, element_id: int, request: Request) -> di
     for begin_upload_handler in upload._begin_upload_handlers:  # pylint: disable=protected-access
         handle_event(begin_upload_handler, UiEventArguments(sender=upload, client=upload.client))
     async with request.form() as form:
-        files = [await create_file_upload(cast(UploadFile, data)) for data in form.values()]
+        files = [await create_file_upload(cast(UploadFile, data)) for _, data in form.multi_items()]
     await upload.handle_uploads(files)
     return {'upload': 'success'}

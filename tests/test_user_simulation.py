@@ -10,6 +10,7 @@ import pytest
 from fastapi.responses import PlainTextResponse
 
 from nicegui import ElementFilter, app, events, ui
+from nicegui.elements.mixins.value_element import ValueElement
 from nicegui.testing import User
 
 # pylint: disable=missing-function-docstring
@@ -137,6 +138,12 @@ async def test_multi_user_navigation(create_user: Callable[[], User]) -> None:
         ui.label('Main page')
         ui.button('go to other', on_click=lambda: ui.navigate.to('/other'))
         ui.button('forward', on_click=ui.navigate.forward)
+        ui.button('send everyone to other', on_click=send_everyone_to_other)
+
+    def send_everyone_to_other():
+        for client in app.clients('/'):
+            with client:
+                ui.navigate.to('/other')
 
     @ui.page('/other')
     def other():
@@ -163,6 +170,12 @@ async def test_multi_user_navigation(create_user: Callable[[], User]) -> None:
     user1.find('forward').click()
     await user1.should_see('Other page')
     await user2.should_see('Main page')
+
+    user1.find('back').click()
+    await user1.should_see('Main page')
+    user1.find('send everyone to other').click()
+    await user1.should_see('Other page')
+    await user2.should_see('Other page')
 
 
 async def test_reload(user: User) -> None:
@@ -316,14 +329,15 @@ async def test_should_not_see_notification(user: User) -> None:
     await user.should_not_see('Hello')
 
 
-async def test_trigger_event(user: User) -> None:
+@pytest.mark.parametrize('event', ['keydown.enter', 'my-event'])
+async def test_trigger_event(user: User, event: str) -> None:
     @ui.page('/')
     def page():
-        ui.input().on('keydown.enter', lambda: ui.notify('Enter pressed'))
+        ui.input().on(event, lambda: ui.notify(f'{event} triggered'))
 
     await user.open('/')
-    user.find(ui.input).trigger('keydown.enter')
-    await user.should_see('Enter pressed')
+    user.find(ui.input).trigger(event)
+    await user.should_see(f'{event} triggered')
 
 
 @pytest.mark.parametrize('args_value,expected', [
@@ -417,7 +431,7 @@ async def test_page_to_string_output_used_in_error_messages(user: User) -> None:
               Button \[markers=second, label=World\]
               Icon \[markers=third, name=thumbs-up\]
             Avatar \[icon=star\]
-            Input \[value=typed, label=some input, for=c10, placeholder=type here, type=text\]
+            Input \[value=typed, label=some input, for=ng-10, placeholder=type here, type=text\]
             Markdown \[content=\#\# Markdown..., sanitize=True, resource-name=[^\]]+\]
             Card
              Image \[src=/image.jpg\]
@@ -525,7 +539,7 @@ async def test_select_multiple_from_dict(user: User) -> None:
 
 
 async def test_select_multiple_values(user: User):
-    select = None
+    select: ui.select
 
     @ui.page('/')
     def page():
@@ -640,7 +654,7 @@ async def test_download_file(user: User, data: str | bytes) -> None:
     @ui.page('/')
     def page():
         if isinstance(data, str):
-            ui.button('Download', on_click=lambda: ui.download.file(data))
+            ui.button('Download', on_click=lambda: ui.download.from_url(data))
         else:
             ui.button('Download', on_click=lambda: ui.download.content(data))
 
@@ -696,7 +710,7 @@ async def test_seeing_invisible_elements(user: User) -> None:
 
 
 async def test_finding_invisible_elements(user: User) -> None:
-    button = None
+    button: ui.button
 
     @ui.page('/')
     def page():
@@ -735,7 +749,7 @@ async def test_typing_to_disabled_element(user: User) -> None:
     initial_value = 'Hello first'
     given_new_input = 'Hello second'
 
-    target = None
+    target: ui.input
 
     @ui.page('/')
     def page():
@@ -753,7 +767,7 @@ async def test_typing_to_disabled_element(user: User) -> None:
 
 async def test_clearing_disabled_element(user: User) -> None:
     initial_value = 'Cannot clear this'
-    target = None
+    target: ui.input
 
     @ui.page('/')
     def page():
@@ -766,6 +780,23 @@ async def test_clearing_disabled_element(user: User) -> None:
 
     assert target.value == initial_value
     await user.should_see(initial_value)
+
+
+@pytest.mark.parametrize('kind, initial, expected', [
+    (ui.input, 'abc', ''),
+    (ui.textarea, 'abc', ''),
+    (ui.date_input, '2025-01-01', ''),
+    (ui.time_input, '12:00', ''),
+    (ui.color_input, '#ff0000', ''),
+])
+async def test_clearing_value_elements(user: User, kind: type[ValueElement[str]], initial: Any, expected: Any) -> None:
+    @ui.page('/')
+    def page():
+        kind(value=initial)
+
+    await user.open('/')
+    user.find(kind).clear()
+    assert next(iter(user.find(kind).elements)).value == expected
 
 
 async def test_drawer(user: User):
@@ -784,12 +815,19 @@ async def test_run_javascript(user: User):
     @ui.page('/')
     async def page():
         await ui.context.client.connected()
+        ui.run_javascript('Math.sqrt(1764)')  # un-awaited
         date = await ui.run_javascript('Math.sqrt(1764)')
         ui.label(date)
 
-    user.javascript_rules[re.compile(r'Math.sqrt\((\d+)\)')] = lambda match: int(match.group(1))**0.5
+    matches: list[re.Match] = []
+
+    def sqrt(match: re.Match) -> float:
+        matches.append(match)
+        return int(match.group(1))**0.5
+    user.javascript_rules[re.compile(r'Math.sqrt\((\d+)\)')] = sqrt
     await user.open('/')
     await user.should_see('42')
+    assert len(matches) == 2, 'the rule should also see the un-awaited call'
 
 
 async def test_context_manager(user: User) -> None:
@@ -803,8 +841,10 @@ async def test_context_manager(user: User) -> None:
     assert len(elements) == 1 and isinstance(elements[0], ui.button)
 
 
-async def test_tree_with_labels(user: User) -> None:
-    tree = None
+@pytest.mark.parametrize('with_handler', [False, True])
+async def test_tree_with_labels(user: User, with_handler: bool) -> None:
+    tree: ui.tree
+    expansions: list[list[str]] = []
 
     @ui.page('/')
     def page():
@@ -816,27 +856,37 @@ async def test_tree_with_labels(user: User) -> None:
                     {'name': 'A21'},
                     {'name': 'A22'},
                 ]},
+                {'name': 'A3', 'children': [{'name': 'A31'}], 'expandable': False},
             ]},
-        ], node_key='name', label_key='name')
+        ], node_key='name', label_key='name', on_expand=(lambda e: expansions.append(e.value)) if with_handler else None)
 
     await user.open('/')
     await user.should_see('A')
+    await user.should_not_see('A1')
+    await user.should_not_see('A2')
+
+    user.find('A').click()
     await user.should_see('A1')
     await user.should_see('A2')
+    await user.should_not_see('A21')
+    await user.should_not_see('A22')
+
+    user.find('A2').click()
     await user.should_see('A21')
     await user.should_see('A22')
 
-    user.find('A2').click()
-    await user.should_not_see('A21')
-    await user.should_not_see('A22')
+    user.find('A21').click()  # a leaf cannot be expanded
+    await user.should_see('A21')
+    await user.should_see('A22')
+
+    user.find('A3').click()  # a non-expandable node cannot be expanded
+    await user.should_not_see('A31')
 
     user.find('A').click()
     await user.should_not_see('A1')
-
-    user.find('A').click()
-    await user.should_see('A1')
     await user.should_not_see('A21')
     await user.should_not_see('A22')
+    assert expansions == ([['A'], ['A', 'A2'], ['A2']] if with_handler else [])
 
     tree.expand()
     await user.should_see('A21')
@@ -846,6 +896,29 @@ async def test_tree_with_labels(user: User) -> None:
     await user.should_not_see('A1')
     await user.should_not_see('A21')
     await user.should_not_see('A22')
+
+
+@pytest.mark.parametrize('no_selection_unset', [False, True])
+async def test_tree_with_selection(user: User, no_selection_unset: bool) -> None:
+    selections: list[str | None] = []
+
+    @ui.page('/')
+    def page():
+        ui.tree([
+            {'id': 'A', 'children': [{'id': 'A1'}]},
+            {'id': 'B', 'disabled': True},
+            {'id': 'C', 'children': [{'id': 'C1'}], 'selectable': False},
+        ], label_key='id', on_select=lambda e: selections.append(e.value)) \
+            .props('no-selection-unset' if no_selection_unset else '')
+
+    await user.open('/')
+    user.find('A').click()
+    await user.should_not_see('A1')  # a label click selects instead of expanding
+    user.find('B').click()  # a disabled node cannot be selected
+    user.find('C').click()  # a non-selectable node expands instead
+    await user.should_see('C1')
+    user.find('A').click()
+    assert selections == (['A'] if no_selection_unset else ['A', None])
 
 
 @pytest.mark.order(1)
@@ -865,9 +938,9 @@ async def test_module_import_isolation_first_test(user: User, tmp_path) -> None:
     '''))
 
     sys.path.insert(0, str(tmp_path))
-    import test_isolation_module  # type: ignore  # noqa: F401
+    import test_isolation_module  # type: ignore[import-not-found]  # noqa: F401
     assert 'test_isolation_module' in sys.modules
-    assert sys.modules['test_isolation_module'].value == 'from_first_test'  # type: ignore
+    assert sys.modules['test_isolation_module'].value == 'from_first_test'
 
 
 @pytest.mark.order(2)
@@ -1191,6 +1264,7 @@ async def test_invalid_sub_pages_route_does_not_break_page(user: User) -> None:
 
     await user.open('/')
     await user.should_see('caught')
+    assert user.client is not None
     user.client.delete()
 
 

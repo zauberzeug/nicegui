@@ -5,16 +5,15 @@ import inspect
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
-from urllib.parse import parse_qs, quote
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
+from urllib.parse import parse_qs
 
 from fastapi import Request
 from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
-from typing_extensions import Self
 
 from . import background_tasks, binding, core, helpers, json, storage
 from .awaitable_response import AwaitableResponse
@@ -50,14 +49,6 @@ AI_AGENT_TOKENS = (
     'modelcontextprotocol',
 )
 
-HTML_ESCAPE_TABLE = str.maketrans({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '`': '&#96;',
-    '$': '&#36;',
-})
-
 HEADWIND_CONTENT = (Path(__file__).parent / 'static' / 'headwind.css').read_text().strip()
 
 
@@ -75,8 +66,28 @@ class ClientConnectionTimeout(TimeoutError):
         self.client = client
 
 
+class _PageRoutes(Mapping[Callable, str]):
+    """Maps page builders to their routes, which their pages resolve on access."""
+
+    def __init__(self) -> None:
+        self.pages: dict[Callable, page] = {}
+
+    def __getitem__(self, builder: Callable) -> str:
+        return self.pages[builder].path
+
+    def __iter__(self) -> Iterator[Callable]:
+        return iter(self.pages)
+
+    def __len__(self) -> int:
+        return len(self.pages)
+
+    def clear(self) -> None:
+        """Forget all pages."""
+        self.pages.clear()
+
+
 class Client:
-    page_routes: ClassVar[dict[Callable, str]] = {}
+    page_routes: ClassVar[_PageRoutes] = _PageRoutes()
     '''Maps page builders to their routes.'''
 
     instances: ClassVar[dict[str, Client]] = {}
@@ -96,8 +107,8 @@ class Client:
 
         self.elements: dict[int, Element] = {}
         self.next_element_id: int = 0
+        self.next_listener_id: int = 0
         self._waiting_for_connection = asyncio.Event()
-        self._waiting_for_disconnect = asyncio.Event()
         self._connected = asyncio.Event()
         self._deleted_event = asyncio.Event()
         self.environ: dict[str, Any] | None = None
@@ -105,6 +116,7 @@ class Client:
         self._num_connections: defaultdict[str, int] = defaultdict(int)
         self._delete_tasks: dict[str, asyncio.Task] = {}
         self._deleted = False
+        self._javascript_request_ids: set[str] = set()
         self._socket_to_document_id: dict[str, str] = {}
         self.tab_id: str | None = None
         self._pinned_tab_id: str | None = None
@@ -128,13 +140,11 @@ class Client:
         self._head_html = ''
         self._body_html = ''
 
-        self.storage = ObservableDict()
+        self.storage: ObservableDict[str, Any] = ObservableDict()
 
         self.connect_handlers: list[Callable] = []
         self.disconnect_handlers: list[Callable] = []
         self.delete_handlers: list[Callable] = []
-
-        self._temporary_socket_id: str | None = None
 
         with self:
             self.sub_pages_router = SubPagesRouter(request)
@@ -200,15 +210,7 @@ class Client:
                 background=BackgroundTask(self.delete),
             )
         self.outbox.updates.clear()
-        # Defense in depth: `prefix` is reflected into the page (importmap, <script src>, JS `prefix:`, CSS @import)
-        # via `| safe`, and the X-Forwarded-Prefix part is client-controllable on a directly-exposed app or a
-        # pass-through proxy. Percent-encode it with the RFC 3986 path-legal characters as the safe set (unreserved +
-        # sub-delims + ":" "@" "/", plus "%" so an already-encoded prefix isn't double-encoded): quote() then only
-        # touches characters illegal in a URL path (`"` `<` `>` `\` space, non-ASCII), so nothing can break out of a
-        # sink, yet it's a no-op for any well-formed ASCII prefix. Non-ASCII is always encoded (never raw) but can't
-        # round-trip cleanly, since headers are latin-1.
-        prefix = quote(request.headers.get('X-Forwarded-Prefix', ''), safe="/:@!$&'()*+,;=%") \
-            + request.scope.get('root_path', '')
+        prefix = helpers.get_forwarded_prefix(request) + request.scope.get('root_path', '')
         elements = json.dumps({
             id: element._to_dict() for id, element in self.elements.items()  # pylint: disable=protected-access
         })
@@ -232,7 +234,8 @@ class Client:
             context={
                 'request': request,
                 'version': __version__,
-                'elements': elements.translate(HTML_ESCAPE_TABLE),
+                # JSON escapes for the characters that would break the template literal; str.replace beats str.translate
+                'elements': elements.replace('<', '\\u003c').replace('`', '\\u0060').replace('$', '\\u0024'),
                 'head_html': self.head_html,
                 'body_html': '<style>' + '\n'.join(vue_styles) + '</style>\n' + self.body_html + '\n' + '\n'.join(vue_html),
                 'vue_scripts': '\n'.join(vue_scripts),
@@ -277,15 +280,13 @@ class Client:
         self._connected.clear()
         try:
             await asyncio.wait_for(self._connected.wait(), timeout=None if _is_prefetch(self.request) else timeout)
-        except asyncio.TimeoutError as e:
+        except TimeoutError as e:
             raise ClientConnectionTimeout(self) from e
 
     async def disconnected(self) -> None:
         """Block execution until the client disconnects."""
-        if not self.has_socket_connection:
-            await self.connected()
+        await self.connected()
         if self.id in self.instances:
-            self._waiting_for_disconnect.set()
             self._deleted_event.clear()
             await self._deleted_event.wait()
 
@@ -308,24 +309,26 @@ class Client:
         :return: AwaitableResponse that can be awaited to get the result of the JavaScript code,
             or ``None`` if the client has been deleted
         """
-        request_id = str(uuid.uuid4())
-        target_id = self._temporary_socket_id or self.id
-
-        def send_and_forget() -> None:
-            if self.is_deleted:
-                return
-            self.outbox.enqueue_message('run_javascript', {'code': code}, target_id)
+        # NOTE: the message is enqueued right away, so it keeps its place among other outbox messages (#6472);
+        # an awaited response adds the request ID to this very dict before the outbox gets a chance to send it,
+        # which relies on `AwaitableResponse.__await__` starting `wait_for_result()` without a loop step in between
+        data: dict[str, Any] = {'code': code}
+        if not self.is_deleted:
+            self.outbox.enqueue_message('run_javascript', data, self.id)
 
         async def send_and_wait() -> Any:
-            if self.is_deleted:
-                return None
-            self.outbox.enqueue_message('run_javascript', {'code': code, 'request_id': request_id}, target_id)
+            request_id = str(uuid.uuid4())
+            data['request_id'] = request_id
             await self.connected()
             if self.is_deleted:
                 return None
-            return await JavaScriptRequest(request_id, timeout=timeout)
+            self._javascript_request_ids.add(request_id)
+            try:
+                return await JavaScriptRequest(request_id, timeout=timeout)
+            finally:
+                self._javascript_request_ids.discard(request_id)
 
-        return AwaitableResponse(send_and_forget, send_and_wait)
+        return AwaitableResponse(None, send_and_wait)  # nothing to fire, the message is already enqueued
 
     def open(self, target: Callable | str, new_tab: bool = False) -> None:
         """Open a new page in the client."""
@@ -334,12 +337,13 @@ class Client:
 
     def download(self, src: str | bytes, filename: str | None = None, media_type: str = '') -> None:
         """Download a file from a given URL or raw bytes."""
+        # NOTE: this is the only message that may carry bytes, so it must not be listed in `_EVENTS_WITHOUT_BYTES`
         self.outbox.enqueue_message('download', {'src': src, 'filename': filename, 'media_type': media_type}, self.id)
 
     def on_connect(self, handler: Callable) -> None:
         """Add a callback to be invoked when the client connects.
 
-        The callback can be synchronous or asynchronous and has an optional parameter of `nicegui.Client`.
+        The callback can be synchronous or asynchronous and has an optional parameter of ``nicegui.Client``.
         """
 
         self.connect_handlers.append(helpers.normalize_lifecycle_handler(handler, 'client.on_connect()'))
@@ -347,7 +351,7 @@ class Client:
     def on_disconnect(self, handler: Callable) -> None:
         """Add a callback to be invoked when the client disconnects.
 
-        The callback can be synchronous or asynchronous and has an optional parameter of `nicegui.Client`.
+        The callback can be synchronous or asynchronous and has an optional parameter of ``nicegui.Client``.
 
         *Updated in version 3.0.0: The handler is also called when a client reconnects.*
         """
@@ -356,7 +360,7 @@ class Client:
     def on_delete(self, handler: Callable) -> None:
         """Add a callback to be invoked when the client is deleted.
 
-        The callback can be synchronous or asynchronous and has an optional parameter of `nicegui.Client`.
+        The callback can be synchronous or asynchronous and has an optional parameter of ``nicegui.Client``.
 
         *Added in version 3.0.0*
         """
@@ -365,7 +369,7 @@ class Client:
     def on_exception(self, handler: Callable[[Exception], Any] | Callable[[], Any]) -> None:
         """Add a callback to be invoked for in-page exceptions (after the page has been sent to the browser).
 
-        The callback has an optional parameter of `Exception`.
+        The callback has an optional parameter of ``Exception``.
         """
         self._exception_handlers.append(handler)
 
@@ -449,11 +453,18 @@ class Client:
         """Forward an event to the corresponding element. (For internal use only.)"""
         with self:
             sender = self.elements.get(msg['id'])
-            if sender is not None and not sender.is_ignoring_events:
-                msg['args'] = [None if arg is None else json.loads(arg) for arg in msg.get('args', [])]
-                if len(msg['args']) == 1:
-                    msg['args'] = msg['args'][0]
-                sender._handle_event(msg)  # pylint: disable=protected-access
+            if sender is None:
+                return
+            if sender.is_ignoring_events:
+                # the browser does not send the event type, so take it from the registered listener;
+                # a message is dispatched by its listener id, so this is also the type that will run
+                listener = sender._event_listeners.get(msg['listener_id'])  # pylint: disable=protected-access
+                if listener is None or not sender._handles_event_while_ignoring(listener.type):  # pylint: disable=protected-access
+                    return
+            msg['args'] = [None if arg is None else json.loads(arg) for arg in msg.get('args', [])]
+            if len(msg['args']) == 1:
+                msg['args'] = msg['args'][0]
+            sender._handle_event(msg)  # pylint: disable=protected-access
 
     def handle_log_message(self, msg: dict) -> None:
         """Log a message from the client. (For internal use only.)"""
@@ -495,7 +506,7 @@ class Client:
         self.remove_elements(self.elements.values())
 
     def handle_exception(self, exception: Exception) -> None:
-        """Handle an in-page exception by invoking handlers registered via `ui.on_exception(...)`."""
+        """Handle an in-page exception by invoking handlers registered via ``ui.on_exception(...)``."""
         if self.is_deleted:
             return  # the page is gone, so there is no point in running its handlers
         for handler in self._exception_handlers:
@@ -522,7 +533,6 @@ class Client:
             self.safe_invoke(t)
         for t in core.app._delete_handlers:  # pylint: disable=protected-access
             self.safe_invoke(t)
-        self._waiting_for_disconnect.clear()
         self._deleted_event.set()
         # NOTE: removing all elements before removing the client from Client.instances ensures
         # that elements are marked as deleted before their client weakref can die (Timer._should_stop relies on this)
@@ -532,6 +542,8 @@ class Client:
         self._deleted = True
         self._connected.set()  # for terminating connected() waits
         self._connected.clear()
+        for request_id in list(self._javascript_request_ids):
+            JavaScriptRequest.resolve(request_id, None)  # for terminating pending run_javascript() awaits
 
     def check_existence(self) -> None:
         """Check if the client still exists and print a warning if it doesn't."""

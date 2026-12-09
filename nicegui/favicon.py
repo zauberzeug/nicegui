@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.routing import APIRouter
 
 from . import core
 from .helpers import is_file
@@ -16,11 +17,14 @@ if TYPE_CHECKING:
     from .page import page
 
 
-def create_favicon_route(path: str, favicon: str | Path | None) -> None:
-    """Create a favicon route for the given path."""
+def create_favicon_route(path: str, favicon: str | Path | None, router: APIRouter) -> None:
+    """Create a favicon route for the given path.
+
+    Registering it on the page's own router keeps it ahead of a catch-all page route and
+    lets ``app.include_router`` add the prefix to the favicon path as well.
+    """
     if is_file(favicon):
-        core.app.add_route('/favicon.ico' if path == '/' else f'{path}/favicon.ico',
-                           lambda _: FileResponse(favicon))  # type: ignore
+        router.add_route(f'{path.rstrip("/")}/favicon.ico', lambda _: FileResponse(favicon))  # type: ignore[arg-type]
 
 
 def get_favicon_url(page: page, prefix: str) -> str:
@@ -30,24 +34,20 @@ def get_favicon_url(page: page, prefix: str) -> str:
         return f'{prefix}/_nicegui/{__version__}/static/favicon.ico'
 
     favicon = str(favicon).strip()
-    if _is_remote_url(favicon):
-        return favicon
-    if _is_data_url(favicon):
+    if _is_remote_url(favicon) or _is_data_url(favicon):
         return favicon
     if _is_svg(favicon):
         return _svg_to_data_url(favicon)
     if _is_char(favicon):
         return _svg_to_data_url(_char_to_svg(favicon))
-    if page.path == '/' or page.favicon is None:
+    if page.favicon is None:
         return f'{prefix}/favicon.ico'
 
-    return f'{prefix}{page.path}/favicon.ico'
+    return f'{prefix}{page.path.rstrip("/")}/favicon.ico'
 
 
 def get_favicon_response() -> Response:
     """Return the FastAPI response for the global favicon."""
-    if not core.app.config.favicon:
-        raise ValueError(f'invalid favicon: {core.app.config.favicon}')
     favicon = str(core.app.config.favicon).strip()
 
     if _is_svg(favicon):
@@ -70,7 +70,7 @@ def _is_char(favicon: str) -> bool:
 
 
 def _is_svg(favicon: str) -> bool:
-    return favicon.strip().startswith('<svg')
+    return favicon.startswith('<svg')
 
 
 def _is_data_url(favicon: str) -> bool:

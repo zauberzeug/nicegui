@@ -1,3 +1,5 @@
+from typing import Literal
+
 import pytest
 from selenium.webdriver import Keys
 
@@ -17,7 +19,6 @@ def test_select(screen: Screen):
 
     screen.click('A')  # open the dropdown
     screen.click('B')  # close the dropdown
-    screen.wait(0.5)
     screen.should_not_contain('A')
     screen.should_contain('B')
     screen.should_not_contain('C')
@@ -33,14 +34,13 @@ def test_select_with_input(screen: Screen):
     screen.should_contain('XYZ')
 
     screen.find_by_tag('input').send_keys('A')
-    screen.wait(0.5)
+    screen.should_not_contain('XYZ')
     screen.should_contain('A')
     screen.should_contain('AB')
-    screen.should_not_contain('XYZ')
 
     screen.find_by_tag('input').send_keys('ABC' + Keys.ENTER)
     screen.find_by_tag('input').click()
-    screen.should_not_contain('ABC')
+    screen.should_not_contain('ABC', duration=0.5)
 
 
 def test_replace_select(screen: Screen):
@@ -83,8 +83,11 @@ def test_changing_options(screen: Screen):
     def page():
         s = ui.select([10, 20, 30], value=10)
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
-        ui.button('reverse', on_click=lambda: (s.options.reverse(), s.update()))
-        ui.button('clear', on_click=lambda: (s.options.clear(), s.update()))
+        ui.button('reverse', on_click=lambda: (
+            s.options.reverse(),  # type: ignore[union-attr]
+            s.update(),  # type: ignore[func-returns-value]
+        ))
+        ui.button('clear', on_click=lambda: (s.options.clear(), s.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')
     screen.click('reverse')
@@ -109,7 +112,7 @@ def test_set_options(screen:  Screen):
 @pytest.mark.parametrize('option_dict', [False, True])
 @pytest.mark.parametrize('multiple', [False, True])
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle', None])
-def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_value_mode: str | None):
+def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_value_mode: Literal['add', 'add-unique', 'toggle'] | None):
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'} if option_dict else ['a', 'b', 'c']
@@ -131,14 +134,15 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
     screen.find_all('A' if option_dict else 'a')[-1].click()
     screen.should_contain("value = ['a']" if multiple else 'value = a')
 
+    def enter(text: str) -> None:
+        screen.find_by_tag('input').send_keys(Keys.BACKSPACE + text)
+        screen.find_by_tag('input').click()  # resets the highlighted option, so Enter creates a new value
+        screen.find_by_tag('input').send_keys(Keys.ENTER)
+
     if new_value_mode:
-        for _ in range(2):
-            screen.find_by_tag('input').send_keys(Keys.BACKSPACE + 'd')
-            screen.wait(0.5)
-            screen.find_by_tag('input').click()
-            screen.wait(0.5)
-            screen.find_by_tag('input').send_keys(Keys.ENTER)
-            screen.wait(0.5)
+        enter('d')
+        screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
+        enter('d')
         if new_value_mode == 'add':
             screen.should_contain("value = ['a', 'd', 'd']" if multiple else 'value = d')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd', 'd': 'd'}" if option_dict else
@@ -147,17 +151,37 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
             screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}" if option_dict else
                                   "options = ['a', 'b', 'c', 'd']")
+            if option_dict:  # typing an existing label has to select that option, not drop it
+                enter('B')
+                screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = b')
+                screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
+                # an existing key must not relabel its option
+                enter('a')
+                screen.should_contain("value = ['a', 'd', 'b']" if multiple else 'value = a')
+                screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'd'}")
         elif new_value_mode == 'toggle':
             screen.should_contain("value = ['a']" if multiple else 'value = None')
             screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C'}" if option_dict else
                                   "options = ['a', 'b', 'c']")
+            enter('B' if option_dict else 'b')  # toggles by label
+            screen.should_contain("value = ['a']" if multiple else 'value = None')
+            screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
+            enter('a')  # toggles by key, too
+            screen.should_contain('value = []' if multiple else 'value = None')
+            screen.should_contain("options = {'c': 'C'}" if option_dict else "options = ['c']")
+            if multiple:  # the popup is still open and must offer the remaining options with their current indices
+                screen.find_all('C' if option_dict else 'c')[-1].click()
+                screen.should_contain("value = ['c']")
 
 
-def test_id_generator(screen: Screen):
+@pytest.mark.parametrize('multiple', [False, True])
+def test_id_generator(screen: Screen, multiple: bool):
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'}
-        select = ui.select(options, value='b', new_value_mode='add', key_generator=lambda _: len(options))
+        select = ui.select(options, value=['b'] if multiple else 'b', multiple=multiple,
+                           new_value_mode='add', key_generator=lambda _: len(options))
+        ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(select, 'options', lambda v: f'options = {v}')
 
     screen.open('/')
@@ -165,6 +189,20 @@ def test_id_generator(screen: Screen):
     screen.wait(0.5)
     screen.find_by_tag('input').send_keys(Keys.ENTER)
     screen.should_contain("options = {'a': 'A', 'b': 'B', 'c': 'C', 3: 'd'}")
+    screen.should_contain("value = ['b', 3]" if multiple else 'value = 3')
+
+
+def test_generated_key_of_existing_option(screen: Screen):
+    @ui.page('/')
+    def page():
+        select = ui.select({'a': 'Apple'}, new_value_mode='add-unique', key_generator=lambda label: label[0].lower())
+        # one text, so the options cannot lag behind the value
+        ui.label().bind_text_from(select, 'value', lambda v: f'value = {v}, options = {select.options}')
+
+    screen.open('/')
+    screen.find_by_tag('input').send_keys('Avocado' + Keys.ENTER)
+    # the generated key exists, so its option is selected, not relabeled
+    screen.should_contain("value = a, options = {'a': 'Apple'}")
 
 
 @pytest.mark.parametrize('multiple', [False, True])
@@ -181,11 +219,10 @@ def test_keep_filtered_options(multiple: bool, screen: Screen):
     screen.should_contain('B2')
 
     screen.find_by_tag('input').send_keys('A')
-    screen.wait(0.5)
-    screen.should_contain('A1')
-    screen.should_contain('A2')
     screen.should_not_contain('B1')
     screen.should_not_contain('B2')
+    screen.should_contain('A1')
+    screen.should_contain('A2')
 
     screen.click('A1')
     screen.wait(0.5)
@@ -193,7 +230,7 @@ def test_keep_filtered_options(multiple: bool, screen: Screen):
     screen.should_contain('A1')
     screen.should_contain('A2')
     if multiple:
-        screen.should_not_contain('B1')
+        screen.should_not_contain('B1', duration=0.5)
         screen.should_not_contain('B2')
     else:
         screen.should_contain('B1')
@@ -228,11 +265,10 @@ def test_select_validation(auto_validation: bool, screen: Screen):
     screen.open('/')
     screen.click('A')
     screen.click('DEF')
-    screen.wait(0.5)
     if auto_validation:
         screen.should_contain('Too long')
     else:
-        screen.should_not_contain('Too long')
+        screen.should_not_contain('Too long', duration=1.0)
 
 
 def test_invalid_value(screen: Screen):
@@ -246,7 +282,7 @@ def test_invalid_value(screen: Screen):
 
 @pytest.mark.parametrize('multiple', [False, True])
 def test_opening_and_closing_popup_with_screen(multiple: bool, screen: Screen):
-    select = None
+    select: ui.select
 
     @ui.page('/')
     def page():
@@ -341,7 +377,8 @@ async def test_invalid_new_value_mode_does_not_break_page(user: User):
     await user.should_not_see(kind=ui.select)
 
 
-async def test_construction_does_not_run_update_override(user: User):
+@pytest.mark.parametrize('kwargs', [{}, {'with_input': True, 'clearable': True}])
+async def test_construction_does_not_run_update_override(kwargs: dict, user: User):
     calls = 0
     calls_after_init = 0
     calls_after_props = 0
@@ -356,7 +393,7 @@ async def test_construction_does_not_run_update_override(user: User):
     @ui.page('/')
     def page():
         nonlocal calls_after_init, calls_after_props
-        select = Select(['A', 'B'], value='A')
+        select = Select(['A', 'B'], value='A', **kwargs)
         calls_after_init = calls
         select.props('dense')
         calls_after_props = calls

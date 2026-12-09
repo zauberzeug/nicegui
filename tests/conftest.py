@@ -3,9 +3,13 @@ import os
 import pytest
 from selenium import webdriver
 
+from nicegui.testing import Screen
+
 os.environ.setdefault('MPLBACKEND', 'Agg')  # force a non-GUI Matplotlib backend during tests
 
 pytest_plugins = ['nicegui.testing.plugin']
+
+Screen.SCREENSHOT_PASSED_TESTS = False  # screenshots of failed tests suffice and save time
 
 
 def pytest_collection_modifyitems(items) -> None:

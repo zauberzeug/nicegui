@@ -1,5 +1,6 @@
 from nicegui import app, ui
 
+from ..windows import python_window
 from . import (
     clipboard_documentation,
     doc,
@@ -63,11 +64,13 @@ doc.intro(generic_events_documentation)
     It is encouraged to create free functions or static methods which get all the data as simple parameters (i.e. no class or UI logic)
     and return the result, instead of writing it in class properties or global variables.
 
-    By default, the process pool uses the platform's multiprocessing start method — "fork" on Linux up to Python 3.13, which is unsafe in threaded processes.
-    Set `run.process_pool_start_method = 'spawn'` before `ui.run()` to opt into the safer "spawn" method (the default in NiceGUI 4.0),
-    to "fork" to keep fork and silence the corresponding warning, or to "forkserver" if you prefer it.
-    Note that spawned workers start from a fresh import and do not inherit module globals or other process state,
-    so switching from fork can change behavior. *Added in version 3.15.0*
+    The process pool uses the "spawn" start method by default (*updated in version 4.0.0*, before it was the platform's default),
+    so workers start from a fresh import and do not inherit module globals or other process state.
+    The function must also be importable there: define it at module level in a script file or module,
+    not via `python -c`, stdin, a zipapp or a package's `__main__.py`, and not under `if __name__ == '__main__':`.
+    Set `run.process_pool_start_method` before `ui.run()` to "fork" or "forkserver" if you need them,
+    or to `None` to use the platform's default ("fork" on Linux up to Python 3.13, which is unsafe in threaded processes).
+    *Added in version 3.15.0*
 ''')
 def cpu_bound_demo():
     import time
@@ -91,19 +94,59 @@ def cpu_bound_demo():
     ui.button('Compute', on_click=mock_click)
 
 
+doc.text('Keeping NiceGUI out of worker processes', '''
+    Each worker process of `run.cpu_bound` imports your main module again,
+    and with it NiceGUI and its web stack, which costs about 80 MB of memory and a few hundred milliseconds per worker.
+    To avoid this, put everything that uses NiceGUI behind a guard that checks the name of the current process.
+    The workers are named "NiceGUIWorker-1", "NiceGUIWorker-2", etc., and get this name before they import the main module.
+    A plain `if __name__ == '__main__':` guard is not enough,
+    because with `reload=True` the server process imports the main module the same way
+    and would skip the guarded code as well.
+
+    Keep the function outside the guard or in a separate module that does not import NiceGUI.
+    Code under the guard does not run in the workers,
+    so anything the function relies on, like a logging configuration, belongs above the guard.
+    The guard makes no difference with the "fork" start method, which does not re-import the main module,
+    or in packaged apps (nicegui-pack, PyInstaller), where the main module runs before the process gets its name.
+
+    *Added in version 4.2.0*
+''')
+
+
+@doc.ui
+def cpu_bound_worker_guard():
+    python_window('''
+        import multiprocessing
+
+        def compute(n: int) -> int:
+            return sum(i * i for i in range(n))
+
+        if not multiprocessing.current_process().name.startswith('NiceGUIWorker'):
+            from nicegui import run, ui
+
+            @ui.page('/')
+            def index():
+                async def handle_click():
+                    ui.notify(await run.cpu_bound(compute, 10**7))
+                ui.button('Compute', on_click=handle_click)
+
+            ui.run()
+    ''').classes('w-full')
+
+
 @doc.demo('Running I/O-bound tasks', '''
     NiceGUI provides an `io_bound` function for running I/O-bound tasks in a separate thread.
     This is useful for long-running I/O operations that would otherwise block the event loop and make the UI unresponsive.
     The function returns a future that can be awaited.
 ''')
 def io_bound_demo():
-    import httpx
+    import httpx2
 
     from nicegui import run
 
     async def handle_click():
         URL = 'https://httpbin.org/delay/1'
-        response = await run.io_bound(httpx.get, URL, timeout=3)
+        response = await run.io_bound(httpx2.get, URL, timeout=3)
         ui.notify(f'Downloaded {len(response.content)} bytes')
 
     ui.button('Download', on_click=handle_click)
@@ -114,7 +157,7 @@ doc.intro(clipboard_documentation)
 doc.intro(event_documentation)
 
 doc.text('Error handling', '''
-    There are 3 error handling means in NiceGUI:
+    There are 3 error handling mechanisms in NiceGUI:
 
     1. [`app.on_exception`](#lifecycle_events):
         Global exception handler for **all** exceptions in the NiceGUI app.
