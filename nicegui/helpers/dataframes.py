@@ -25,6 +25,17 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                          'You can convert them to strings using something like '
                          '`df.columns = ["_".join(col) for col in df.columns.values]`.')
 
+    def is_special_dtype(dtype) -> bool:
+        return (pd.api.types.is_datetime64_any_dtype(dtype) or
+                pd.api.types.is_timedelta64_dtype(dtype) or
+                pd.api.types.is_complex_dtype(dtype) or
+                pd.api.types.is_object_dtype(dtype) or
+                isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)))
+
+    # a pivot table over dates has a datetime column index; pandas formats it like the values, e.g. "2024-01-01"
+    if is_special_dtype(df.columns.dtype) and not pd.api.types.is_object_dtype(df.columns.dtype):
+        df = df.set_axis(df.columns.astype(str), axis=1)
+
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
         df = df.reset_index()
 
@@ -47,13 +58,6 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         duplicate_labels = sorted(set(names[is_duplicate]))
         warn_once(f'The Pandas DataFrame has duplicate column names {duplicate_labels}. '
                   'Their field names are numbered to keep them unique, while the column labels stay unchanged.')
-
-    def is_special_dtype(dtype) -> bool:
-        return (pd.api.types.is_datetime64_any_dtype(dtype) or
-                pd.api.types.is_timedelta64_dtype(dtype) or
-                pd.api.types.is_complex_dtype(dtype) or
-                pd.api.types.is_object_dtype(dtype) or
-                isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)))
 
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
     if not special_cols.empty:

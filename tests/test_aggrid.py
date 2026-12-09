@@ -198,6 +198,7 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
         screen.should_contain('Same Name_0')
         screen.should_not_contain('Same Name_1')
         screen.should_contain('2024-01-02')
+        screen.should_not_contain('00:00:00')
         screen.should_contain('Corge')
         screen.should_contain('Grault')
 

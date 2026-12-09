@@ -295,6 +295,7 @@ def test_create_and_update_from_df(screen: Screen, df_type: str):
         screen.should_contain('same_0')
         screen.should_not_contain('same_1')
         screen.should_contain('2024-01-02')
+        screen.should_not_contain('00:00:00')
         screen.should_contain('Corge')
         screen.should_contain('Grault')
 
