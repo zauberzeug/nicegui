@@ -907,20 +907,22 @@ async def test_tree_with_accordion(user: User) -> None:
             {'id': 'A', 'children': [
                 {'id': 'A1', 'children': [{'id': 'A11'}]},
                 {'id': 'A2', 'children': [{'id': 'A21'}]},
+                {'id': 'A3', 'children': [{'id': 'A31'}], 'expandable': False},
             ]},
             {'id': 'B', 'children': [{'id': 'B1'}]},
-        ], label_key='id', on_expand=lambda e: expansions.append(e.value)).props('accordion')
+        ], label_key='id', on_expand=lambda e: expansions.append(e.value)).props('accordion').expand(['A3'])
 
     await user.open('/')
     user.find('A').click()
     user.find('A1').click()
-    user.find('A2').click()  # collapses its sibling A1, but not its parent A
+    user.find('A2').click()  # collapses its sibling A1, but neither its parent A nor the non-expandable A3
     await user.should_see('A21')
+    await user.should_see('A31')
     await user.should_not_see('A11')
     user.find('B').click()  # collapses its sibling A and thereby hides A2
     await user.should_see('B1')
     await user.should_not_see('A2')
-    assert expansions == [['A'], ['A', 'A1'], ['A', 'A2'], ['A2', 'B']]
+    assert expansions == [['A3', 'A'], ['A3', 'A', 'A1'], ['A3', 'A', 'A2'], ['A3', 'A2', 'B']]
 
 
 @pytest.mark.parametrize('no_selection_unset', [False, True])
