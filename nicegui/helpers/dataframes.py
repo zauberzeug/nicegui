@@ -28,7 +28,10 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
         df = df.reset_index()
 
-    labels = df.columns
+    # labels like timestamps cannot be JSON keys; object dtype keeps 1 and 2.5 exact instead of inferring floats
+    labels = pd.Index([label if label is None or isinstance(label, (str, int, float)) else str(label)
+                       for label in df.columns], dtype=object)
+    df = df.set_axis(labels, axis=1)
     names = labels.map(str)  # labels like 1 and '1' differ in Pandas but collide as JSON keys
     is_duplicate = names.duplicated(keep=False)
     if is_duplicate.any():
@@ -57,11 +60,7 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         df = df.copy()
         df[special_cols] = df[special_cols].astype(str)
 
-    def to_json_key(label: Any) -> Any:
-        return label if label is None or isinstance(label, (str, int, float)) else str(label)
-
-    df = df.set_axis(df.columns.map(to_json_key), axis=1)
-    return df.to_dict('records'), list(df.columns), [to_json_key(label) for label in labels]
+    return df.to_dict('records'), list(df.columns), list(labels)
 
 
 def polars_to_records(df: 'pl.DataFrame') -> tuple[list[dict], list[str]]:
