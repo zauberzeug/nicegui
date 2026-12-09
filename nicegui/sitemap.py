@@ -67,7 +67,7 @@ class Sitemap:
             priority: float | None = None,
             **unknown: Any,
             ) -> None:
-        """Include ``path`` in the sitemap, replacing any prior entry for the same path.
+        r"""Include ``path`` in the sitemap, replacing any prior entry for the same path.
 
         :param path: concrete route path starting with ``/`` (e.g. ``/docs/intro``).
             Parameterized paths (containing ``{...}``), paths not starting with ``/``, and paths
@@ -76,6 +76,7 @@ class Sitemap:
         :param changefreq: ``always``, ``hourly``, ``daily``, ``weekly``, ``monthly``, ``yearly``, or ``never``
         :param priority: relative importance from ``0.0`` to ``1.0``
             (out-of-range values are clamped, non-numeric values are ignored with a warning)
+        :param \*\*unknown: unrecognized metadata keys; passing any raises a ``ValueError``
         """
         if '{' in path:
             raise ValueError(
@@ -107,8 +108,8 @@ class Sitemap:
     def _add_from_decorator(self, path: str, **metadata: Any) -> None:
         """Opt ``path`` in via the ``@ui.page(sitemap=...)`` decorator and record that provenance.
 
-        Unlike :meth:`add`, this remembers that the decorator owns the entry, so a later
-        ``@ui.page(path, sitemap=False)`` may retract it (see :meth:`_remove_from_decorator`).
+        Unlike ``add()``, this remembers that the decorator owns the entry, so a later
+        ``@ui.page(path, sitemap=False)`` may retract it (see ``_remove_from_decorator()``).
         """
         self.add(path, **metadata)
         self._decorator_opted_in.add(path)
@@ -137,7 +138,7 @@ class Sitemap:
         """Validate and clamp a priority value at registration time, warning instead of storing a bad value.
 
         Returns ``None`` (priority omitted) for unset, non-numeric, or non-finite values; otherwise clamps to ``[0.0, 1.0]``.
-        Validating here in :meth:`add` means a bad value warns once at registration rather than on every ``/sitemap.xml`` request.
+        Validating here in ``add()`` means a bad value warns once at registration rather than on every ``/sitemap.xml`` request.
         """
         if value is None:
             return None
