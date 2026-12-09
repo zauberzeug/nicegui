@@ -25,23 +25,19 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                          'You can convert them to strings using something like '
                          '`df.columns = ["_".join(col) for col in df.columns.values]`.')
 
-    def is_special_dtype(dtype) -> bool:
-        return (pd.api.types.is_datetime64_any_dtype(dtype) or
-                pd.api.types.is_timedelta64_dtype(dtype) or
-                pd.api.types.is_complex_dtype(dtype) or
-                pd.api.types.is_object_dtype(dtype) or
-                isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)))
-
-    # a pivot table over dates has a datetime column index; pandas formats it like the values, e.g. "2024-01-01"
-    if is_special_dtype(df.columns.dtype) and not pd.api.types.is_object_dtype(df.columns.dtype):
-        df = df.set_axis(df.columns.astype(str), axis=1)
-
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
         df = df.reset_index()
 
-    # labels like timestamps cannot be JSON keys; object dtype keeps 1 and 2.5 exact instead of inferring floats
-    labels = pd.Index([label if label is None or isinstance(label, (str, int, float)) else str(label)
-                       for label in df.columns], dtype=object)
+    # labels like timestamps cannot be JSON keys; formatting them together as an index makes pandas
+    # drop midnight times like it does for values, e.g. "2024-01-01" for a pivot table over dates
+    is_plain = [isinstance(label, (str, int, float)) and not pd.isna(label) for label in df.columns]
+    special: pd.Index = pd.Index([label for label, plain in zip(df.columns, is_plain, strict=True) if not plain],
+                                 tupleize_cols=False)
+    strings: pd.Index = special.astype(str)
+    formatted = iter(strings.where(strings.notna(), special.map(str)))  # NaT and NaN become "NaT" and "nan"
+    # object dtype keeps e.g. an int label next to a float label exact instead of coercing both to float
+    labels: pd.Index = pd.Index([label if plain else next(formatted)
+                                 for label, plain in zip(df.columns, is_plain, strict=True)], dtype=object)
     df = df.set_axis(labels, axis=1)
     names = labels.map(str)  # labels like 1 and '1' differ in Pandas but collide as JSON keys
     is_duplicate = names.duplicated(keep=False)
@@ -58,6 +54,13 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         duplicate_labels = sorted(set(names[is_duplicate]))
         warn_once(f'The Pandas DataFrame has duplicate column names {duplicate_labels}. '
                   'Their field names are numbered to keep them unique, while the column labels stay unchanged.')
+
+    def is_special_dtype(dtype) -> bool:
+        return (pd.api.types.is_datetime64_any_dtype(dtype) or
+                pd.api.types.is_timedelta64_dtype(dtype) or
+                pd.api.types.is_complex_dtype(dtype) or
+                pd.api.types.is_object_dtype(dtype) or
+                isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)))
 
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
     if not special_cols.empty:

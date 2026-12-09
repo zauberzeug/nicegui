@@ -272,7 +272,8 @@ def test_create_and_update_from_df(screen: Screen, df_type: str):
             update_from_df = table.update_from_pandas
             ui.table.from_pandas(DataFrame([['Foo', 'Bar', 'Baz', 'Qux', 'Quux']],
                                  columns=['same', 'same', 'same_0', 1, '1']))
-            ui.table.from_pandas(DataFrame([['Corge', 'Grault']], columns=pd.to_datetime(['2024-01-01', '2024-01-02'])))
+            ui.table.from_pandas(DataFrame([['Corge', 'Grault', 'Garply', 'Waldo']],
+                                 columns=[pd.Timestamp('2024-01-01'), pd.Timestamp('2024-01-02'), pd.NaT, 'All']))
         else:
             DataFrame = pl.DataFrame
             df = DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21]})
@@ -298,6 +299,9 @@ def test_create_and_update_from_df(screen: Screen, df_type: str):
         screen.should_not_contain('00:00:00')
         screen.should_contain('Corge')
         screen.should_contain('Grault')
+        screen.should_contain('NaT')
+        screen.should_contain('Garply')
+        screen.should_contain('Waldo')
 
     screen.click('Update')
     screen.should_contain('Lionel')
