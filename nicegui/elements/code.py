@@ -10,6 +10,7 @@ from .timer import Timer as timer
 
 
 class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
+    CONTENT_PROP = 'content'
 
     def __init__(self, content: str = '', *, language: str | None = 'python') -> None:
         """Code
@@ -31,7 +32,6 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
                 .props('round flat size=sm').classes('nicegui-code-copy') \
                 .on('click', js_handler=f'() => navigator.clipboard.writeText(getElement("{self.id}").content)')
 
-        self._props['content'] = self.content
         self._last_scroll: float = 0.0
         self.markdown.on('scroll', self._handle_scroll)
         with self:
@@ -44,15 +44,12 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
         self.copy_button.props('icon=content_copy')
 
     def _handle_scroll(self) -> None:
-        self._last_scroll = time.time()
+        self._last_scroll = time.monotonic()
 
     def _update_copy_button(self) -> None:
-        self.copy_button.set_visibility(time.time() > self._last_scroll + 1.0)
+        self.copy_button.set_visibility(time.monotonic() > self._last_scroll + 1.0)
 
     def _render_markdown(self) -> str:
         max_backticks = max(map(len, re.findall(r'`+', self.content)), default=0)
         fence = '`' * max(3, max_backticks + 1)
         return f'{fence}{self._language or ""}\n{self.content}\n{fence}'
-
-    def _handle_content_change(self, content: str) -> None:
-        self._props['content'] = content

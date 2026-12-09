@@ -29,7 +29,7 @@ def test_create_dynamically(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_tag('canvas')
+    screen.find_by_tag('canvas')
 
 
 def test_update(screen: Screen):
@@ -46,7 +46,42 @@ def test_update(screen: Screen):
     assert not screen.find_all_by_tag('canvas')
 
     screen.click('Update')
-    assert screen.find_by_tag('canvas')
+    screen.find_by_tag('canvas')
+
+
+EVIL = {':x': 'document.title = 6 * 7'}
+AXES = {'xAxis': {'type': 'category'}, 'yAxis': {}}
+
+
+@pytest.mark.parametrize('options', [
+    {**AXES, 'dataset': {'source': [EVIL]}, 'series': [{'type': 'bar'}]},
+    {**AXES, 'series': [{'type': 'bar', 'data': [{'value': 1, **EVIL}]}]},
+    {**AXES, 'xAxis': {'type': 'category', 'data': [{'value': 'A', **EVIL}]}, 'series': [{'type': 'bar', 'data': [1]}]},
+    {**AXES, 'series': [{'type': 'line', 'data': [1, 2], 'markPoint': {'data': [{'type': 'max', **EVIL}]}}]},
+    {'series': [{'type': 'graph', 'layout': 'circular', 'nodes': [{'name': 'a', **EVIL}, {'name': 'b'}],
+                 'links': [{'source': 'a', 'target': 'b'}]}]},
+    {'series': [{'type': 'graph', 'layout': 'circular', 'nodes': [{'name': 'a'}, {'name': 'b'}],
+                 'links': [{'source': 'a', 'target': 'b', **EVIL}]}]},
+    {'series': [{'type': 'graph', 'layout': 'circular', 'nodes': [{'name': 'a', 'category': 0}],
+                 'categories': [{'name': 'A', **EVIL}]}]},
+    {'radar': {'indicator': [{'name': 'A', 'max': 1, **EVIL}, {'name': 'B', 'max': 1}, {'name': 'C', 'max': 1}]},
+     'series': [{'type': 'radar', 'data': [{'value': [1, 1, 1]}]}]},
+    {**AXES, 'legend': {'selected': EVIL}, 'series': [{'type': 'bar', 'data': [1]}]},
+    {'series': [{'type': 'pie', 'selectedMap': EVIL, 'data': [{'name': 'a', 'value': 1}]}]},
+], ids=['dataset.source', 'series.data', 'xAxis.data', 'markPoint.data', 'graph.nodes', 'graph.links',
+        'graph.categories', 'radar.indicator', 'legend.selected', 'pie.selectedMap'])
+@pytest.mark.parametrize('via_update', [False, True], ids=['create', 'update'])
+def test_colon_key_in_data_is_not_evaluated(screen: Screen, options: dict, via_update: bool):
+    @ui.page('/')
+    def page():
+        chart = ui.echart({} if via_update else options)
+        ui.button('Update', on_click=lambda: chart.options.update(options))
+
+    screen.open('/')
+    if via_update:
+        screen.click('Update')
+    screen.find_by_tag('canvas')
+    assert screen.selenium.title != '42'
 
 
 def test_nested_card(screen: Screen):
@@ -197,7 +232,8 @@ def test_click(screen: Screen):
     echart = screen.find_by_tag('canvas')
     for x, y in [(20, 20), (0, 70), (60, 30)]:
         screen.click_at_position(echart, x, y)
-    screen.wait(0.5)
+    screen.wait_for(lambda: len(events) == 4)
+    screen.wait(0.1)
     assert [(source, event.component_type, event.name) for source, event in events] == [
         ('point', 'series', 'Test'),
         ('component', 'series', 'Test'),
@@ -218,10 +254,9 @@ def test_3d_chart(screen: Screen):
         })
 
     screen.open('/')
-    assert screen.find_by_tag('canvas')
-    screen.wait(1.0)
+    screen.find_by_tag('canvas')
     # echarts-gl draws via WebGL, so a GL context proves the lazily imported bundle initialized
-    assert screen.selenium.execute_script(
+    screen.wait_for(lambda: screen.selenium.execute_script(
         'const c = document.querySelector("canvas");'
         'return !!(c && (c.getContext("webgl") || c.getContext("webgl2")));'
-    ), 'echarts-gl did not initialize'
+    ))

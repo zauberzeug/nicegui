@@ -6,6 +6,7 @@ services:
     volumes:
       - ./:/app
       - ../../nicegui:/app/nicegui
+      - ../../_nicegui_worker.py:/app/_nicegui_worker.py
     labels:
       - traefik.enable=true
       - traefik.http.routers.nicegui.rule=PathPrefix(`/`)
@@ -26,7 +27,7 @@ services:
       - "6379:6379"
 
   proxy:
-    image: traefik:v2.10
+    image: traefik:v3
     command:
       - --providers.docker
       - --entrypoints.web.address=:80

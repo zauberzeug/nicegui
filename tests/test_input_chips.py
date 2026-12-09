@@ -1,3 +1,5 @@
+from typing import Literal
+
 import pytest
 from selenium.webdriver import Keys
 
@@ -6,7 +8,7 @@ from nicegui.testing import Screen
 
 
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle'])
-def test_add_new_values(screen: Screen, new_value_mode: str):
+def test_add_new_values(screen: Screen, new_value_mode: Literal['add', 'add-unique', 'toggle']):
     @ui.page('/')
     def page():
         chips = ui.input_chips(new_value_mode=new_value_mode)
@@ -40,9 +42,8 @@ def test_input_chips_validation(auto_validation: bool, screen: Screen):
 
     screen.open('/')
     screen.find_by_tag('input').send_keys('DEF' + Keys.ENTER)
-    screen.wait(0.5)
 
     if auto_validation:
         screen.should_contain('Too many')
     else:
-        screen.should_not_contain('Too many')
+        screen.should_not_contain('Too many', duration=1.0)

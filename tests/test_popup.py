@@ -6,7 +6,7 @@ from nicegui.testing import Screen
 
 def test_popup(screen: Screen):
     data = {'name': 'Alice'}
-    popup = None
+    popup: ui.popup
 
     @ui.page('/')
     def page():

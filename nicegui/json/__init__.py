@@ -11,11 +11,12 @@ to override Python's default json module.
 from typing import TYPE_CHECKING
 
 from .. import _lazy
+from .registry import register_type
 
 try:
     from .orjson_wrapper import _dumps_bytes, dumps, loads  # _dumps_bytes is re-exported for response.py
 except ImportError:
-    from .builtin_wrapper import _dumps_bytes, dumps, loads  # type: ignore # noqa: F401
+    from .builtin_wrapper import _dumps_bytes, dumps, loads  # type: ignore[assignment] # noqa: F401
 
 # deferred so that `import nicegui.json` does not pull in FastAPI
 _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
@@ -30,6 +31,7 @@ __all__ = [
     'NiceGUIJSONResponse',
     'dumps',
     'loads',
+    'register_type',
 ]
 
 

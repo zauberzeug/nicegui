@@ -61,14 +61,17 @@ doc.text('', '''
     - `ui.html()`,
     - `ui.markdown()`,
     - `ui.chat_message()`,
-    - `ui.interactive_image()`
+    - `ui.interactive_image()` (its `content`),
+    - `ui.editor()`
     - Other elements with a well-defined purpose that the framework can protect automatically.
 
     **Require developer validation** (the framework cannot distinguish safe from unsafe values):
 
     - `ui.navigate.to()`,
     - `ui.link()`,
-    - `element.style()`
+    - `element.style()`,
+    - the `source` of `ui.image()`, `ui.interactive_image()`, `ui.audio()` and `ui.video()`,
+    - `ui.download()`
 
     **Never use with untrusted input:**
 
@@ -100,17 +103,17 @@ doc.text('', '''
 def url_validation_demo():
     from urllib.parse import urlparse
 
-    def is_safe_url(url: str) -> bool:
+    def has_safe_scheme(url: str) -> bool:
         return urlparse(url.strip()).scheme in ('', 'http', 'https')
 
     def open_link(url: str) -> None:
-        if is_safe_url(url):
+        if has_safe_scheme(url):
             ui.navigate.to(url)
         else:
             ui.notify('Invalid or unsafe URL', type='negative')
 
     def show_link(url: str) -> None:
-        if is_safe_url(url):
+        if has_safe_scheme(url):
             ui.link(target=url)
         else:
             ui.notify('Invalid or unsafe URL', type='negative')
@@ -125,6 +128,54 @@ doc.text('', '''
     ```python
     ui.navigate.to(user_url.value)  # Allows javascript: URL injection!
     ui.link(user_url.value)  # Renders javascript: URLs without validation!
+    ```
+''')
+
+
+@doc.demo('Local File Paths', '''
+    Media elements like `ui.image()`, `ui.interactive_image()`, `ui.audio()` and `ui.video()`
+    as well as `ui.download()` accept a URL or a local file path as their source.
+    A string that names an existing file on the server is treated as a path,
+    and NiceGUI serves that file to the browser.
+
+    When the source comes from user input, a query parameter or a database record,
+    make sure it is the kind of value you expect.
+    If you expect a URL, require an `http` or `https` scheme and a host.
+    The scheme check from the previous section is not enough here,
+    because it accepts relative URLs like `/etc/passwd` or `//etc/passwd`, which are valid local paths as well.
+''')
+def local_file_paths_demo():
+    from urllib.parse import urlparse
+
+    def is_web_url(url: str) -> bool:
+        parsed = urlparse(url.strip())
+        return parsed.scheme in ('http', 'https') and bool(parsed.netloc)
+
+    def show_image(url: str) -> None:
+        if is_web_url(url):
+            image.set_source(url)
+        else:
+            ui.notify('Only http and https URLs are allowed', type='negative')
+
+    user_url = ui.input('Enter image URL', placeholder='/etc/passwd')
+    ui.button('Show image', on_click=lambda: show_image(user_url.value))
+    image = ui.image().classes('w-64')
+
+
+doc.text('', '''
+    If you expect a file, resolve the path and check that it lies within the directory you intend to serve:
+    ```python
+    path = (MEDIA_DIR / filename).resolve()
+    if path.is_relative_to(MEDIA_DIR.resolve()) and path.is_file():
+        ui.image(path)
+    ```
+
+    For downloads, call `ui.download.file()` or `ui.download.from_url()` explicitly instead of `ui.download()`,
+    so a string is never interpreted as the other kind of source.
+
+    **Never do this:**
+    ```python
+    ui.image(request.query_params['src'])  # Serves any file the server can read, e.g. "/app/.env"!
     ```
 ''')
 
@@ -158,6 +209,21 @@ doc.text('', '''
     ```python
     label.style['color'] = user_color.value  # Allows CSS injection and data exfiltration
     ```
+''')
+
+
+doc.text('Values From the Browser', '''
+    Every value that arrives from the browser is untrusted input.
+    Client-side constraints like an input's `maxlength`, a number's `min` and `max` or a select's options
+    are a convenience for the user, not validation:
+    an attacker can send arbitrary values to the server, bypassing the browser entirely.
+
+    This matters most when one user's input is shown to other users,
+    e.g. when binding an element's value to `app.storage.general`.
+    `ui.editor()` sanitizes the HTML it displays by default,
+    but its value on the server is still whatever the browser sent.
+    Sanitize or validate such values on the server, e.g. in an `on_change` handler,
+    before they are stored or passed on.
 ''')
 
 
@@ -279,8 +345,9 @@ doc.text('Additional Resources', '''
 
     1. Keep sanitization enabled (the default)
     2. Validate URL schemes (the framework does not restrict them)
-    3. Validate CSS values (the framework does not escape them)
-    4. Only disable sanitization for trusted content you control
-    5. Apply defense in depth (iframe-blocking headers, input validation)
-    6. Keep NiceGUI up to date
+    3. Validate media sources and download targets (a string naming an existing file is served as a file)
+    4. Validate CSS values (the framework does not escape them)
+    5. Only disable sanitization for trusted content you control
+    6. Apply defense in depth (iframe-blocking headers, input validation)
+    7. Keep NiceGUI up to date
 ''')

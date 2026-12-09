@@ -125,7 +125,7 @@ def register_vue_component(path: Path, *, max_time: float | None) -> Component:
 
 
 def register_library(path: Path, *, import_name: str | None = None, max_time: float | None) -> Library:
-    """Register a *.js library."""
+    """Register a ``*.js`` library."""
     key = compute_key(path, max_time=max_time)
     name = import_name or _get_name(path)
     if path.suffix in {'.js', '.mjs'}:
@@ -230,15 +230,12 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
                                                                           list[str],
                                                                           list[str]]:
     """Generate the resources required by the elements to be sent to the client."""
-    done_libraries: set[str] = set()
     done_components: set[str] = set()
     vue_scripts: list[str] = []
     vue_html: list[str] = []
     vue_styles: list[str] = []
     imports: dict[str, str] = {
         'vue': f'{prefix}/_nicegui/{__version__}/static/vue.esm-browser{".prod" if core.app.config.prod_js else ""}.js',
-        'sass': f'{prefix}/_nicegui/{__version__}/static/sass.default.js',
-        'immutable': f'{prefix}/_nicegui/{__version__}/static/immutable.es.js',
         'dompurify': f'{prefix}/_nicegui/{__version__}/static/dompurify.mjs',
     }
     js_imports: list[str] = []
@@ -246,39 +243,34 @@ def generate_resources(prefix: str, elements: Iterable[Element]) -> tuple[list[s
 
     # build the importmap structure for libraries
     for key, library in libraries.items():
-        if key not in done_libraries:
-            imports[library.name] = f'{prefix}/_nicegui/{__version__}/libraries/{key}'
-            done_libraries.add(key)
+        imports[library.name] = f'{prefix}/_nicegui/{__version__}/libraries/{key}'
 
     # build the importmap structure for ESM modules
     for key, esm_module in esm_modules.items():
-        imports[f'{esm_module.name}'] = f'{prefix}/_nicegui/{__version__}/esm/{key}/index.js'
+        imports[esm_module.name] = f'{prefix}/_nicegui/{__version__}/esm/{key}/index.js'
         imports[f'{esm_module.name}/'] = f'{prefix}/_nicegui/{__version__}/esm/{key}/'
 
     # update the importmap with the overrides
     imports.update(importmap_overrides)
 
     # build the none-optimized component (i.e. the Vue component)
-    for key, vue_component in vue_components.items():
-        if key not in done_components:
-            vue_html.append(vue_component.html)
-            url = f'{prefix}/_nicegui/{__version__}/components/{vue_component.key}'
-            js_imports.append(f'import {{ default as {vue_component.name} }} from "{url}";')
-            js_imports.append(f"{vue_component.name}.template = '#tpl-{vue_component.name}';")
-            js_imports.append(f'app.component("{vue_component.tag}", {vue_component.name});')
-            js_imports_urls.append(url)
-            vue_styles.append(vue_component.style)
-            done_components.add(key)
+    for vue_component in vue_components.values():
+        vue_html.append(vue_component.html)
+        url = f'{prefix}/_nicegui/{__version__}/components/{vue_component.key}'
+        js_imports.append(f'import {{ default as {vue_component.name} }} from "{url}";')
+        js_imports.append(f"{vue_component.name}.template = '#tpl-{vue_component.name}';")
+        js_imports.append(f'app.component("{vue_component.tag}", {vue_component.name});')
+        js_imports_urls.append(url)
+        vue_styles.append(vue_component.style)
 
     # build the resources associated with the elements
     for element in elements:
-        if element.component:
-            js_component = element.component
-            if js_component.key not in done_components and js_component.path.suffix.lower() == '.js':
-                url = f'{prefix}/_nicegui/{__version__}/components/{js_component.key}'
-                js_imports.append(f'import {{ default as {js_component.name} }} from "{url}";')
-                js_imports.append(f'app.component("{js_component.tag}", {js_component.name});')
-                js_imports_urls.append(url)
-                done_components.add(js_component.key)
+        js_component = element.component
+        if isinstance(js_component, JsComponent) and js_component.key not in done_components:
+            url = f'{prefix}/_nicegui/{__version__}/components/{js_component.key}'
+            js_imports.append(f'import {{ default as {js_component.name} }} from "{url}";')
+            js_imports.append(f'app.component("{js_component.tag}", {js_component.name});')
+            js_imports_urls.append(url)
+            done_components.add(js_component.key)
 
     return vue_html, vue_styles, vue_scripts, imports, js_imports, js_imports_urls

@@ -21,15 +21,15 @@ class Timer:
                  ) -> None:
         """Timer
 
-        One major drive behind the creation of NiceGUI was the necessity to have a simple approach to update the interface in regular intervals,
+        One major driver behind the creation of NiceGUI was the necessity to have a simple approach to update the interface in regular intervals,
         for example to show a graph with incoming measurements.
         A timer will execute a callback repeatedly with a given interval.
 
         :param interval: the interval in which the timer is called (can be changed during runtime)
         :param callback: synchronous or asynchronous function to execute when interval elapses
         :param active: whether the callback should be executed or not (can be changed during runtime)
-        :param once: whether the callback is only executed once after a delay specified by `interval` (default: `False`)
-        :param immediate: whether the callback should be executed immediately (default: `True`, ignored if `once` is `True`, *added in version 2.9.0*)
+        :param once: whether the callback is only executed once after a delay specified by ``interval`` (default: ``False``)
+        :param immediate: whether the callback should be executed immediately (default: ``True``, ignored if ``once`` is ``True``, *added in version 2.9.0*)
         """
         super().__init__()
         self.interval = interval
@@ -90,11 +90,11 @@ class Timer:
             with self._get_context():
                 while not self._should_stop():
                     try:
-                        start = time.time()
+                        start = time.monotonic()
                         if self.active:
                             self._current_invocation = asyncio.create_task(self._invoke_callback())
                             await self._current_invocation
-                        dt = time.time() - start
+                        dt = time.monotonic() - start
                         await asyncio.sleep(self.interval - dt)
                     except asyncio.CancelledError:
                         break

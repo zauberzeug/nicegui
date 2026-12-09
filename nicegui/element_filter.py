@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Generic, TypeVar, overload
-
-from typing_extensions import Self
+from typing import Generic, Self, TypeVar, overload
 
 from .context import context
 from .element import Element
@@ -47,7 +45,7 @@ class ElementFilter(Generic[T]):
         It also provides a fluent interface to apply more filters like excluding elements or filtering for elements within a specific parent.
         The filter can be used as an iterator to iterate over the found elements and is always applied while iterating and not when being instantiated.
 
-        And element is yielded if it matches all of the following conditions:
+        An element is yielded if it matches all of the following conditions:
 
         - The element is of the specified kind (if specified).
         - The element is none of the excluded kinds.
@@ -107,7 +105,7 @@ class ElementFilter(Generic[T]):
                 continue
 
             if self._contents or self._exclude_content:
-                element_contents = [content for content in element._displayed_contents(only_visible=self._only_visible)  # pylint: disable=protected-access
+                element_contents = [content for content in element._displayed_contents(only_visible=self._only_visible)
                                     if content is not None and content != '']
                 if any(all(needle not in str(haystack) for haystack in element_contents) for needle in self._contents):
                     continue
@@ -131,7 +129,7 @@ class ElementFilter(Generic[T]):
             if self._not_within_markers and not ancestor_markers.isdisjoint(self._not_within_markers):
                 continue
 
-            yield element  # type: ignore
+            yield element  # type: ignore[misc]
 
     def within(self, *,
                kind: type[Element] | None = None,
@@ -158,7 +156,7 @@ class ElementFilter(Generic[T]):
             assert issubclass(kind, Element)
             self._exclude_kinds.append(kind)
         if marker is not None:
-            self._exclude_markers.append(marker)
+            self._exclude_markers.extend(marker.split())
         if content is not None:
             self._exclude_content.append(content)
         return self

@@ -33,7 +33,7 @@ def create() -> None:
                 t('[Charts](/documentation/echart), [tables](/documentation/table), '
                   '[audio](/documentation/audio)/[video](/documentation/video)'),
                 t('[3D scenes](/documentation/scene)'),
-                t('Straight-forward [data binding](/documentation/section_binding_properties)'),
+                t('Straightforward [data binding](/documentation/section_binding_properties)'),
                 t('Built-in [timer](/documentation/timer) for data refresh'),
             ])
             _card('ph-paint-brush', t('Styling'), [
@@ -52,7 +52,7 @@ def create() -> None:
                 t('Generic [Vue](https://vuejs.org/) to Python bridge'),
                 t('Dynamic GUI through [Quasar](https://quasar.dev/)'),
                 t('Content served with [FastAPI](https://fastapi.tiangolo.com/)'),
-                'Python 3.10+',
+                'Python 3.11+',
             ])
 
 

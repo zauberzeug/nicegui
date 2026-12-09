@@ -1,4 +1,7 @@
 import asyncio
+import re
+
+import pytest
 
 from nicegui import Client, ui
 from nicegui.testing import Screen, User
@@ -12,8 +15,7 @@ def test_run_javascript_on_button_press(screen: Screen):
     screen.open('/')
     assert screen.selenium.title == 'NiceGUI'
     screen.click('change title')
-    screen.wait(0.5)
-    screen.should_contain('A New Title')
+    screen.wait_for_js('document.title', 'A New Title')
 
 
 def test_run_javascript_on_value_change(screen: Screen):
@@ -24,14 +26,11 @@ def test_run_javascript_on_value_change(screen: Screen):
         ui.run_javascript('document.title = "Initial Title"')
 
     screen.open('/')
-    screen.wait(0.5)
-    screen.should_contain('Initial Title')
+    screen.wait_for_js('document.title', 'Initial Title')
     screen.click('A')
-    screen.wait(0.5)
-    screen.should_contain('Page A')
+    screen.wait_for_js('document.title', 'Page A')
     screen.click('B')
-    screen.wait(0.5)
-    screen.should_contain('Page B')
+    screen.wait_for_js('document.title', 'Page B')
 
 
 def test_run_javascript_before_client_connected(screen: Screen):
@@ -44,15 +43,15 @@ def test_run_javascript_before_client_connected(screen: Screen):
     screen.open('/')
     screen.should_contain('before js')
     screen.should_contain('after js')
-    screen.wait(0.5)
-    screen.should_contain('New Title')
+    screen.wait_for_js('document.title', 'New Title')
 
 
 def test_response_from_javascript(screen: Screen):
     @ui.page('/')
     def page():
         async def compute() -> None:
-            response = await ui.run_javascript('1 + 41')
+            ui.run_javascript('window.answer = 41')  # must not be overtaken by the awaited call (#6472)
+            response = await ui.run_javascript('window.answer + 1')
             ui.label(response)
 
         ui.button('compute', on_click=compute)
@@ -97,23 +96,47 @@ def test_simultaneous_async_javascript(screen: Screen):
     screen.should_contain('B: 2')
 
 
-async def test_awaited_run_javascript_resolves_when_client_is_deleted(user: User):
-    """The task awaiting run_javascript must not time out or wait forever when the client is deleted, e.g. after a disconnect."""
+@pytest.mark.parametrize('connected', [False, True])
+async def test_awaited_run_javascript_resolves_when_client_is_deleted(user: User, connected: bool):
+    """The task awaiting run_javascript must not time out or wait forever when the client is deleted, e.g. after a disconnect,
+    neither while waiting for the connection nor while waiting for the browser's response."""
     clients: list[Client] = []
     results = []
 
     @ui.page('/')
     async def page():
         clients.append(ui.context.client)
-        results.append(await ui.run_javascript('window.innerWidth'))
+        results.append(await ui.run_javascript('window.innerWidth', timeout=30))  # nobody ever answers
 
-    await user.http_client.get('/')  # request the page without ever opening the websocket
-    await asyncio.sleep(0)
+    if connected:
+        await user.open('/')  # the code is sent, the page function waits for the response
+    else:
+        await user.http_client.get('/')  # request the page without ever opening the websocket
+    await asyncio.sleep(0.1)
     assert not results
 
-    Client.prune_instances(client_age_threshold=0)  # delete the client, waking up connected()
+    clients[0].delete()  # as done by Client.prune_instances() or after the reconnect timeout
     await asyncio.sleep(0.1)  # let the page function resume
     assert results == [None]  # the page function resumed with None instead of timing out
 
     # calling on a deleted client resolves immediately
     assert await clients[0].run_javascript('window.innerWidth') is None
+
+
+async def test_received_response_is_not_overwritten_by_client_deletion(user: User):
+    """A response that has arrived but not yet been consumed must survive a client deletion."""
+    clients: list[Client] = []
+    result: asyncio.Future = asyncio.get_running_loop().create_future()
+
+    def respond_and_delete(_):
+        asyncio.get_running_loop().call_soon(clients[0].delete)  # runs after the response, before the awaiter resumes
+        return 42
+    user.javascript_rules[re.compile(r'window\.innerWidth')] = respond_and_delete
+
+    @ui.page('/')
+    async def page():
+        clients.append(ui.context.client)
+        result.set_result(await ui.run_javascript('window.innerWidth', timeout=30))
+
+    await user.open('/')
+    assert await asyncio.wait_for(result, timeout=1.0) == 42

@@ -14,7 +14,7 @@ def test_hello_world(screen: Screen):
 def test_text_0(screen: Screen):
     @ui.page('/')
     def page():
-        ui.label(0)
+        ui.label(0)  # type: ignore[arg-type]
 
     screen.open('/')
     screen.should_contain('0')
