@@ -1,7 +1,8 @@
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.elements.markdown import render_markdown
+from nicegui.testing import Screen, User
 
 
 def test_markdown(screen: Screen):
@@ -125,3 +126,62 @@ def test_xss_sanitization(screen: Screen):
     screen.allowed_js_errors.append('/x - Failed to load resource')
     screen.open('/')
     assert screen.find_by_tag('img').get_attribute('onerror') is None
+
+
+def test_extras_as_mapping():
+    html = render_markdown('my_snake_case_name', {'middle-word-em': False})
+    assert html == '<p>my_snake_case_name</p>\n'
+
+
+def test_extras_mapping_enables_an_extra_without_options():
+    html = render_markdown('| First |\n| --- |\n| A |', {'tables': None})
+    assert '<table>' in html
+
+
+def test_extras_mapping_options_are_part_of_the_cache_key():
+    emphasized = render_markdown('my_snake_case_name', {'middle-word-em': True})
+    plain = render_markdown('my_snake_case_name', {'middle-word-em': False})
+    assert '<em>snake</em>' in emphasized
+    assert '<em>' not in plain
+
+
+def test_unhashable_extra_option_bypasses_the_cache():
+    class Unhashable:
+        __hash__ = None  # type: ignore[assignment]
+
+    html = render_markdown('~~gone~~', {'strike': Unhashable()})
+    assert '<s>gone</s>' in html
+
+
+async def test_markdown_with_extras_mapping(user: User):
+    @ui.page('/')
+    def page():
+        ui.markdown('my_snake_case_name', extras={'middle-word-em': False})
+
+    await user.open('/')
+    await user.should_see('my_snake_case_name')
+
+
+async def test_markdown_with_extras_mapping_after_content_change(user: User):
+    m: ui.markdown
+
+    @ui.page('/')
+    def page():
+        nonlocal m
+        m = ui.markdown('a_b_c', extras={'middle-word-em': False})
+        ui.button('Set new content', on_click=lambda: m.set_content('d_e_f'))
+
+    await user.open('/')
+    user.find('Set new content').click()
+    await user.should_see('d_e_f')
+
+
+async def test_default_extras_as_mapping(user: User):
+    ui.markdown.default_extras = {'middle-word-em': False}
+
+    @ui.page('/')
+    def page():
+        ui.markdown('my_snake_case_name')
+
+    await user.open('/')
+    await user.should_see('my_snake_case_name')
