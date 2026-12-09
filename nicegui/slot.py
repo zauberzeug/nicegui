@@ -3,9 +3,7 @@ from __future__ import annotations
 import asyncio
 import weakref
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, ClassVar
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from .logging import log
 
@@ -61,7 +59,7 @@ class Slot:
     async def prune_stacks(cls) -> None:
         """Remove stale slot stacks."""
         try:
-            running = {id(task) for task in asyncio.tasks.all_tasks() if not task.done() and not task.cancelled()}
+            running = {id(task) for task in asyncio.tasks.all_tasks()}
 
             # ID 0 is the special ID used in cases where no task is active (see get_task_id).
             # Since it has no associated task, we always assume it to be active

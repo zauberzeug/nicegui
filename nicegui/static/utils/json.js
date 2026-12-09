@@ -4,10 +4,6 @@ export function cleanObject(obj, keysToRemove = [], seen = new WeakSet()) {
     return obj;
   }
 
-  if (typeof value === "function") {
-    return undefined;
-  }
-
   if (seen.has(obj)) {
     return undefined;
   }

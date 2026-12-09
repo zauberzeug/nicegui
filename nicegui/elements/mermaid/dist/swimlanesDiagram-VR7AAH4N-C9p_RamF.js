@@ -1,0 +1,2 @@
+import{c as t,s as r}from"./flowDiagram-HODETNUW-DygBqMoN.js";import{_ as n}from"./index-T1z2XMLg.js";import"./chunk-5VM5RSS4-C3oYidg0.js";import"./chunk-XXDRQBXY-8s80XO1A.js";import"./chunk-POPQ4Y6H-Cz6aiaj0.js";import"./chunk-F27PBJKO-C2eH6vLQ.js";import"./channel-BfiX_e-H.js";var s=t({defaultLayout:"swimlane",styles:n(t=>`${r(t)}\n  .swimlane.cluster rect {\n    stroke: ${t.clusterBorder} !important;\n  }\n  [data-look="neo"].cluster rect {\n    filter: none;\n  }\n`,"getStyles")});export{s as diagram};
+//# sourceMappingURL=swimlanesDiagram-VR7AAH4N-C9p_RamF.js.map

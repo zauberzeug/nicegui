@@ -69,10 +69,6 @@ export default {
     dynamicResourcePath: String,
     resourceName: String,
     sanitize: Boolean,
-    useMermaid: {
-      required: false,
-      default: false,
-      type: Boolean,
-    },
+    useMermaid: Boolean,
   },
 };
