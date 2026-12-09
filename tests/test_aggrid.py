@@ -175,7 +175,7 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            pandas_df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer'})
+            pandas_df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer', True: 'yes'})
             ui.aggrid.from_pandas(pandas_df)
             ui.aggrid.from_pandas(pd.DataFrame([['Foo', 'Bar', 'Baz']], columns=['sameName', 'sameName', 'sameName_0']))
             ui.aggrid.from_pandas(pd.DataFrame([['Corge', 'Grault']],
@@ -192,6 +192,7 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
     screen.should_contain('42')
     screen.should_contain('answer')
     if df_type == 'pandas':
+        screen.should_contain('yes')
         screen.should_contain('Foo')
         screen.should_contain('Bar')
         screen.should_contain('Baz')

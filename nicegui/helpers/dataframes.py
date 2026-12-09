@@ -14,7 +14,7 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
 
     Column labels which are equal as strings are numbered to get unique keys (e.g. "a_0" and "a_1"),
     while the labels keep the original names.
-    Column labels which cannot be JSON keys (like timestamps from a pivot table) are converted to strings.
+    Column labels other than strings and numbers (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
     objects, periods and intervals) are converted to strings.
     """
@@ -28,9 +28,11 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
         df = df.reset_index()
 
-    # labels like timestamps cannot be JSON keys; formatting them together as an index makes pandas
-    # drop midnight times like it does for values, e.g. "2024-01-01" for a pivot table over dates
-    is_plain = [isinstance(label, (str, int, float)) and not pd.isna(label) for label in df.columns]
+    # labels like timestamps cannot be JSON keys and booleans would become "true" instead of the field name "True";
+    # formatting them together as an index makes pandas drop midnight times like it does for values,
+    # e.g. "2024-01-01" for a pivot table over dates
+    is_plain = [isinstance(label, (str, int, float)) and not isinstance(label, bool) and not pd.isna(label)
+                for label in df.columns]
     special: pd.Index = pd.Index([label for label, plain in zip(df.columns, is_plain, strict=True) if not plain],
                                  tupleize_cols=False)
     strings: pd.Index = special.astype(str)
