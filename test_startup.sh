@@ -20,7 +20,7 @@ run() {
     request_output_file=$(mktemp)
     local exitcode=0
     local timeout_seconds=15
-    { timeout "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds"); } > "$output_file" 2>&1 &
+    { timeout -k 5 "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds"); } > "$output_file" 2>&1 &
     local pid=$!
 
     local ready=0
