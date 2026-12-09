@@ -303,6 +303,7 @@ def test_opening_and_closing_popup_with_screen(multiple: bool, screen: Screen):
     fruits.click()
     screen.click('Apple')
     if multiple:
+        screen.should_contain("value = ['Apple']")
         screen.click('Banana')
         screen.should_contain("value = ['Apple', 'Banana']")
         screen.should_contain('open')
