@@ -66,7 +66,7 @@ class page:
             (NiceGUI does not enumerate page paths anywhere public by default, so opt-in preserves
             apps relying on unguessable URLs). Pass ``True`` to include with no metadata, or a dict like
             ``{'lastmod': '2026-05-14', 'changefreq': 'weekly', 'priority': 0.8}`` to attach metadata.
-            Paths with ``{...}`` parameters are always skipped (no enumerator).
+            Paths with ``{...}`` parameters raise a ``ValueError`` (no enumerator).
             Note: the path is recorded at decoration time and does *not* reflect a later
             ``app.include_router(router, prefix=...)``; behind an include-prefix, call
             ``app.sitemap.add('/full/prefixed/path', ...)`` explicitly instead.
