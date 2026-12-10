@@ -62,3 +62,20 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert changes == [(100, 40), (40, 30)], 'shrinking the limits clamps the value and reports the previous one'
     assert (splitter.min, splitter.max) == (0, 30)
     assert splitter.props['limits'] == [0, 30], 'the limits prop follows the properties'
+
+
+async def test_a_missing_limit_gets_quasars_default(user: User):
+    splitter: ui.splitter
+
+    @ui.page('/')
+    def page():
+        nonlocal splitter
+        splitter = ui.splitter(limits=None, value=50)
+
+    await user.open('/')
+    assert 'limits' not in splitter.props, 'without limits, QSplitter applies its own defaults'
+    splitter.min = 20
+    assert splitter.props['limits'] == [20, 90], 'QSplitter needs two numbers, so the missing one is its default'
+    assert splitter.value == 50
+    splitter.value = 95
+    assert splitter.value == 90

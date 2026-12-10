@@ -1,3 +1,5 @@
+import math
+
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.bounded_value_element import BoundedValueElement
@@ -52,4 +54,12 @@ class Splitter(BoundedValueElement[float | None, float | None], DisableableEleme
 
     @_bounds.setter
     def _bounds(self, bounds: tuple[float | None, float | None]) -> None:
-        self._props.set_optional('limits', None if bounds == (None, None) else list(bounds))
+        lower, upper = bounds
+        if lower is None and upper is None:
+            self._props.pop('limits', None)  # QSplitter falls back to its defaults
+            return
+        percent = self._props.get('unit', '%') == '%'  # QSplitter needs two numbers, a missing one gets its default
+        self._props['limits'] = [
+            lower if lower is not None else 10 if percent else 50,
+            upper if upper is not None else 90 if percent else math.inf,
+        ]
