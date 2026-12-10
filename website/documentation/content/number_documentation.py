@@ -24,15 +24,12 @@ def clearable():
     A negative precision rounds to places before the decimal point.
     Rounding occurs when the input loses focus, when `min`, `max` or `precision` change,
     or when `sanitize()` is called manually.
+    This demo displays one decimal place while storing three.
 ''')
 def decimal_places():
-    display_only = ui.number('Display only', value=3.14159, format='%.2f')
-    display_only.sanitize()
-    ui.label().bind_text_from(display_only, 'value', lambda value: f'Stored with format: {value}')
-
-    rounded = ui.number('Round the value', value=3.14159, format='%.2f', precision=2)
-    rounded.sanitize()
-    ui.label().bind_text_from(rounded, 'value', lambda value: f'Stored with precision: {value}')
+    n = ui.number('Number', value=3.14159, format='%.1f', precision=3)
+    n.sanitize()
+    ui.label().bind_text_from(n, 'value', lambda value: f'Stored value: {value}')
 
 
 doc.reference(ui.number)
