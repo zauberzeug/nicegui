@@ -51,3 +51,6 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert changes == [], 'clamping the initial value is not a change'
     knob.value = 0.2
     assert changes == [(1.0, 0.2)]
+    knob.max = 0.1
+    assert changes == [(1.0, 0.2), (0.2, 0.1)], 'shrinking the bounds clamps the value and reports the previous one'
+    assert (knob.min, knob.max) == (0.0, 0.1)

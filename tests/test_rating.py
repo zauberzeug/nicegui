@@ -60,6 +60,11 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert changes == [], 'clamping the initial rating is not a change'
     rating.value = 2
     assert changes == [(5, 2)]
+    rating.max = 1
+    assert changes == [(5, 2), (2, 1)], 'shrinking the maximum clamps the rating and reports the previous one'
+    assert rating.min == 0, 'a rating has no lower bound other than 0'
+    with pytest.raises(AttributeError):
+        rating.min = 1  # type: ignore[misc]
 
 
 async def test_bounds_from_default_props_are_converted(user: User):

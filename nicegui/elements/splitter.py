@@ -1,13 +1,10 @@
-from typing import Any
-
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
-from ..helpers import clamp
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Splitter(ValueElement[float | None], DisableableElement, default_classes='nicegui-splitter'):
+class Splitter(BoundedValueElement[float | None, float | None], DisableableElement, default_classes='nicegui-splitter'):
 
     @resolve_defaults
     def __init__(self, *,
@@ -28,10 +25,10 @@ class Splitter(ValueElement[float | None], DisableableElement, default_classes='
         It provides three customizable slots, ``before``, ``after``, and ``separator``,
         which can be used to embed other elements within the splitter.
 
-        *Updated in version 4.2.0: The value is kept between ``limits``.
-        A value outside the bounds is clamped,
-        whether it comes from the constructor, an assignment or a binding.
-        A bound changed later through ``props()`` applies from the next assignment on.*
+        *Updated in version 4.2.0: The value is kept inside ``limits``.
+        A value outside the limits is clamped,
+        whether it comes from the constructor, an assignment, a binding or a change of the limits.
+        The limits are available as properties ``min`` and ``max``.*
 
         :param horizontal: Whether to split horizontally instead of vertically
         :param reverse: Whether to apply the model size to the second panel instead of the first
@@ -39,16 +36,20 @@ class Splitter(ValueElement[float | None], DisableableElement, default_classes='
         :param value: Size of the first panel (or second if using reverse)
         :param on_change: callback which is invoked when the user releases the splitter
         """
-        super().__init__(tag='q-splitter', value=clamp(value, *limits) if limits is not None else value,
-                         on_value_change=on_change, throttle=0.05)
+        lower, upper = limits if limits is not None else (None, None)
+        super().__init__(tag='q-splitter', min=lower, max=upper, value=value, on_value_change=on_change, throttle=0.05)
         self._props.set_bool('horizontal', horizontal)
         self._props.set_bool('reverse', reverse)
-        self._props.set_optional('limits', limits)
 
         self.before = self.add_slot('before')
         self.after = self.add_slot('after')
         self.separator = self.add_slot('separator')
 
-    def _to_valid_value(self, value: Any) -> Any:
+    @property
+    def _bounds(self) -> tuple[float | None, float | None]:
         limits = self._props.get('limits')
-        return value if limits is None else clamp(value, *limits)
+        return (None, None) if limits is None else (limits[0], limits[1])
+
+    @_bounds.setter
+    def _bounds(self, bounds: tuple[float | None, float | None]) -> None:
+        self._props.set_optional('limits', None if bounds == (None, None) else list(bounds))

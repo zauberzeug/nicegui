@@ -40,3 +40,6 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert changes == [], 'clamping the initial value is not a change'
     slider.value = 40
     assert changes == [(100, 40)]
+    slider.max = 30
+    assert changes == [(100, 40), (40, 30)], 'shrinking the bounds clamps the value and reports the previous one'
+    assert (slider.min, slider.max) == (0, 30)

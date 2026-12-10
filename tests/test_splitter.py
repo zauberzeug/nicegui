@@ -58,3 +58,7 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert changes == [], 'clamping the initial size is not a change'
     splitter.value = 40
     assert changes == [(100, 40)]
+    splitter.max = 30
+    assert changes == [(100, 40), (40, 30)], 'shrinking the limits clamps the value and reports the previous one'
+    assert (splitter.min, splitter.max) == (0, 30)
+    assert splitter.props['limits'] == [0, 30], 'the limits prop follows the properties'

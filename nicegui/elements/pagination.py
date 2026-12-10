@@ -1,13 +1,10 @@
-from typing import Any
-
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
-from ..helpers import clamp
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Pagination(ValueElement[int | None], DisableableElement):
+class Pagination(BoundedValueElement[int | None, int], DisableableElement):
 
     @resolve_defaults
     def __init__(self,
@@ -21,7 +18,7 @@ class Pagination(ValueElement[int | None], DisableableElement):
 
         *Updated in version 4.2.0: The value is kept inside the bounds.
         A page outside ``min`` and ``max`` is clamped to the nearest bound,
-        whether it comes from the constructor, an assignment or a change of the bounds.*
+        whether it comes from the constructor, an assignment, a binding or a change of the bounds.*
 
         :param min: minimum page number
         :param max: maximum page number
@@ -31,34 +28,8 @@ class Pagination(ValueElement[int | None], DisableableElement):
         """
         if value is ...:
             value = min
-        super().__init__(tag='q-pagination', value=clamp(value, min, max), on_value_change=on_change)
-        self._props['min'] = min
-        self._props['max'] = max
+        super().__init__(tag='q-pagination', min=min, max=max, value=value, on_value_change=on_change)
         self._props['direction-links'] = direction_links
-
-    @property
-    def min(self) -> int:
-        """Minimum page number"""
-        return self._props['min']
-
-    @min.setter
-    def min(self, value: int) -> None:
-        if self._props['min'] == value:
-            return
-        self._props['min'] = value
-        self.value = self.value
-
-    @property
-    def max(self) -> int:
-        """Maximum page number"""
-        return self._props['max']
-
-    @max.setter
-    def max(self, value: int) -> None:
-        if self._props['max'] == value:
-            return
-        self._props['max'] = value
-        self.value = self.value
 
     @property
     def direction_links(self) -> bool:
@@ -68,6 +39,3 @@ class Pagination(ValueElement[int | None], DisableableElement):
     @direction_links.setter
     def direction_links(self, value: bool) -> None:
         self._props['direction-links'] = value
-
-    def _to_valid_value(self, value: Any) -> Any:
-        return clamp(value, self.min, self.max)
