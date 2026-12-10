@@ -15,9 +15,11 @@ from .mixins.content_element import ContentElement
 Extras = list[str] | dict[str, Any]
 '''Markdown extras: a list of names, or a mapping of names to the options they take.'''
 
-# A mapping is frozen to a tuple of sorted items, a sequence to a tuple, so that the cache key is
-# hashable and independent of the insertion order. The ``FrozenExtras`` marker keeps the two apart
-# when the options are thawed again for markdown2, which reads some of them as mappings.
+# Extras are frozen into hashable tuples to be usable as cache keys. A mapping is frozen into a
+# ``FrozenExtras`` tuple of sorted items, a sequence into a plain tuple, so that the two stay apart
+# when they are thawed again for markdown2, which reads some options as mappings and others as sequences.
+
+
 class FrozenExtras(tuple):
     """Hashable form of an extras mapping, which keeps mappings and sequences apart."""
 
@@ -37,8 +39,8 @@ class Markdown(ContentElement, component='markdown.js', default_classes='nicegui
 
         :param content: the Markdown content to be displayed
         :param extras: `markdown2 extensions <https://github.com/trentm/python-markdown2/wiki/Extras#implemented-extras>`_
-            to enable, either as a list of names or as a mapping of names to the options they take,
-            e.g. ``{'middle-word-em': False}``
+            to enable, either as a list of names or, *since version 4.2.0*, as a mapping of names to the
+            options they take, e.g. ``{'middle-word-em': False}``
             (default: ``['fenced-code-blocks', 'tables']``, *since version 3.14.0*: can be set via ``ui.markdown.default_extras``)
         :param sanitize: sanitization mode:
             ``True`` (default) uses client-side sanitization via DOMPurify,

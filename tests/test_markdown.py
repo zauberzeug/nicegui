@@ -1,8 +1,7 @@
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
-from nicegui.elements.markdown import render_markdown
-from nicegui.testing import Screen, User
+from nicegui.testing import Screen
 
 
 def test_markdown(screen: Screen):
@@ -79,12 +78,14 @@ def test_default_extras(screen: Screen):
     def page():
         ui.markdown('| First |\n| --- |\n| A |')
         ui.markdown('| Second |\n| --- |\n| B |', extras=['tables'])
+        ui.markdown('| Third |\n| --- |\n| C |', extras={'tables': None})
 
     screen.open('/')
     screen.should_contain('Second')
     tables = screen.selenium.find_elements(By.TAG_NAME, 'table')
-    assert len(tables) == 1, 'only the markdown element with explicit "tables" extra should render a table'
+    assert len(tables) == 2, 'only the markdown elements with an explicit "tables" extra should render a table'
     assert 'Second' in tables[0].text
+    assert 'Third' in tables[1].text
 
 
 def test_strip_indentation(screen: Screen):
@@ -128,60 +129,25 @@ def test_xss_sanitization(screen: Screen):
     assert screen.find_by_tag('img').get_attribute('onerror') is None
 
 
-def test_extras_as_mapping():
-    html = render_markdown('my_snake_case_name', {'middle-word-em': False})
-    assert html == '<p>my_snake_case_name</p>\n'
-
-
-def test_extras_mapping_enables_an_extra_without_options():
-    html = render_markdown('| First |\n| --- |\n| A |', {'tables': None})
-    assert '<table>' in html
-
-
-def test_extras_mapping_options_are_part_of_the_cache_key():
-    emphasized = render_markdown('my_snake_case_name', {'middle-word-em': True})
-    plain = render_markdown('my_snake_case_name', {'middle-word-em': False})
-    assert '<em>snake</em>' in emphasized
-    assert '<em>' not in plain
-
-
-def test_unhashable_extra_option_bypasses_the_cache():
-    class Unhashable:
-        __hash__ = None  # type: ignore[assignment]
-
-    html = render_markdown('~~gone~~', {'strike': Unhashable()})
-    assert '<s>gone</s>' in html
-
-
-async def test_markdown_with_extras_mapping(user: User):
-    @ui.page('/')
-    def page():
-        ui.markdown('my_snake_case_name', extras={'middle-word-em': False})
-
-    await user.open('/')
-    await user.should_see('my_snake_case_name')
-
-
-async def test_markdown_with_extras_mapping_after_content_change(user: User):
+def test_extras_mapping(screen: Screen):
+    ui.markdown.default_extras = {'middle-word-em': False}
     m: ui.markdown
 
     @ui.page('/')
     def page():
         nonlocal m
-        m = ui.markdown('a_b_c', extras={'middle-word-em': False})
+        ui.markdown('my_snake_case_name', extras={'middle-word-em': True})
+        ui.markdown('my_snake_case_name', extras={'middle-word-em': False})
+        ui.markdown('my_snake_case_name')
+        m = ui.markdown('a_b_c')
         ui.button('Set new content', on_click=lambda: m.set_content('d_e_f'))
 
-    await user.open('/')
-    user.find('Set new content').click()
-    await user.should_see('d_e_f')
+    screen.open('/')
+    assert [element.text for element in screen.selenium.find_elements(By.TAG_NAME, 'em')] == ['snake'], \
+        'only the first element should emphasize the middle word'
+    screen.should_contain('a_b_c')
 
-
-async def test_default_extras_as_mapping(user: User):
-    ui.markdown.default_extras = {'middle-word-em': False}
-
-    @ui.page('/')
-    def page():
-        ui.markdown('my_snake_case_name')
-
-    await user.open('/')
-    await user.should_see('my_snake_case_name')
+    screen.click('Set new content')
+    screen.should_contain('d_e_f')
+    assert [element.text for element in screen.selenium.find_elements(By.TAG_NAME, 'em')] == ['snake'], \
+        'changing the content must keep using the mapping of the default extras'

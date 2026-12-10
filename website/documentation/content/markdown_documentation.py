@@ -1,3 +1,5 @@
+import re
+
 from nicegui import ui
 
 from . import doc
@@ -53,6 +55,16 @@ def markdown_tables():
         | Max        | Planck    |
         | Marie      | Curie     |
     ''', extras=['tables'])
+
+
+@doc.demo('Markdown with link patterns', '''
+    Some extras take options, so they must be enabled by passing `extras` as a mapping instead of a list.
+    The "link-patterns" extra for example turns bare URLs into links by using a regular expression:
+''')
+def markdown_link_patterns():
+    ui.markdown('''
+        Bare URLs like https://nicegui.io are turned into links.
+    ''', extras={'link-patterns': [(re.compile(r'https?://[^\s]+'), r'\g<0>')]})
 
 
 @doc.demo('Mermaid diagrams', '''
