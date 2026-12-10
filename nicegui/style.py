@@ -11,8 +11,18 @@ if TYPE_CHECKING:
 
 T = TypeVar('T', bound='Element')
 
-# declarations end at semicolons outside of quotes and parentheses, unlike the one in "url(data:image/png;base64,...)"
-DECLARATION_PATTERN = re.compile(r'''(?:[^;'"(]|'[^']*'|"[^"]*"|\([^)]*\)|['"(])+''')
+DECLARATION_PATTERN = re.compile(r'''
+# A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes and parentheses
+(?:
+    [^;'"(]                 # an ordinary character
+    | '[^']*'               # a string in single quotes
+    | "[^"]*"               # a string in double quotes
+    | \(                    # a parenthesized group like "url(data:image/png;base64,...)"
+        (?:[^)'"] | '[^']*' | "[^"]*")*     # which may contain quoted strings with ")"
+      \)
+    | ['"(]                 # an unmatched quote or parenthesis, taken as an ordinary character
+)+
+''', re.VERBOSE)
 
 
 class Style(ObservableDict[str, str], Generic[T]):

@@ -60,6 +60,8 @@ def test_classes(screen: Screen):
     ('background-image: url(data:image/png;base64,iVBORw0KGgo=); color: red',
      {'background-image': 'url(data:image/png;base64,iVBORw0KGgo=)', 'color': 'red'}),
     ("font-family: 'a;b', serif", {'font-family': "'a;b', serif"}),
+    ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
+     {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected
