@@ -30,7 +30,6 @@ class Server(uvicorn.Server):
         cls.instance = cls(config=config)
 
     def run(self, sockets: list[socket.socket] | None = None) -> None:
-        self.instance = self
         assert isinstance(self.config, CustomServerConfig)
         if self.config.method_queue is not None and self.config.response_queue is not None:
             core.app.native.main_window = native.WindowProxy()

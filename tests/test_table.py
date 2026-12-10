@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -36,6 +37,7 @@ def test_table(screen: Screen):
     screen.should_contain('Alice')
     screen.should_contain('Bob')
     screen.should_contain('Lionel')
+    screen.should_not_contain('Records per page')
 
 
 def test_pagination_int(screen: Screen):
@@ -47,7 +49,7 @@ def test_pagination_int(screen: Screen):
     screen.should_contain('Alice')
     screen.should_contain('Bob')
     screen.should_not_contain('Lionel')
-    screen.should_contain('1-2 of 3')
+    screen.should_contain('1–2 of 3')  # noqa: RUF001
 
 
 def test_pagination_dict(screen: Screen):
@@ -59,7 +61,57 @@ def test_pagination_dict(screen: Screen):
     screen.should_contain('Alice')
     screen.should_contain('Bob')
     screen.should_not_contain('Lionel')
-    screen.should_contain('1-2 of 3')
+    screen.should_contain('1–2 of 3')  # noqa: RUF001
+
+
+@pytest.mark.parametrize('pagination,pagination_controls,expected', [
+    (None, None, False),
+    (5, None, True),
+    (5, False, False),
+    (None, True, True),
+])
+def test_pagination(screen: Screen, pagination: int | None, pagination_controls: bool | None, expected: bool):
+    @ui.page('/')
+    def page():
+        ui.table(columns=columns(), rows=rows(), pagination=pagination, pagination_controls=pagination_controls)
+
+    screen.open('/')
+    if expected:
+        screen.should_contain('Records per page')
+    else:
+        screen.should_not_contain('Records per page')
+
+
+@pytest.mark.parametrize('pagination_controls', [None, False])
+def test_pagination_setter(screen: Screen, pagination_controls: bool | None):
+    @ui.page('/')
+    def page():
+        table = ui.table(columns=columns(), rows=rows(), pagination_controls=pagination_controls)
+        table.pagination = {'rowsPerPage': 2}
+
+    screen.open('/')
+    screen.should_contain('Alice')
+    screen.should_contain('Bob')
+    screen.should_not_contain('Lionel')
+    if pagination_controls is None:
+        screen.should_contain('1–2 of 3')  # noqa: RUF001
+    else:
+        screen.should_not_contain('Records per page')
+
+
+def test_server_side_rows_number_survives_mount(screen: Screen):
+    @ui.page('/')
+    def page():
+        table = ui.table(columns=[{'name': 'id', 'label': 'ID', 'field': 'id'}], rows=[], row_key='id',
+                         pagination={'page': 1, 'rowsPerPage': 10, 'rowsNumber': 0})
+
+        def load():
+            table.update_rows([{'id': 1}, {'id': 2}])
+            table.pagination = {**table.pagination, 'rowsNumber': 2}
+        ui.timer(0, load, once=True)
+
+    screen.open('/')
+    screen.should_contain('1–2 of 2')  # noqa: RUF001
 
 
 def test_filter(screen: Screen):
@@ -94,7 +146,6 @@ def test_add_remove(screen: Screen):
     screen.should_contain('Carol')
 
     screen.click('Remove')
-    screen.wait(0.5)
     screen.should_not_contain('Alice')
 
 
@@ -124,7 +175,7 @@ def test_slots(screen: Screen):
 
 
 def test_selection(screen: Screen):
-    table = None
+    table: ui.table
 
     @ui.page('/')
     def page():
@@ -135,7 +186,6 @@ def test_selection(screen: Screen):
 
     screen.open('/')
     screen.find('Alice').find_element(By.XPATH, 'preceding-sibling::td').click()
-    screen.wait(0.5)
     screen.should_contain('1 record selected.')
 
     screen.find('Bob').find_element(By.XPATH, 'preceding-sibling::td').click()
@@ -146,13 +196,11 @@ def test_selection(screen: Screen):
     screen.wait(0.5)
 
     screen.find('Lionel').find_element(By.XPATH, 'preceding-sibling::td').click()
-    screen.wait(0.5)
     screen.should_contain('2 records selected.')
     assert table.selection == 'multiple'
 
     screen.click('none')
-    screen.wait(0.5)
-    screen.should_not_contain('1 record selected.')
+    screen.should_not_contain('1 record selected.', duration=1.0)
     assert table.selection is None
 
 
@@ -177,7 +225,6 @@ def test_remove_selection(screen: Screen):
     screen.should_contain('1 record selected.')
 
     screen.click('Remove first row')
-    screen.wait(0.5)
     screen.should_not_contain('Alice')
     screen.should_not_contain('1 record selected.')
 
@@ -202,14 +249,12 @@ def test_replace_rows(screen: Screen):
     screen.should_contain('Lionel')
 
     screen.click('Replace rows with C.')
-    screen.wait(0.5)
     screen.should_not_contain('Alice')
     screen.should_not_contain('Bob')
     screen.should_not_contain('Lionel')
     screen.should_contain('Carol')
 
     screen.click('Replace rows with D.')
-    screen.wait(0.5)
     screen.should_not_contain('Carol')
     screen.should_contain('Daniel')
 
@@ -218,11 +263,17 @@ def test_replace_rows(screen: Screen):
 def test_create_and_update_from_df(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
+        DataFrame: Any
+        update_from_df: Callable[..., None]
         if df_type == 'pandas':
             DataFrame = pd.DataFrame
             df = DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21]})
             table = ui.table.from_pandas(df)
             update_from_df = table.update_from_pandas
+            ui.table.from_pandas(DataFrame([['Foo', 'Bar', 'Baz', 'Qux', 'Quux']],
+                                 columns=['same', 'same', 'same_0', 1, '1']))
+            ui.table.from_pandas(DataFrame([['Corge', 'Grault', 'Garply', 'Waldo']],
+                                 columns=[pd.Timestamp('2024-01-01'), pd.Timestamp('2024-01-02'), pd.NaT, 'All']))
         else:
             DataFrame = pl.DataFrame
             df = DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21]})
@@ -236,6 +287,21 @@ def test_create_and_update_from_df(screen: Screen, df_type: str):
     screen.should_contain('Bob')
     screen.should_contain('18')
     screen.should_contain('21')
+    if df_type == 'pandas':
+        screen.should_contain('Foo')
+        screen.should_contain('Bar')
+        screen.should_contain('Baz')
+        screen.should_contain('Qux')
+        screen.should_contain('Quux')
+        screen.should_contain('same_0')
+        screen.should_not_contain('same_1')
+        screen.should_contain('2024-01-02')
+        screen.should_not_contain('00:00:00')
+        screen.should_contain('Corge')
+        screen.should_contain('Grault')
+        screen.should_contain('NaT')
+        screen.should_contain('Garply')
+        screen.should_contain('Waldo')
 
     screen.click('Update')
     screen.should_contain('Lionel')
@@ -247,20 +313,22 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({
+            pandas_df = pd.DataFrame({
                 'Datetime_col': [datetime(2020, 1, 1)],
-                'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=timezone.utc)],
+                'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'Timedelta_col': [timedelta(days=5)],
                 'Complex_col': [1 + 2j],
                 'Period_col': pd.Series([pd.Period('2021-01')]),
             })
-            ui.table.from_pandas(df)
+            ui.table.from_pandas(pandas_df)
         else:
-            df = pl.DataFrame({
+            polars_df = pl.DataFrame({
                 'Datetime_col': [datetime(2020, 1, 1)],
-                'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=timezone.utc)],
+                'Datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
+                'Timedelta_col': [timedelta(days=5)],
+                'Binary_col': ['hällo'.encode()],
             })
-            ui.table.from_polars(df)
+            ui.table.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Datetime_col')
@@ -274,6 +342,11 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
         screen.should_contain('(1+2j)')
         screen.should_contain('Period_col')
         screen.should_contain('2021-01')
+    else:
+        screen.should_contain('Timedelta_col')
+        screen.should_contain('5 days, 0:00:00')
+        screen.should_contain('Binary_col')
+        screen.should_contain('hällo')
 
 
 def test_table_computed_props(screen: Screen):
@@ -347,6 +420,9 @@ def test_default_column_parameters(screen: Screen):
 def test_columns_from_df(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
+        DataFrame: Any
+        update_persons_from_df: Callable[..., None]
+        update_cars_from_df: Callable[..., None]
         if df_type == 'pandas':
             persons = ui.table.from_pandas(pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21]}))
             cars = ui.table.from_pandas(pd.DataFrame({'make': ['Ford', 'Toyota'], 'model': ['Focus', 'Corolla']}),
@@ -388,7 +464,7 @@ def test_columns_from_df(screen: Screen, df_type: str):
     screen.should_contain('5')
     screen.should_contain('male')
 
-    screen.click('Update persons with columns')  # updated columns via parameter
+    screen.click('Update persons with columns')  # update columns via parameter
     screen.should_contain('Stephen')
     screen.should_not_contain('32')
 
@@ -396,7 +472,7 @@ def test_columns_from_df(screen: Screen, df_type: str):
     screen.should_contain('Honda')
     screen.should_not_contain('Civic')
 
-    screen.click('Update cars with columns')  # updated columns via parameter
+    screen.click('Update cars with columns')  # update columns via parameter
     screen.should_contain('Hyundai')
     screen.should_contain('i30')
 
@@ -438,6 +514,26 @@ def test_fullscreen_scroll_behavior(screen: Screen):
     screen.click('Toggle fullscreen')
     screen.wait(0.5)
     assert screen.selenium.execute_script('return window.scrollY') == position
+
+
+def test_client_side_fullscreen_syncs_back(screen: Screen):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        table = ui.table(rows=[{'name': 'Alice'}])
+        table.add_slot('top', '<q-btn dense flat label="FS" @click="props.toggleFullscreen" />')
+
+    screen.open('/')
+    assert table.is_fullscreen is False
+
+    screen.click('FS')
+    screen.wait_for(lambda: table.is_fullscreen is True)
+    screen.wait(0.5)  # HACK: wait for the echoed fullscreen update, so the button is not re-rendered mid-click
+
+    screen.click('FS')
+    screen.wait_for(lambda: table.is_fullscreen is False)
 
 
 @pytest.mark.parametrize('index,expected,unexpected', [

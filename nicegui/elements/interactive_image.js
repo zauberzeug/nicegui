@@ -1,3 +1,5 @@
+import DOMPurify from "dompurify";
+
 export default {
   template: `
     <div :style="{ position: 'relative', aspectRatio: aspectRatio }">
@@ -32,19 +34,11 @@ export default {
       computed_src: undefined,
       waiting_source: undefined,
       loading: false,
-      DOMPurify: null,
       previousContent: null,
     };
   },
   mounted() {
-    if (this.sanitize) {
-      import("dompurify").then(({ default: DOMPurify }) => {
-        this.DOMPurify = DOMPurify;
-        this.renderContent();
-      });
-    } else {
-      this.renderContent();
-    }
+    this.renderContent();
     setTimeout(() => this.compute_src(), 0); // wait for window.path_prefix to be set in app.mounted()
     const handle_completion = () => {
       if (this.waiting_source) {
@@ -78,8 +72,7 @@ export default {
       const content = this.content || "";
       if (content === this.previousContent) return;
       if (this.sanitize) {
-        if (!this.DOMPurify) return;
-        const sanitized = this.DOMPurify.sanitize(`<svg>${content}</svg>`, {
+        const sanitized = DOMPurify.sanitize(`<svg>${content}</svg>`, {
           USE_PROFILES: { svg: true, svgFilters: true },
         });
         const match = sanitized.match(/^<svg>(.*)<\/svg>$/is);
@@ -115,29 +108,30 @@ export default {
         img.naturalHeight &&
         (img.naturalWidth !== this.loaded_image_width || img.naturalHeight !== this.loaded_image_height)
       ) {
-        this.loaded_image_width = img.naturalWidth;
-        this.loaded_image_height = img.naturalHeight;
-        this.updateViewbox(this.loaded_image_width, this.loaded_image_height);
-        this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: img.src });
+        this.storeImageDimensions(img);
       }
     },
-    updateCrossHair(e) {
+    imageSize() {
       this.refreshImageDimensions();
-      const width = this.src ? this.loaded_image_width : this.size ? this.size[0] : 1;
-      const height = this.src ? this.loaded_image_height : this.size ? this.size[1] : 1;
+      if (this.src) return [this.loaded_image_width, this.loaded_image_height];
+      return this.size || [1, 1];
+    },
+    updateCrossHair(e) {
+      const [width, height] = this.imageSize();
       this.x = (e.offsetX * width) / e.target.clientWidth;
       this.y = (e.offsetY * height) / e.target.clientHeight;
     },
     onImageLoaded(e) {
-      this.loaded_image_width = e.target.naturalWidth;
-      this.loaded_image_height = e.target.naturalHeight;
+      this.storeImageDimensions(e.target);
+    },
+    storeImageDimensions(img) {
+      this.loaded_image_width = img.naturalWidth;
+      this.loaded_image_height = img.naturalHeight;
       this.updateViewbox(this.loaded_image_width, this.loaded_image_height);
-      this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: e.target.src });
+      this.$emit("loaded", { width: this.loaded_image_width, height: this.loaded_image_height, source: img.src });
     },
     onMouseEvent(type, e) {
-      this.refreshImageDimensions();
-      const imageWidth = this.src ? this.loaded_image_width : this.size ? this.size[0] : 1;
-      const imageHeight = this.src ? this.loaded_image_height : this.size ? this.size[1] : 1;
+      const [imageWidth, imageHeight] = this.imageSize();
       this.$emit("mouse", {
         mouse_event_type: type,
         image_x: (e.offsetX * imageWidth) / this.$refs.img.clientWidth,
@@ -151,9 +145,7 @@ export default {
       });
     },
     onPointerEvent(type, e) {
-      this.refreshImageDimensions();
-      const imageWidth = this.src ? this.loaded_image_width : this.size ? this.size[0] : 1;
-      const imageHeight = this.src ? this.loaded_image_height : this.size ? this.size[1] : 1;
+      const [imageWidth, imageHeight] = this.imageSize();
       this.$emit(`svg:${type}`, {
         type: type,
         element_id: e.target.id,

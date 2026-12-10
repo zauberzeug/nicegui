@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 
 from ..helpers import remove_indentation
@@ -9,6 +10,7 @@ from .timer import Timer as timer
 
 
 class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
+    CONTENT_PROP = 'content'
 
     def __init__(self, content: str = '', *, language: str | None = 'python') -> None:
         """Code
@@ -25,12 +27,11 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
 
         with self:
             self.markdown = markdown(extras=['fenced-code-blocks']).style('overflow: auto; height: 100%') \
-                .bind_content_from(self, 'content', lambda content: f'```{language}\n{content}\n```')
+                .bind_content_from(self, 'content', lambda _: self._render_markdown())
             self.copy_button = button(icon='content_copy', on_click=self.show_checkmark) \
                 .props('round flat size=sm').classes('nicegui-code-copy') \
                 .on('click', js_handler=f'() => navigator.clipboard.writeText(getElement("{self.id}").content)')
 
-        self._props['content'] = self.content
         self._last_scroll: float = 0.0
         self.markdown.on('scroll', self._handle_scroll)
         with self:
@@ -43,13 +44,12 @@ class Code(ContentElement, component='code.js', default_classes='nicegui-code'):
         self.copy_button.props('icon=content_copy')
 
     def _handle_scroll(self) -> None:
-        self._last_scroll = time.time()
+        self._last_scroll = time.monotonic()
 
     def _update_copy_button(self) -> None:
-        self.copy_button.set_visibility(time.time() > self._last_scroll + 1.0)
+        self.copy_button.set_visibility(time.monotonic() > self._last_scroll + 1.0)
 
     def _render_markdown(self) -> str:
-        return f'```{self._language or ""}\n{self.content}\n```'
-
-    def _handle_content_change(self, content: str) -> None:
-        self._props['content'] = content
+        max_backticks = max(map(len, re.findall(r'`+', self.content)), default=0)
+        fence = '`' * max(3, max_backticks + 1)
+        return f'{fence}{self._language or ""}\n{self.content}\n{fence}'

@@ -55,7 +55,7 @@ def test_visible_children_render_in_place(screen: Screen) -> None:
 
 
 def test_deletion_cleans_up_host(screen: Screen) -> None:
-    wrapper: ui.keep_alive | None = None
+    wrapper: ui.keep_alive
 
     @ui.page('/')
     def page():
@@ -67,7 +67,6 @@ def test_deletion_cleans_up_host(screen: Screen) -> None:
 
     screen.open('/')
     screen.should_contain('Inside keep_alive')
-    assert wrapper is not None
 
     screen.click('Drop')
     screen.wait_for(lambda: wrapper.is_deleted)
@@ -108,7 +107,7 @@ def test_nested_keep_alive(screen: Screen) -> None:
         ui.button('Write', on_click=lambda: terminal.write('Hello, Nested!'))
 
     screen.open('/')
-    screen.click('Write')  # neither the tab panel nor the dialog have ever been opened
+    screen.click('Write')  # neither the tab panel nor the dialog has ever been opened
     screen.click('Two')
     screen.click('Open dialog')
     screen.should_contain('Hello, Nested!')

@@ -83,8 +83,8 @@ def _():
 
             NiceGUI is built on [FastAPI](https://fastapi.tiangolo.com/),
             chosen for its outstanding performance and developer experience.
-            The entire ASGI stack — FastAPI on [Starlette](https://www.starlette.io/),
-            served by [Uvicorn](https://www.uvicorn.org/) — keeps everything fast and fully async.
+            The entire ASGI stack — FastAPI on [Starlette](https://starlette.dev/),
+            served by [Uvicorn](https://uvicorn.dev/) — keeps everything fast and fully async.
 
             Because NiceGUI sits on a real web framework, you can freely mix UI pages with
             [REST API endpoints](/documentation/section_pages_routing#api_responses),

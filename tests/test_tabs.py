@@ -65,6 +65,7 @@ def test_updating_offscreen_elements_with_update_method(screen: Screen):
             ui.tab('Two')
 
         with ui.tab_panels(tabs, value='One'):
+            editor: ui.json_editor
             with ui.tab_panel('One'):
                 ui.button('Update', on_click=lambda: editor.update())
             with ui.tab_panel('Two'):

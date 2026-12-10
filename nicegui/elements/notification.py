@@ -1,6 +1,4 @@
-from typing import Any, Literal, TypeAlias
-
-from typing_extensions import Self
+from typing import Any, Literal, Self, TypeAlias
 
 from ..context import context
 from ..element import Element
@@ -44,25 +42,24 @@ class Notification(Element, component='notification.js'):
                  options: dict | None = None,
                  **kwargs: Any,
                  ) -> None:
-        """Notification element
+        r"""Notification element
 
         Displays a notification on the screen.
-        In contrast to `ui.notify`, this element allows to update the notification message and other properties once the notification is displayed.
-        The notification can be removed with `dismiss()`.
+        In contrast to ``ui.notify``, this element allows updating the notification message and other properties once the notification is displayed.
+        The notification can be removed with ``dismiss()``.
 
         :param message: content of the notification
         :param position: position on the screen ("top-left", "top-right", "bottom-left", "bottom-right", "top", "bottom", "left", "right" or "center", default: "bottom")
-        :param close_button: optional label of a button to dismiss the notification (default: `False`)
+        :param close_button: optional label of a button to dismiss the notification (default: ``False``)
         :param type: optional type ("positive", "negative", "warning", "info" or "ongoing")
         :param color: optional color name
         :param multi_line: enable multi-line notifications
-        :param icon: optional name of an icon to be displayed in the notification (default: `None`)
+        :param icon: optional name of an icon to be displayed in the notification (default: ``None``)
         :param spinner: display a spinner in the notification (default: False)
         :param timeout: optional timeout in seconds after which the notification is dismissed (default: 5.0)
         :param on_dismiss: optional callback to be invoked when the notification is dismissed
         :param options: optional dictionary with all options (overrides all other arguments)
-
-        Note: You can pass additional keyword arguments according to `Quasar's Notify API <https://quasar.dev/quasar-plugins/notify#notify-api>`_.
+        :param \*\*kwargs: additional options according to `Quasar's Notify API <https://quasar.dev/quasar-plugins/notify#notify-api>`_
         """
         with context.client.layout:
             super().__init__()
@@ -92,7 +89,6 @@ class Notification(Element, component='notification.js'):
 
         async def handle_dismiss() -> None:
             if not self._deleted:
-                self.clear()
                 self.delete()
         self.on('dismiss', handle_dismiss)
 
@@ -107,7 +103,9 @@ class Notification(Element, component='notification.js'):
 
     @message.setter
     def message(self, value: Any) -> None:
-        self._props['options']['message'] = str(value)
+        message = str(value)
+        if self._props['options'].get('message') != message:
+            self._props['options']['message'] = message
 
     @property
     def position(self) -> NotificationPosition:
@@ -165,7 +163,7 @@ class Notification(Element, component='notification.js'):
 
     @property
     def spinner(self) -> bool:
-        """Whether the notification is a spinner."""
+        """Whether the notification shows a spinner."""
         return self._props['options']['spinner']
 
     @spinner.setter
@@ -182,7 +180,9 @@ class Notification(Element, component='notification.js'):
 
     @timeout.setter
     def timeout(self, value: float | None) -> None:
-        self._props['options']['timeout'] = (value or 0) * 1000
+        timeout = (value or 0) * 1000
+        if self._props['options'].get('timeout') != timeout:
+            self._props['options']['timeout'] = timeout
 
     @property
     def close_button(self) -> bool | str:
@@ -259,3 +259,6 @@ class Notification(Element, component='notification.js'):
 
     def _render_markdown(self) -> str:
         return self.message
+
+    def _displayed_contents(self, *, only_visible: bool) -> list:
+        return [*super()._displayed_contents(only_visible=only_visible), self.message]

@@ -27,11 +27,11 @@ async def test_find_all(user: User) -> None:
         assert elements[0].tag == 'q-page-container'
         assert elements[1].tag == 'q-page'
         assert elements[2].classes == ['nicegui-content']
-        assert elements[3].text == 'button A'  # type: ignore
-        assert elements[4].text == 'label A'  # type: ignore
+        assert elements[3].text == 'button A'  # type: ignore[attr-defined]
+        assert elements[4].text == 'label A'  # type: ignore[attr-defined]
         assert elements[5].__class__ == ui.row
-        assert elements[6].text == 'button B'  # type: ignore
-        assert elements[7].text == 'label B'  # type: ignore
+        assert elements[6].text == 'button B'  # type: ignore[attr-defined]
+        assert elements[7].text == 'label B'  # type: ignore[attr-defined]
 
     await user.open('/')
 
@@ -98,6 +98,38 @@ async def test_find_select(user: User):
 
         assert next(iter(ElementFilter(content=['select 1']))) is select_list
         assert next(iter(ElementFilter(content=['Select A']))) is select_dict
+
+    await user.open('/')
+
+
+async def test_find_displayed_value(user: User):
+    @ui.page('/')
+    def page():
+        number = ui.number(value=42)
+        formatted_number = ui.number(value=3.1, format='%.2f')
+        color_input = ui.color_input(value='#abcdef')
+        date_input = ui.date_input(value='2026-09-23')
+        time_input = ui.time_input(value='12:34')
+        input_chips = ui.input_chips(value=['alpha', 'beta'])
+        zero_radio = ui.radio([0, 1])
+        zero_select = ui.select([0, 1], value=0)
+        zero_number = ui.number(value=0)
+        ui.linear_progress(0.66, show_value=False)
+        ui.circular_progress(0.77, show_value=False)
+        ui.dark_mode(True)
+
+        assert next(iter(ElementFilter(content='42'))) is number
+        assert next(iter(ElementFilter(content='3.10'))) is formatted_number
+        assert next(iter(ElementFilter(content='#abcdef'))) is color_input
+        assert next(iter(ElementFilter(content='2026-09-23'))) is date_input
+        assert next(iter(ElementFilter(content='12:34'))) is time_input
+        assert next(iter(ElementFilter(content='beta'))) is input_chips
+        assert zero_radio in ElementFilter(content='0')
+        assert zero_select in ElementFilter(content='0')
+        assert zero_number in ElementFilter(content='0')
+        assert not list(ElementFilter(content='0.66'))
+        assert not list(ElementFilter(content='0.77'))
+        assert not list(ElementFilter(content='True'))
 
     await user.open('/')
 
@@ -225,6 +257,7 @@ async def test_find_exclude_marker(user: User):
         ui.label('label B').mark('normal')
 
         assert texts(ElementFilter(kind=TextElement).exclude(marker='normal')) == ['label A', 'button B']
+        assert texts(ElementFilter(kind=TextElement).exclude(marker='normal important')) == ['button B']
 
     await user.open('/')
 

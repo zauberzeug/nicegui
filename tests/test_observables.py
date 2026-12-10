@@ -3,6 +3,7 @@ import copy
 import gc
 import pickle
 import weakref
+from typing import Any
 
 import pytest
 
@@ -32,7 +33,7 @@ async def increment_counter_slowly(_):
 
 def test_observable_dict():
     reset_counter()
-    data = ObservableDict(on_change=increment_counter)
+    data: ObservableDict[str, int] = ObservableDict(on_change=increment_counter)
     data['a'] = 1
     assert count == 1
     del data['a']
@@ -53,7 +54,7 @@ def test_observable_dict():
 
 def test_observable_list():
     reset_counter()
-    data = ObservableList(on_change=increment_counter)
+    data: ObservableList[int] = ObservableList(on_change=increment_counter)
     data.append(1)
     assert count == 1
     data.extend([2, 3, 4])
@@ -115,7 +116,7 @@ def test_observable_set():
 
 def test_nested_observables():
     reset_counter()
-    data = ObservableDict({
+    data: ObservableDict[str, Any] = ObservableDict({
         'a': 1,
         'b': [1, 2, 3, {'x': 1, 'y': 2, 'z': 3}],
         'c': {'x': 1, 'y': 2, 'z': 3, 't': [1, 2, 3]},
@@ -137,7 +138,7 @@ def test_nested_observables():
 
 def test_async_handler(screen: Screen):
     reset_counter()
-    data = ObservableList(on_change=increment_counter_slowly)
+    data: ObservableList[int] = ObservableList(on_change=increment_counter_slowly)
 
     @ui.page('/')
     def page():
@@ -147,13 +148,14 @@ def test_async_handler(screen: Screen):
     assert count == 0
 
     screen.click('Append 42')
-    screen.wait(0.5)
+    screen.wait_for(lambda: count > 0)
+    screen.wait(0.1)
     assert count == 1
 
 
 def test_setting_change_handler():
     reset_counter()
-    data = ObservableList()
+    data: ObservableList[int] = ObservableList()
     data.append(1)
     assert count == 0
 
@@ -163,15 +165,25 @@ def test_setting_change_handler():
 
 
 def test_copy():
-    a = ObservableList([[1, 2, 3], [4, 5, 6]])
+    changes: list[object] = []
+    root = ObservableDict({'a': [[1, 2, 3], [4, 5, 6]]}, on_change=changes.append)
+    a = root['a']
     b = copy.copy(a)
     c = copy.deepcopy(a)
+    d = copy.deepcopy(root)
     a.append([7, 8, 9])
     a[0][0] = 0
 
     assert a == [[0, 2, 3], [4, 5, 6], [7, 8, 9]]
     assert b == [[0, 2, 3], [4, 5, 6]]
     assert c == [[1, 2, 3], [4, 5, 6]]
+    assert d == {'a': [[1, 2, 3], [4, 5, 6]]}
+
+    changes.clear()
+    b.append([10])
+    c[0].append(11)
+    d['a'][0].append(12)
+    assert changes == [], 'changing a copy should not notify the original'
 
 
 async def test_no_infinite_recursion(user: User):
@@ -187,7 +199,7 @@ async def test_no_infinite_recursion(user: User):
 
 def test_rebuilding_list_in_place_does_not_accumulate_handlers():
     reset_counter()
-    data = ObservableList([{}], on_change=increment_counter)
+    data: ObservableList[dict[str, int]] = ObservableList([{}], on_change=increment_counter)
     for _ in range(3):
         data[:] = list(data)
     assert count == 3
@@ -197,7 +209,7 @@ def test_rebuilding_list_in_place_does_not_accumulate_handlers():
 
 def test_replacing_list_does_not_accumulate_handlers():
     reset_counter()
-    data = ObservableDict({'items': [{}]}, on_change=increment_counter)
+    data: ObservableDict[str, list[dict[str, int]]] = ObservableDict({'items': [{}]}, on_change=increment_counter)
     for _ in range(3):
         data['items'] = list(data['items'])
     assert count == 3
@@ -207,7 +219,8 @@ def test_replacing_list_does_not_accumulate_handlers():
 
 def test_removed_dict_values_are_detached():
     reset_counter()
-    data = ObservableDict({'a': {}, 'b': {}, 'c': {}, 'd': {}}, on_change=increment_counter)
+    data: ObservableDict[str, dict[str, int]] = ObservableDict(
+        {'a': {}, 'b': {}, 'c': {}, 'd': {}}, on_change=increment_counter)
     detached = [data.pop('a'), data.popitem()[1], data['b'], data['c']]
     del data['b']
     data['c'] = {'new': True}
@@ -228,7 +241,7 @@ def test_removed_dict_values_are_detached():
 
 def test_removed_list_items_are_detached():
     reset_counter()
-    data = ObservableList([{}, {}, {}, {}, {}, {}, {}], on_change=increment_counter)
+    data: ObservableList[dict[str, int]] = ObservableList([{}, {}, {}, {}, {}, {}, {}], on_change=increment_counter)
     detached = [data.pop(), data[0], data[1], data[2], *data[3:5]]
     data.remove(data[0])
     del data[0]
@@ -243,7 +256,7 @@ def test_removed_list_items_are_detached():
 
 def test_multiplying_list_in_place():
     reset_counter()
-    data = ObservableList([{}], on_change=increment_counter)
+    data: ObservableList[dict[str, int]] = ObservableList([{}], on_change=increment_counter)
     item = data[0]
     data *= 2
     assert count == 1
@@ -257,8 +270,8 @@ def test_multiplying_list_in_place():
 
 def test_items_contained_multiple_times_are_detached_on_last_removal():
     reset_counter()
-    data = ObservableList(on_change=increment_counter)
-    item = ObservableDict()
+    data: ObservableList[dict[str, int]] = ObservableList(on_change=increment_counter)
+    item: ObservableDict[str, int] = ObservableDict()
     data.append(item)
     data.append(item)
     item['x'] = 1
@@ -273,7 +286,7 @@ def test_items_contained_multiple_times_are_detached_on_last_removal():
 
 def test_items_shared_between_collections():
     counts = {'a': 0, 'b': 0}
-    item = ObservableDict()
+    item: ObservableDict[str, int] = ObservableDict()
     a = ObservableList([item], on_change=lambda: counts.update(a=counts['a'] + 1))
     b = ObservableList([item], on_change=lambda: counts.update(b=counts['b'] + 1))
     item['x'] = 1
@@ -285,7 +298,7 @@ def test_items_shared_between_collections():
 
 
 def test_discarded_collections_are_garbage_collected():
-    data = ObservableDict({'items': [{}]})
+    data: ObservableDict[str, list[dict[str, int]]] = ObservableDict({'items': [{}]})
     refs = [weakref.ref(data['items'])]
     for _ in range(3):
         data['items'] = list(data['items'])
@@ -360,3 +373,15 @@ def test_no_op_set_mutations_do_not_fire_change_events():
     data.add(3)
     data.discard(3)
     assert count == 2, 'real mutations still fire exactly one change event each'
+
+
+async def test_collections_reject_arbitrary_attributes(user: User):
+    @ui.page('/')
+    def page():
+        ui.label('Hello')
+
+    await user.open('/')
+    label = user.find(ui.label).elements.pop()
+    for data in [ObservableDict(), ObservableList(), ObservableSet(), label.props, label.classes, label.style]:
+        with pytest.raises(AttributeError):
+            data.foo = 1  # type: ignore[attr-defined]

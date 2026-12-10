@@ -20,7 +20,7 @@ def test_radio_click(screen: Screen):
 
 
 def test_radio_set_value(screen: Screen):
-    radio = None
+    radio: ui.radio
 
     @ui.page('/')
     def page():
@@ -34,7 +34,7 @@ def test_radio_set_value(screen: Screen):
 
 
 def test_radio_set_options(screen: Screen):
-    radio = None
+    radio: ui.radio
 
     @ui.page('/')
     def page():
@@ -42,8 +42,11 @@ def test_radio_set_options(screen: Screen):
         radio = ui.radio(['A', 'B', 'C'], value='C', on_change=lambda e: ui.notify(f'Event: {e.value}'))
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
-        ui.button('reverse', on_click=lambda: (radio.options.reverse(), radio.update()))  # type: ignore
-        ui.button('clear', on_click=lambda: (radio.options.clear(), radio.update()))  # type: ignore
+        ui.button('reverse', on_click=lambda: (
+            radio.options.reverse(),  # type: ignore[union-attr]
+            radio.update(),  # type: ignore[func-returns-value]
+        ))
+        ui.button('clear', on_click=lambda: (radio.options.clear(), radio.update()))  # type: ignore[func-returns-value]
 
     screen.open('/')
     radio.set_options(['C', 'D', 'E'])
@@ -77,11 +80,11 @@ async def test_radio_click_with_user(user: User):
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
     await user.open('/')
-    user.find('A', kind=ui.radio).click()
+    user.find('A').click()
     await user.should_see('Value: A')
 
-    user.find('B', kind=ui.radio).click()
+    user.find('B').click()
     await user.should_see('Value: B')
 
-    user.find('B', kind=ui.radio).click()  # already selected, should not change
+    user.find('B').click()  # already selected, should not change
     await user.should_see('Value: B')

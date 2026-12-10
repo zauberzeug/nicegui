@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
-from typing_extensions import Self
-
-from nicegui import events, ui
+from nicegui import events, helpers, ui
 from nicegui.elements.mixins.disableable_element import DisableableElement
 from nicegui.elements.mixins.value_element import ValueElement
 
@@ -36,6 +34,7 @@ class UserInteraction(Generic[T]):
         """
         if args is None:
             args = {}
+        event_type = helpers.event_type_to_camel_case(event)  # like `Element.on` stores it
         assert self.user.client
         with self.user.client:
             for element in self.elements:
@@ -46,13 +45,7 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
-                for listener in element._event_listeners.values():  # pylint: disable=protected-access
-                    if listener.type != event:
-                        continue
-                    event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
-                    events.handle_event(listener.handler, event_arguments)
-                    if element.is_deleted:
-                        break
+                self._dispatch_event(element, event_type, args)
         return self
 
     def type(self, text: str) -> Self:
@@ -83,7 +76,7 @@ class UserInteraction(Generic[T]):
         assert self.user.client
         with self.user.client:
             if isinstance(element, ui.link):
-                self._dispatch_click(element)
+                self._dispatch_event(element, 'click')
                 self.user.navigate.to(element.props.get('href', '#'))
 
             elif isinstance(element, ui.select):
@@ -106,10 +99,10 @@ class UserInteraction(Generic[T]):
                     else:
                         # User clicked the select itself (not a valid option): just close the popup
                         element._is_showing_popup = False  # pylint: disable=protected-access
-                        self._dispatch_click(element)
+                        self._dispatch_event(element, 'click')
                 else:
                     element._is_showing_popup = True  # pylint: disable=protected-access
-                    self._dispatch_click(element)
+                    self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.radio):
                 if isinstance(element.options, dict):
@@ -119,42 +112,55 @@ class UserInteraction(Generic[T]):
                 element.value = target_value
 
             elif isinstance(element, ui.tab):
-                if element.tabs is not None:  # DEPRECATED: check not needed once ui.tab requires a ui.tabs ancestor
-                    element.tabs.value = element.props['name']
-                self._dispatch_click(element)
+                element.tabs.value = element.props['name']
+                self._dispatch_event(element, 'click')
 
             elif isinstance(element, (ui.checkbox, ui.switch)):
                 element.value = not element.value
-                self._dispatch_click(element)
+                self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.tree) and isinstance(self.target, str):
                 NODE_KEY = element.props.get('node-key')
                 LABEL_KEY = element.props.get('label-key')
-                target_key = next((
-                    node[NODE_KEY]
+                CHILDREN_KEY = element.props.get('children-key')
+                target = next((
+                    node
                     for node in element.nodes(visible=True)
                     if self.target == node.get(LABEL_KEY)
                 ), None)
-                if target_key is not None:
-                    expanded_set = set(element.props.get('expanded', [node[NODE_KEY] for node in element.nodes()]))
-                    if target_key in expanded_set:
-                        expanded_set.remove(target_key)
-                    else:
-                        expanded_set.add(target_key)
-                    element.props['expanded'] = list(expanded_set)
-                    element.update()
+                if target is not None and target.get(NODE_KEY) is not None and not target.get('disabled'):
+                    target_key = target[NODE_KEY]
+                    # QTree selects on label click (only the arrow expands) unless the node is not selectable
+                    if 'selected' in element.props and target.get('selectable') is not False:
+                        selected = None if element.props['selected'] == target_key else target_key
+                        if selected is not None or not element.props.get('no-selection-unset'):
+                            self._dispatch_event(element, 'update:selected', selected)
+                    elif target.get(CHILDREN_KEY) and target.get('expandable') is not False:
+                        expanded = list(element.props.get('expanded', []))
+                        if target_key in expanded:
+                            expanded.remove(target_key)
+                        else:
+                            if element.props.get('accordion'):
+                                # QTree collapses the expandable siblings, on root level all of them
+                                parent = next((n for n in element.nodes() if target in n.get(CHILDREN_KEY, [])), None)
+                                siblings = parent[CHILDREN_KEY] if parent is not None else element.props['nodes']
+                                collapsing = {n.get(NODE_KEY) for n in siblings if n is not target and
+                                              (parent is None or (not n.get('disabled') and n.get('expandable') is not False))}
+                                expanded = [key for key in expanded if key not in collapsing]
+                            expanded.append(target_key)
+                        self._dispatch_event(element, 'update:expanded', expanded)
 
             else:
-                self._dispatch_click(element)
+                self._dispatch_event(element, 'click')
 
         return self
 
-    def _dispatch_click(self, element: ui.element) -> None:
+    def _dispatch_event(self, element: ui.element, event_type: str, args: Any = None) -> None:
         assert self.user.client
         for listener in element._event_listeners.values():  # pylint: disable=protected-access
-            if listener.element_id != element.id or listener.type != 'click':
+            if listener.type != event_type:
                 continue
-            event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=None)
+            event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
             events.handle_event(listener.handler, event_arguments)
             if element.is_deleted:
                 break
@@ -170,5 +176,6 @@ class UserInteraction(Generic[T]):
                 if isinstance(element, DisableableElement) and not element.enabled:
                     continue
                 assert isinstance(element, ValueElement)
-                element.value = None
+                element.value = '' if isinstance(
+                    element, (ui.input, ui.date_input, ui.time_input, ui.color_input)) else None
         return self
