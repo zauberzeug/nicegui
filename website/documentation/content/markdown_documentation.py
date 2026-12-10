@@ -1,5 +1,3 @@
-import re
-
 from nicegui import ui
 
 from . import doc
@@ -62,6 +60,8 @@ def markdown_tables():
     The "link-patterns" extra for example turns bare URLs into links by using a regular expression:
 ''')
 def markdown_link_patterns():
+    import re
+
     ui.markdown('''
         Bare URLs like https://nicegui.io are turned into links.
     ''', extras={'link-patterns': [(re.compile(r'https?://[^\s]+'), r'\g<0>')]})
