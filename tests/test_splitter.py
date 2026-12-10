@@ -64,18 +64,22 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert splitter.props['limits'] == [0, 30], 'the limits prop follows the properties'
 
 
-async def test_a_missing_limit_gets_quasars_default(user: User):
+@pytest.mark.parametrize('unit, expected_limits, expected_value', [
+    ('%', [20, 90], 90),  # QSplitter's defaults for the percent unit
+    ('px', [20, 2**53 - 1], 95),  # QSplitter's upper default is infinity, which JSON cannot carry
+])
+async def test_a_missing_limit_gets_quasars_default(user: User, unit: str, expected_limits: list[int], expected_value: int):
     splitter: ui.splitter
 
     @ui.page('/')
     def page():
         nonlocal splitter
-        splitter = ui.splitter(limits=None, value=50)
+        splitter = ui.splitter(limits=None, value=50).props(f'unit={unit}')
 
     await user.open('/')
     assert 'limits' not in splitter.props, 'without limits, QSplitter applies its own defaults'
     splitter.min = 20
-    assert splitter.props['limits'] == [20, 90], 'QSplitter needs two numbers, so the missing one is its default'
+    assert splitter.props['limits'] == expected_limits, 'QSplitter needs two numbers, so the missing one is its default'
     assert splitter.value == 50
     splitter.value = 95
-    assert splitter.value == 90
+    assert splitter.value == expected_value

@@ -1,5 +1,3 @@
-import math
-
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.bounded_value_element import BoundedValueElement
@@ -61,5 +59,5 @@ class Splitter(BoundedValueElement[float | None, float | None], DisableableEleme
         percent = self._props.get('unit', '%') == '%'  # QSplitter needs two numbers, a missing one gets its default
         self._props['limits'] = [
             lower if lower is not None else 10 if percent else 50,
-            upper if upper is not None else 90 if percent else math.inf,
+            upper if upper is not None else 90 if percent else 2**53 - 1,  # JSON has no infinity; the largest safe JS integer
         ]
