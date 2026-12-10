@@ -59,11 +59,13 @@ class BoundedValueElement(ValueElement[ValueT], Generic[ValueT, BoundT]):
         """Clamp a value to the bounds, leaving ``None`` untouched.
 
         A bound of ``None`` is open.
-        Bounds given as strings, e.g. unquoted numbers from ``props()``, are converted to floats;
+        Bounds and values given as strings, e.g. unquoted numbers from ``props()``, are converted to floats;
         numeric bounds keep their type, so an integer bound yields an integer value.
         """
         if value is None:
             return None
+        if isinstance(value, str):
+            value = float(value)
         if lower is not None:
             value = max(value, float(lower) if isinstance(lower, str) else lower)
         if upper is not None:

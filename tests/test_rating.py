@@ -67,14 +67,18 @@ async def test_change_events_report_only_clamped_values(user: User):
         rating.min = 1  # type: ignore[misc]
 
 
-async def test_bounds_from_default_props_are_converted(user: User):
+@pytest.mark.parametrize('default_props, kwargs, expected', [
+    ('max=3', {'value': 10}, 3),  # a string bound
+    ('model-value=10', {'max': 5}, 5),  # a string value
+])
+async def test_strings_from_default_props_are_converted(user: User, default_props: str, kwargs: dict, expected: int):
     rating: ui.rating
 
     @ui.page('/')
     def page():
         nonlocal rating
-        ui.rating.default_props('max=3')  # unquoted numbers in props arrive as strings
-        rating = ui.rating(value=10)
+        ui.rating.default_props(default_props)  # unquoted numbers in props arrive as strings
+        rating = ui.rating(**kwargs)
 
     await user.open('/')
-    assert rating.value == 3
+    assert rating.value == expected
