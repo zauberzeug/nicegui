@@ -1,4 +1,5 @@
 from collections import namedtuple
+from typing import Any
 
 from nicegui import ui
 from nicegui.testing import Screen
@@ -70,7 +71,8 @@ def test_action_colors(screen: Screen):
         n = ui.notification('Decide', timeout=None)
         for case in COLOR_CASES:
             n.add_action(lambda: None, text=case.label, color=case.color)
-        n.add_action(lambda: None, text='Bold class', color='red-500', **{'class': 'font-bold'})
+        bold_class: dict[str, Any] = {'class': 'font-bold'}
+        n.add_action(lambda: None, text='Bold class', color='red-500', **bold_class)
         n.add_action(lambda: None, text='Bold style', color='#ff0000', style='font-weight: bold')
 
     screen.open('/')

@@ -213,18 +213,17 @@ class Notification(Element, component='notification.js'):
                    color: str | None = 'primary',
                    icon: str | None = None,
                    **kwargs: Any) -> Self:
-        """Add an action button to the notification.
+        r"""Add an action button to the notification.
 
         *Added in version 4.2.0*
 
         :param on_click: callback to be invoked when the action button is clicked
         :param no_dismiss: if True, the notification will not be dismissed when the action button is clicked (default: False)
         :param text: the label of the action button
-        :param color: the color of the action button (either a Quasar, Tailwind, or CSS color or `None`, default: 'primary')
-        :param icon: the name of an icon to be displayed on the action button (default: `None`)
-
-        Note: You can pass additional keyword arguments according to `Quasar's QBtn API <https://quasar.dev/vue-components/button#qbtn-api>`_.
-        A ``class`` or ``style`` passed this way is combined with the one derived from ``color`` rather than replacing it.
+        :param color: the color of the action button (either a Quasar, Tailwind, or CSS color or ``None``, default: 'primary')
+        :param icon: the name of an icon to be displayed on the action button (default: ``None``)
+        :param \*\*kwargs: additional props according to `Quasar's QBtn API <https://quasar.dev/vue-components/button#qbtn-api>`_;
+            a ``class`` or ``style`` passed this way is combined with the one derived from ``color`` rather than replacing it
         """
         actions = self._props['options'].setdefault('actions', [])
         index = len(actions)
