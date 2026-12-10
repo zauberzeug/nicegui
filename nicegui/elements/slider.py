@@ -21,17 +21,17 @@ class Slider(ValueElement[float | None], DisableableElement):
 
         This element is based on Quasar's `QSlider <https://quasar.dev/vue-components/slider>`_ component.
 
+        *Updated in version 4.2.0: The value is kept between ``min`` and ``max``.
+        A value outside the bounds is clamped,
+        whether it comes from the constructor, an assignment or a binding.
+        A bound changed later through ``props()`` applies from the next assignment on.*
+
         :param min: lower bound of the slider
         :param max: upper bound of the slider
         :param step: step size
         :param value: initial value to set position of the slider
         :param on_change: callback to execute when the value changes, including while dragging
             (to react only when the slider is released, use ``.on('change', ...)`` instead)
-
-
-        *Updated in version 4.2.0: The value is kept between ``min`` and ``max``. A value outside the bounds is
-        clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
-        ``props()`` applies from the next assignment on.*
         """
         super().__init__(tag='q-slider', value=clamp(value, min, max), on_value_change=on_change, throttle=0.05)
         self._props['min'] = min

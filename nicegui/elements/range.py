@@ -30,15 +30,16 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
 
         This element is based on Quasar's `QRange <https://quasar.dev/vue-components/range>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        Endpoints outside ``min`` and ``max`` are clamped to the nearest bound,
+        whether they come from the constructor, an assignment or a change of the bounds.*
+
         :param min: lower bound of the range
         :param max: upper bound of the range
         :param step: step size
         :param value: initial value to set min and max position of the range (default: ``min`` to ``max``)
         :param on_change: callback to execute when the value changes, including while dragging
             (to react only when the range is released, use ``.on('change', ...)`` instead)
-
-        *Updated in version 4.2.0: The value is kept inside the bounds. Endpoints outside ``min`` and ``max`` are
-        clamped to the nearest bound, whether they come from the constructor, an assignment or a change of the bounds.*
         """
         super().__init__(tag='q-range', value=_clamped(value or {'min': min, 'max': max}, min, max),
                          on_value_change=on_change, throttle=0.05)

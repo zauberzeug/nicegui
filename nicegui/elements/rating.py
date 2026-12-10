@@ -26,6 +26,11 @@ class Rating(ValueElement[float | None], DisableableElement):
 
         *Added in version 2.12.0*
 
+        *Updated in version 4.2.0: The value is kept between 0 and ``max``.
+        A value outside the bounds is clamped,
+        whether it comes from the constructor, an assignment or a binding.
+        A bound changed later through ``props()`` applies from the next assignment on.*
+
         :param value: initial value (default: ``None``)
         :param max: maximum rating, number of icons (default: 5)
         :param icon: name of the icon to be displayed (default: star)
@@ -34,11 +39,6 @@ class Rating(ValueElement[float | None], DisableableElement):
         :param color: color(s) of the icons (Quasar, Tailwind, or CSS colors or ``None``, default: "primary")
         :param size: size in CSS units, including unit name or standard size name (xs|sm|md|lg|xl), examples: 16px, 2rem
         :param on_change: callback to execute when selection changes
-
-
-        *Updated in version 4.2.0: The value is kept between 0 and ``max``. A value outside the bounds is
-        clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
-        ``props()`` applies from the next assignment on.*
         """
         super().__init__(tag='q-rating', value=clamp(value, 0, max), on_value_change=on_change)
 

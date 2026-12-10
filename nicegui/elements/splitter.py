@@ -28,16 +28,16 @@ class Splitter(ValueElement[float | None], DisableableElement, default_classes='
         It provides three customizable slots, ``before``, ``after``, and ``separator``,
         which can be used to embed other elements within the splitter.
 
+        *Updated in version 4.2.0: The value is kept between ``limits``.
+        A value outside the bounds is clamped,
+        whether it comes from the constructor, an assignment or a binding.
+        A bound changed later through ``props()`` applies from the next assignment on.*
+
         :param horizontal: Whether to split horizontally instead of vertically
         :param reverse: Whether to apply the model size to the second panel instead of the first
         :param limits: Two numbers representing the minimum and maximum split size of the two panels
         :param value: Size of the first panel (or second if using reverse)
         :param on_change: callback which is invoked when the user releases the splitter
-
-
-        *Updated in version 4.2.0: The value is kept between ``limits``. A value outside the bounds is
-        clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
-        ``props()`` applies from the next assignment on.*
         """
         super().__init__(tag='q-splitter', value=clamp(value, *limits) if limits is not None else value,
                          on_value_change=on_change, throttle=0.05)

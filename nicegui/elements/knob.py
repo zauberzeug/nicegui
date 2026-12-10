@@ -30,6 +30,11 @@ class Knob(ValueElement[float], DisableableElement, TextColorElement):
         This element is based on Quasar's `QKnob <https://quasar.dev/vue-components/knob>`_ component.
         The element is used to take a number input from the user through mouse/touch panning.
 
+        *Updated in version 4.2.0: The value is kept between ``min`` and ``max``.
+        A value outside the bounds is clamped,
+        whether it comes from the constructor, an assignment or a binding.
+        A bound changed later through ``props()`` applies from the next assignment on.*
+
         :param value: the initial value (default: 0.0)
         :param min: the minimum value (default: 0.0)
         :param max: the maximum value (default: 1.0)
@@ -40,11 +45,6 @@ class Knob(ValueElement[float], DisableableElement, TextColorElement):
         :param size: size in CSS units, including unit name or standard size name (xs|sm|md|lg|xl), examples: 16px, 2rem
         :param show_value: whether to show the value as text
         :param on_change: callback to execute when the value changes
-
-
-        *Updated in version 4.2.0: The value is kept between ``min`` and ``max``. A value outside the bounds is
-        clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
-        ``props()`` applies from the next assignment on.*
         """
         super().__init__(tag='q-knob', value=clamp(value, min, max),
                          on_value_change=on_change, throttle=0.05, text_color=color)

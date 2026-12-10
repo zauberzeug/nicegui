@@ -19,14 +19,15 @@ class Pagination(ValueElement[int | None], DisableableElement):
 
         A pagination element wrapping Quasar's `QPagination <https://quasar.dev/vue-components/pagination>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        A page outside ``min`` and ``max`` is clamped to the nearest bound,
+        whether it comes from the constructor, an assignment or a change of the bounds.*
+
         :param min: minimum page number
         :param max: maximum page number
         :param direction_links: whether to show direction links (previous/next); use ``.props('boundary-links')`` for first/last links
         :param value: initial page (defaults to ``min`` if no value is provided)
         :param on_change: callback to be invoked when the value changes
-
-        *Updated in version 4.2.0: The value is kept inside the bounds. A page outside ``min`` and ``max`` is
-        clamped to the nearest bound, whether it comes from the constructor, an assignment or a change of the bounds.*
         """
         if value is ...:
             value = min
