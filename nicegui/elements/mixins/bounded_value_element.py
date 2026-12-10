@@ -1,7 +1,6 @@
 from typing import Any, Generic, TypeVar
 
 from ...events import ValueT
-from ...helpers import clamp
 from .value_element import ValueElement
 
 BoundT = TypeVar('BoundT')
@@ -57,7 +56,19 @@ class BoundedValueElement(ValueElement[ValueT], Generic[ValueT, BoundT]):
         self._props['min'], self._props['max'] = bounds
 
     def _clamp(self, value: Any, lower: BoundT, upper: BoundT) -> Any:
-        return clamp(value, lower, upper)
+        """Clamp a value to the bounds, leaving ``None`` untouched.
+
+        A bound of ``None`` is open.
+        Bounds given as strings, e.g. unquoted numbers from ``props()``, are converted to floats;
+        numeric bounds keep their type, so an integer bound yields an integer value.
+        """
+        if value is None:
+            return None
+        if lower is not None:
+            value = max(value, float(lower) if isinstance(lower, str) else lower)
+        if upper is not None:
+            value = min(value, float(upper) if isinstance(upper, str) else upper)
+        return value
 
     def _to_valid_value(self, value: Any) -> Any:
         return self._clamp(value, *self._bounds)

@@ -64,19 +64,3 @@ def normalize_lifecycle_handler(handler: Callable[..., Any], registration: str) 
     if not callable(handler):
         raise TypeError(f'{registration} expects a synchronous or asynchronous function.')
     return handler
-
-
-def clamp(value: Any, lower: Any, upper: Any) -> Any:
-    """Clamp a value to the given bounds, leaving ``None`` untouched.
-
-    A bound of ``None`` is open.
-    Bounds given as strings, e.g. unquoted numbers from ``props()``, are converted to floats;
-    numeric bounds keep their type, so an integer bound yields an integer value.
-    """
-    if value is None:
-        return None
-    if lower is not None:
-        value = max(value, float(lower) if isinstance(lower, str) else lower)
-    if upper is not None:
-        value = min(value, float(upper) if isinstance(upper, str) else upper)
-    return value

@@ -2,7 +2,6 @@ from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
-from ..helpers import clamp
 from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
 
@@ -39,6 +38,7 @@ class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElem
     def _clamp(self, value: Any, lower: float, upper: float) -> Any:
         if value is None:
             return None
+        clamp = super()._clamp  # super() has no class cell inside a comprehension before Python 3.12
         return {endpoint: clamp(position, lower, upper) for endpoint, position in value.items()}
 
     @property
