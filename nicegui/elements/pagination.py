@@ -2,14 +2,9 @@ from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from ..helpers import clamp
 from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
-
-
-def _clamp(value: int | None, lower: int, upper: int) -> int | None:
-    if value is None:
-        return None
-    return min(max(value, lower), upper)
 
 
 class Pagination(ValueElement[int | None], DisableableElement):
@@ -35,7 +30,7 @@ class Pagination(ValueElement[int | None], DisableableElement):
         """
         if value is ...:
             value = min
-        super().__init__(tag='q-pagination', value=_clamp(value, int(min), int(max)), on_value_change=on_change)
+        super().__init__(tag='q-pagination', value=clamp(value, int(min), int(max)), on_value_change=on_change)
         self._props['min'] = min
         self._props['max'] = max
         self._props['direction-links'] = direction_links
@@ -74,4 +69,4 @@ class Pagination(ValueElement[int | None], DisableableElement):
         self._props['direction-links'] = value
 
     def _to_valid_value(self, value: Any) -> Any:
-        return _clamp(value, int(self.min), int(self.max))
+        return clamp(value, int(self.min), int(self.max))

@@ -6,6 +6,7 @@ from .files import hash_file_path, is_file, unlink_with_retry, unlink_with_retry
 from .functions import (
     NoImplicitAwait,
     await_with_context,
+    clamp,
     expects_arguments,
     is_coroutine_function,
     normalize_lifecycle_handler,
@@ -19,6 +20,7 @@ __all__ = [
     'NoImplicitAwait',
     'await_with_context',
     'camel_to_title_case',
+    'clamp',
     'event_type_to_camel_case',
     'expects_arguments',
     'find_free_port',

@@ -2,14 +2,11 @@ from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from ..helpers import clamp
 from .label import Label
 from .mixins.color_elements import TextColorElement
 from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
-
-
-def _clamp(value: float, lower: float, upper: float) -> float:
-    return min(max(value, lower), upper)
 
 
 class Knob(ValueElement[float], DisableableElement, TextColorElement):
@@ -44,10 +41,12 @@ class Knob(ValueElement[float], DisableableElement, TextColorElement):
         :param show_value: whether to show the value as text
         :param on_change: callback to execute when the value changes
 
+
         *Updated in version 4.2.0: The value is kept between ``min`` and ``max``. A value outside the bounds is
-        clamped, whether it comes from the constructor, an assignment or a binding.*
+        clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
+        ``props()`` applies from the next assignment on.*
         """
-        super().__init__(tag='q-knob', value=_clamp(value, float(min), float(max)),
+        super().__init__(tag='q-knob', value=clamp(value, float(min), float(max)),
                          on_value_change=on_change, throttle=0.05, text_color=color)
 
         self._props['min'] = min
@@ -64,4 +63,4 @@ class Knob(ValueElement[float], DisableableElement, TextColorElement):
                 self.label = Label().bind_text_from(self, 'value')
 
     def _to_valid_value(self, value: Any) -> Any:
-        return _clamp(value, float(self._props['min']), float(self._props['max']))
+        return clamp(value, float(self._props['min']), float(self._props['max']))

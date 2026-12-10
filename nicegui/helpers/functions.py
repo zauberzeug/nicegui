@@ -64,3 +64,10 @@ def normalize_lifecycle_handler(handler: Callable[..., Any], registration: str) 
     if not callable(handler):
         raise TypeError(f'{registration} expects a synchronous or asynchronous function.')
     return handler
+
+
+def clamp(value: Any, lower: Any, upper: Any) -> Any:
+    """Clamp a value to the given bounds, leaving ``None`` untouched."""
+    if value is None:
+        return None
+    return min(max(value, lower), upper)

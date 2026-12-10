@@ -2,14 +2,9 @@ from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from ..helpers import clamp
 from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
-
-
-def _clamp(value: float | None, maximum: float) -> float | None:
-    if value is None:
-        return None
-    return min(max(value, 0), maximum)
 
 
 class Rating(ValueElement[float | None], DisableableElement):
@@ -40,10 +35,12 @@ class Rating(ValueElement[float | None], DisableableElement):
         :param size: size in CSS units, including unit name or standard size name (xs|sm|md|lg|xl), examples: 16px, 2rem
         :param on_change: callback to execute when selection changes
 
-        *Updated in version 4.2.0: The value is kept between 0 and ``max``. A rating outside this range is clamped,
-        whether it comes from the constructor, an assignment or a binding.*
+
+        *Updated in version 4.2.0: The value is kept between 0 and ``max``. A value outside the bounds is
+        clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
+        ``props()`` applies from the next assignment on.*
         """
-        super().__init__(tag='q-rating', value=_clamp(value, float(max)), on_value_change=on_change)
+        super().__init__(tag='q-rating', value=clamp(value, 0, float(max)), on_value_change=on_change)
 
         self._props['max'] = max
         self._props.set_optional('icon', icon)
@@ -53,4 +50,4 @@ class Rating(ValueElement[float | None], DisableableElement):
         self._props.set_optional('size', size)
 
     def _to_valid_value(self, value: Any) -> Any:
-        return _clamp(value, float(self._props['max']))
+        return clamp(value, 0, float(self._props['max']))
