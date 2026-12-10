@@ -44,6 +44,7 @@ async def test_value_is_clamped(user: User, entry_point: str, value: float | Non
     elif entry_point == 'binding':
         rating.bind_value_from({'value': value}, 'value')
     assert rating.value == expected
+    assert type(rating.value) is type(expected), 'clamping to an integer bound keeps the value an integer'
 
 
 async def test_change_events_report_only_clamped_values(user: User):

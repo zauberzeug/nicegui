@@ -33,10 +33,10 @@ class Slider(ValueElement[float | None], DisableableElement):
         clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
         ``props()`` applies from the next assignment on.*
         """
-        super().__init__(tag='q-slider', value=clamp(value, float(min), float(max)), on_value_change=on_change, throttle=0.05)
+        super().__init__(tag='q-slider', value=clamp(value, min, max), on_value_change=on_change, throttle=0.05)
         self._props['min'] = min
         self._props['max'] = max
         self._props['step'] = step
 
     def _to_valid_value(self, value: Any) -> Any:
-        return clamp(value, float(self._props['min']), float(self._props['max']))
+        return clamp(value, self._props['min'], self._props['max'])

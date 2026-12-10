@@ -39,8 +39,7 @@ class Splitter(ValueElement[float | None], DisableableElement, default_classes='
         clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
         ``props()`` applies from the next assignment on.*
         """
-        initial_limits = (float(limits[0]), float(limits[1])) if limits is not None else None
-        super().__init__(tag='q-splitter', value=clamp(value, *initial_limits) if initial_limits else value,
+        super().__init__(tag='q-splitter', value=clamp(value, *limits) if limits is not None else value,
                          on_value_change=on_change, throttle=0.05)
         self._props.set_bool('horizontal', horizontal)
         self._props.set_bool('reverse', reverse)
@@ -52,7 +51,4 @@ class Splitter(ValueElement[float | None], DisableableElement, default_classes='
 
     def _to_valid_value(self, value: Any) -> Any:
         limits = self._props.get('limits')
-        if limits is None:
-            return value
-        lower, upper = limits
-        return clamp(value, float(lower), float(upper))
+        return value if limits is None else clamp(value, *limits)

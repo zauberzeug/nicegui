@@ -46,7 +46,7 @@ class Knob(ValueElement[float], DisableableElement, TextColorElement):
         clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
         ``props()`` applies from the next assignment on.*
         """
-        super().__init__(tag='q-knob', value=clamp(value, float(min), float(max)),
+        super().__init__(tag='q-knob', value=clamp(value, min, max),
                          on_value_change=on_change, throttle=0.05, text_color=color)
 
         self._props['min'] = min
@@ -63,4 +63,4 @@ class Knob(ValueElement[float], DisableableElement, TextColorElement):
                 self.label = Label().bind_text_from(self, 'value')
 
     def _to_valid_value(self, value: Any) -> Any:
-        return clamp(value, float(self._props['min']), float(self._props['max']))
+        return clamp(value, self._props['min'], self._props['max'])

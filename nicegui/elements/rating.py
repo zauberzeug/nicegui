@@ -40,7 +40,7 @@ class Rating(ValueElement[float | None], DisableableElement):
         clamped, whether it comes from the constructor, an assignment or a binding. A bound changed later through
         ``props()`` applies from the next assignment on.*
         """
-        super().__init__(tag='q-rating', value=clamp(value, 0, float(max)), on_value_change=on_change)
+        super().__init__(tag='q-rating', value=clamp(value, 0, max), on_value_change=on_change)
 
         self._props['max'] = max
         self._props.set_optional('icon', icon)
@@ -50,4 +50,4 @@ class Rating(ValueElement[float | None], DisableableElement):
         self._props.set_optional('size', size)
 
     def _to_valid_value(self, value: Any) -> Any:
-        return clamp(value, 0, float(self._props['max']))
+        return clamp(value, 0, self._props['max'])

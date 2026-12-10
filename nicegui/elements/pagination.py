@@ -30,7 +30,7 @@ class Pagination(ValueElement[int | None], DisableableElement):
         """
         if value is ...:
             value = min
-        super().__init__(tag='q-pagination', value=clamp(value, int(min), int(max)), on_value_change=on_change)
+        super().__init__(tag='q-pagination', value=clamp(value, min, max), on_value_change=on_change)
         self._props['min'] = min
         self._props['max'] = max
         self._props['direction-links'] = direction_links
@@ -69,4 +69,4 @@ class Pagination(ValueElement[int | None], DisableableElement):
         self._props['direction-links'] = value
 
     def _to_valid_value(self, value: Any) -> Any:
-        return clamp(value, int(self.min), int(self.max))
+        return clamp(value, self.min, self.max)
