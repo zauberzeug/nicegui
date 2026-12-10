@@ -57,6 +57,9 @@ def test_classes(screen: Screen):
     ('width:12em;height:34.5em', {'width': '12em', 'height': '34.5em'}),
     ('transform: translate(120.0px, 50%)', {'transform': 'translate(120.0px, 50%)'}),
     ('box-shadow: 0 0 0.5em #1976d2', {'box-shadow': '0 0 0.5em #1976d2'}),
+    ('background-image: url(data:image/png;base64,iVBORw0KGgo=); color: red',
+     {'background-image': 'url(data:image/png;base64,iVBORw0KGgo=)', 'color': 'red'}),
+    ("font-family: 'a;b', serif", {'font-family': "'a;b', serif"}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected

@@ -1,3 +1,4 @@
+import re
 import weakref
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -9,6 +10,9 @@ if TYPE_CHECKING:
     from .element import Element
 
 T = TypeVar('T', bound='Element')
+
+# declarations end at semicolons outside of quotes and parentheses, unlike the one in "url(data:image/png;base64,...)"
+DECLARATION_PATTERN = re.compile(r'''(?:[^;'"(]|'[^']*'|"[^"]*"|\([^)]*\)|['"(])+''')
 
 
 class Style(ObservableDict[str, str], Generic[T]):
@@ -83,7 +87,7 @@ class Style(ObservableDict[str, str], Generic[T]):
     def parse(text: str | None) -> dict[str, str]:
         """Parse a string of styles into a dictionary."""
         result = {}
-        for word in (text or '').split(';'):
+        for word in DECLARATION_PATTERN.findall(text or ''):
             word = word.strip()  # noqa: PLW2901
             if word:
                 key, value = word.split(':', 1)
