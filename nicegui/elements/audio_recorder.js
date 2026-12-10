@@ -17,7 +17,7 @@ export default {
         recorder.onstop = () => {
           stream.getTracks().forEach((track) => track.stop());
           if (this.session === session) this.session = null;
-          if (!session.discard) this.upload(new Blob(chunks, { type: recorder.mimeType }));
+          if (!session.discard) this.upload(new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type }));
         };
         recorder.start();
         session.recorder = recorder;
