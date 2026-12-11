@@ -85,7 +85,7 @@ def nicegui_reset_globals():
         t: (copy(t._default_classes), copy(t._default_style), copy(t._default_props))
         for t in cast(list[type[ui.element]], [ui.element, *_find_all_subclasses(ui.element)])
     })
-    default_markdown_extras = ui.markdown.default_extras[:]
+    default_markdown_extras = copy(ui.markdown.default_extras)
     exception_handlers = dict(app.exception_handlers)
 
     dependencies.importmap_overrides.clear()
