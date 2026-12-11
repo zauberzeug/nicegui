@@ -8,6 +8,7 @@ import signal
 import threading
 import time
 import urllib.parse
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from enum import Enum
 from pathlib import Path
@@ -58,7 +59,7 @@ class App(FastAPI):
         self._delete_handlers: list[Callable] = []
         self._exception_handlers: list[Callable] = [log.exception]
         self._page_exception_handler: Callable | None = None
-        self._auto_route_holders: dict[str, int] = {}
+        self._auto_route_holders: Counter[str] = Counter()
 
         self.colors()  # populate Quasar config with default colors
 
@@ -468,15 +469,13 @@ class App(FastAPI):
 
         Auto-generated paths only depend on the file, so all callers serving the same file share one route.
         """
-        self._auto_route_holders[path] = self._auto_route_holders.get(path, 0) + 1
+        self._auto_route_holders[path] += 1
         return self._auto_route_holders[path] > 1
 
     def _release_auto_route(self, path: str) -> None:
         """Count one holder less of an auto-generated file route and remove the route when the last one is gone."""
-        holders = self._auto_route_holders.get(path, 0) - 1
-        if holders > 0:
-            self._auto_route_holders[path] = holders
-        else:
+        self._auto_route_holders[path] -= 1
+        if self._auto_route_holders[path] <= 0:
             self.remove_route(path)
 
     def reset(self) -> None:
