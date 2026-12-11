@@ -1,8 +1,9 @@
+import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Self, cast
 
-from ... import core
+from ... import core, helpers
 from ...binding import BindableProperty, bind, bind_from, bind_to
 from ...element import Element
 from ...helpers import is_file
@@ -16,10 +17,17 @@ class SourceElement(Element):
 
     def __init__(self, *, source: Any, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self.auto_route: str | None = None
+        self._auto_route: str | None = None  # path of the generated route, which is registered unquoted
         self._temp_path: Path | None = None
         self.source = source
         self._set_props(source)
+
+    # DEPRECATED: remove in NiceGUI 5.0
+    @property
+    def auto_route(self) -> str | None:
+        """URL of the generated route serving a local file (*deprecated, will be removed in version 5.0*)."""
+        helpers.warn_once('`auto_route` of source elements is deprecated and will be removed in NiceGUI 5.0.')
+        return urllib.parse.quote(self._auto_route) if self._auto_route else None
 
     def bind_source_to(self,
                        target_object: Any,
@@ -107,24 +115,24 @@ class SourceElement(Element):
     def _set_props(self, source: Any) -> None:
         if isinstance(source, Path) and not source.exists():
             raise FileNotFoundError(f'File not found: {source}')
-        if self.auto_route:
-            core.app.remove_route(self.auto_route)
-            self.auto_route = None
+        if self._auto_route:
+            core.app.remove_route(self._auto_route)
+            self._auto_route = None
         if is_file(source):
             self._temp_path = source  # prevent cleanup of _TempPath until source changes
             if self.SOURCE_IS_MEDIA_FILE:
                 source = core.app.add_media_file(local_file=source)
             else:
                 source = core.app.add_static_file(local_file=source)
-            self.auto_route = source
+            self._auto_route = urllib.parse.unquote(source)
         else:
             self._temp_path = None
         self._props['src'] = source
 
     def _handle_delete(self) -> None:
         self._temp_path = None
-        if self.auto_route:
-            core.app.remove_route(self.auto_route)
+        if self._auto_route:
+            core.app.remove_route(self._auto_route)
         super()._handle_delete()
 
     def _displayed_contents(self, *, only_visible: bool) -> list:

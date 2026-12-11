@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -133,24 +134,26 @@ def test_pil_image_cleanup(screen: Screen):
     screen.wait_for(lambda: not Path(temp_path_str).exists())
 
 
-@pytest.mark.parametrize('element_class,route_prefix', [
-    (ui.image, '/_nicegui/auto/static/'),
-    (ui.video, '/_nicegui/auto/media/'),
-])
-async def test_removal_of_generated_route_when_switching_to_non_file(user: User,
-                                                                     element_class: type,
-                                                                     route_prefix: str) -> None:
+@pytest.mark.parametrize('element_class', [ui.image, ui.video])
+@pytest.mark.parametrize('filename', ['slide1.jpg', 'slide #1.jpg'])
+@pytest.mark.parametrize('revoke', ['set_source', 'delete'])
+async def test_removal_of_generated_route(user: User, tmp_path: Path,
+                                          element_class: type, filename: str, revoke: str) -> None:
+    file = tmp_path / filename
+    shutil.copy(example_file, file)
     holder: dict = {}
 
     @ui.page('/')
     def page():
-        holder['element'] = element_class(example_file)
+        holder['element'] = element_class(file)
 
     await user.open('/')
     element = holder['element']
-    assert element.auto_route is not None
-    assert any(route_prefix in getattr(route, 'path', '') for route in app.routes)
+    url = element.props['src']
+    assert (await user.http_client.get(url)).status_code == 200
 
-    element.set_source('https://example.com/x.png')
-    assert element.auto_route is None
-    assert not any(route_prefix in getattr(route, 'path', '') for route in app.routes)
+    if revoke == 'set_source':
+        element.set_source('https://example.com/x.png')
+    else:
+        element.delete()
+    assert (await user.http_client.get(url)).status_code == 404
