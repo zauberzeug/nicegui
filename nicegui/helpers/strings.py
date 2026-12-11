@@ -26,4 +26,4 @@ def remove_indentation(text: str) -> str:
     if not lines:
         return ''
     indentation = len(lines[0]) - len(lines[0].lstrip())
-    return '\n'.join(line[indentation:] for line in lines)
+    return '\n'.join(line[:indentation].lstrip() + line[indentation:] for line in lines)  # remove only whitespace
