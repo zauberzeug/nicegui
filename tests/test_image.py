@@ -1,4 +1,5 @@
 import shutil
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -137,8 +138,9 @@ def test_pil_image_cleanup(screen: Screen):
 @pytest.mark.parametrize('element_class', [ui.image, ui.video])
 @pytest.mark.parametrize('filename', ['slide1.jpg', 'slide #1.jpg'])
 @pytest.mark.parametrize('revoke', ['set_source', 'delete'])
+@pytest.mark.parametrize('app_route', [False, True], ids=['elements_only', 'with_app_route'])
 async def test_removal_of_generated_route(user: User, tmp_path: Path,
-                                          element_class: type, filename: str, revoke: str) -> None:
+                                          element_class: type, filename: str, revoke: str, app_route: bool) -> None:
     file = tmp_path / filename
     shutil.copy(example_file, file)
     holder: dict = {}
@@ -146,6 +148,10 @@ async def test_removal_of_generated_route(user: User, tmp_path: Path,
     @ui.page('/')
     def page():
         holder['elements'] = [element_class(file), element_class(file)]
+        if app_route:
+            add_file = app.add_static_file if element_class is ui.image else app.add_media_file
+            assert add_file(local_file=file) == holder['elements'][0].props['src'], \
+                'app.add_*_file should return the route shared with the elements'
 
     await user.open('/')
     first, second = holder['elements']
@@ -153,9 +159,13 @@ async def test_removal_of_generated_route(user: User, tmp_path: Path,
     assert second.props['src'] == url, 'elements showing the same file should share one route'
     assert (await user.http_client.get(url)).status_code == 200
 
-    for element, status_code in [(first, 200), (second, 404)]:
+    for element, status_code in [(first, 200), (second, 200 if app_route else 404)]:
         if revoke == 'set_source':
             element.set_source('https://example.com/x.png')
         else:
             element.delete()
         assert (await user.http_client.get(url)).status_code == status_code
+
+    if app_route:
+        app.remove_route(urllib.parse.unquote(url))
+        assert (await user.http_client.get(url)).status_code == 404
