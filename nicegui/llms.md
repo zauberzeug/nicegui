@@ -321,6 +321,7 @@ ui.input('Name', value='Alice', on_change=handler)  # a cleared input holds '' (
 ui.input('Password', password=True, password_toggle_button=True)
 ui.textarea('Notes', rows=5)
 ui.number('Age', min=0, max=120, step=1)
+ui.number('Price', format='%.2f', precision=2)  # format only changes the display (since 4.2); precision rounds the value
 ui.select(['a', 'b', 'c'], value='a', on_change=handler)
 ui.select({'Option A': 1, 'Option B': 2}, value=1)  # dict: label→value
 ui.checkbox('Agree', value=False, on_change=handler)
@@ -351,6 +352,8 @@ ui.markdown('**Bold** and *italic*')
 ui.markdown('```mermaid\ngraph TD; A-->B\n```',
             extras=['fenced-code-blocks', 'tables', 'mermaid'])  # `extras` REPLACES the default ['fenced-code-blocks', 'tables']
 ui.markdown.default_extras = ['fenced-code-blocks', 'tables', 'mermaid']  # change the default for all ui.markdown (since 3.14)
+ui.markdown('snake_case_name', extras={'tables': None, 'middle-word-em': False})  # mapping of name → option (since 4.2)
+                                        # for extras that take options, e.g. 'link-patterns', 'header-ids', 'html-classes'
 ui.code('print("hello")', language='python')
 editor = ui.codemirror('def f():\n    return 42', language='Python')  # editable code editor
 editor.line_anchors = {'a': 2}          # line anchors (since 3.16): stable {id: line} references that follow
@@ -373,7 +376,8 @@ editor.on_geometry_change(lambda e: ...)  # e.width / e.height / e.content_heigh
 editor.on_selection_change(lambda e: ...)  # since 4.1: e.ranges (one per cursor), e.main_index, e.main;
                                         # each range has anchor/head and from_/to/empty as str indices into editor.value,
                                         # so value[r.from_:r.to] is the selected text; throttled to 50 ms, also as constructor kwarg
-ui.image('/path/to/image.png')          # or URL or base64
+ui.image('/path/to/image.png')          # or URL or base64; a string naming an existing local file is served as that file,
+                                        # so validate untrusted input (also for ui.audio, ui.video, ui.download)
 ui.audio('/path/to/audio.mp3')
 ui.video('/path/to/video.mp4')
 ui.icon('thumb_up', size='2rem', color='green')   # Material Design icons
@@ -482,6 +486,7 @@ with ui.scene() as scene:  # polar_grid=(radius, sectors, rings) for a circular 
     scene.box().material('#ff0000')
     scene.cone().rotate(1.57, 0, 0, order='XYZ')  # order (since 3.19): lowercase (default 'xyz') = fixed world axes,
                                                   # uppercase = the object's own rotated axes, like THREE.Euler
+scene.zoom_enabled = False  # also rotate_enabled / pan_enabled (since 4.2): toggle camera controls, bindable
 # Objects: box, sphere, cylinder, ring, plane, cone, torus, capsule, lathe, extrusion, line, polyline, curve,
 # quadratic_bezier_tube, point_cloud, text, text3d, texture, gltf, stl, group, spot_light, axes_helper
 # (plane, cone, torus, capsule, lathe and polyline since 3.19; polyline supports per-vertex colors and dashed=True)
@@ -997,6 +1002,21 @@ run.process_pool_start_method = 'fork'
 ```
 
 Both must be awaited from an async context and raise `asyncio.CancelledError` when the call is cancelled or the app has shut down (since 4.0; before they returned `None`). They still work in `app.on_shutdown` handlers.
+
+With "spawn", every worker re-imports the main module and with it NiceGUI (~80 MB per worker).
+To avoid that, guard the NiceGUI part by the process name (since 4.2); `if __name__ == '__main__':` is not enough, as it also skips the server process with `reload=True`:
+
+```python
+import multiprocessing
+
+def compute(n: int) -> int:  # outside the guard, so the workers can unpickle it
+    return sum(i * i for i in range(n))
+
+if not multiprocessing.current_process().name.startswith('NiceGUIWorker'):
+    from nicegui import run, ui
+    ...
+    ui.run()
+```
 
 ---
 
