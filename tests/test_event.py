@@ -162,6 +162,7 @@ async def test_deleting_a_client_keeps_the_same_callback_for_other_clients(creat
     event.emit()
     assert calls == ['called']
 
+
 def test_unsubscribe_during_emit():
     """A callback that unsubscribes during an emit must not cause the remaining callbacks to be skipped."""
     event: Event[Any] = Event()
