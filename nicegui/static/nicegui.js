@@ -102,7 +102,7 @@ function replaceUndefinedAttributes(element) {
   element.update_method ??= null;
   element.slots = {
     default: { ids: element.children || [] },
-    ...(element.slots ?? {}),
+    ...element.slots,
   };
 }
 
@@ -282,7 +282,7 @@ function renderRecursively(elements, id, propsContext) {
 
     const emit = (...args) => {
       const emitter = () =>
-        window.socket?.emit("event", {
+        window.socket.emit("event", {
           id: id,
           client_id: window.clientId,
           listener_id: event.listener_id,
@@ -315,11 +315,7 @@ function renderRecursively(elements, id, propsContext) {
     }
   });
   const slots = {};
-  const element_slots = {
-    default: { ids: element.children || [] },
-    ...element.slots,
-  };
-  Object.entries(element_slots).forEach(([name, data]) => {
+  Object.entries(element.slots).forEach(([name, data]) => {
     slots[name] = (props) => {
       const rendered = [];
       if (data.template) {
@@ -331,11 +327,13 @@ function renderRecursively(elements, id, propsContext) {
         }
         rendered.push(Vue.h(slotComponents.get(data.template), { props: props }));
       }
-      const children = data.ids.map((id) => renderRecursively(elements, id, props || propsContext));
       if (name === "default" && element.text !== null) {
-        children.unshift(element.text);
+        rendered.push(element.text);
       }
-      return [...rendered, ...children];
+      for (const id of data.ids) {
+        rendered.push(renderRecursively(elements, id, props || propsContext));
+      }
+      return rendered;
     };
   });
   return Vue.h(app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag), props, slots);
@@ -372,7 +370,7 @@ function download(src, filename, mediaType, prefix) {
 }
 
 function ack() {
-  if (!window.socket || !window.did_handshake) return;
+  if (!window.did_handshake) return;
   if (window.ackedMessageId >= window.nextMessageId) return;
   window.socket.emit("ack", {
     client_id: window.clientId,
@@ -427,9 +425,7 @@ function createApp(elements, options) {
       options.query.tab_id = TAB_ID;
       options.query.old_tab_id = OLD_TAB_ID;
       const transportNames =
-        "prerendering" in document && document.prerendering === true
-          ? ["polling", ...options.transports]
-          : [...options.transports];
+        document.prerendering === true ? ["polling", ...options.transports] : options.transports;
       window.socket = io(url, {
         path: `${options.prefix}/_nicegui_ws/socket.io`,
         query: options.query,
@@ -455,7 +451,7 @@ function createApp(elements, options) {
                 const errorMessage = `Payload size ${msg.length} exceeds the maximum allowed limit.`;
                 console.error(errorMessage);
                 args[0] = `42["log",{"client_id":"${window.clientId}","level":"error","message":"${errorMessage}"}]`;
-                if (window.tooLongMessageTimerId) clearTimeout(window.tooLongMessageTimerId);
+                clearTimeout(window.tooLongMessageTimerId);
                 const popup = document.getElementById("too_long_message_popup");
                 popup.ariaHidden = false;
                 window.tooLongMessageTimerId = setTimeout(() => (popup.ariaHidden = true), 5000);
@@ -586,16 +582,15 @@ function createApp(elements, options) {
           }
           socketMessageQueue.push(() => handler(...args));
           if (!isProcessingSocketMessage) {
+            isProcessingSocketMessage = true;
             while (socketMessageQueue.length > 0) {
-              const handler = socketMessageQueue.shift();
-              isProcessingSocketMessage = true;
               try {
-                await handler();
+                await socketMessageQueue.shift()();
               } catch (e) {
                 console.error(e);
               }
-              isProcessingSocketMessage = false;
             }
+            isProcessingSocketMessage = false;
           }
         });
       }
@@ -608,7 +603,7 @@ for (const importRule of document.styleSheets[0].cssRules) {
   if (importRule instanceof CSSImportRule && /quasar/.test(importRule.styleSheet?.href)) {
     for (const rule of Array.from(importRule.styleSheet.cssRules)) {
       if (rule instanceof CSSStyleRule && /\.q-card > div/.test(rule.selectorText)) {
-        if (/\.q-card > div/.test(rule.selectorText)) rule.selectorText = ".nicegui-card-tight" + rule.selectorText;
+        rule.selectorText = ".nicegui-card-tight" + rule.selectorText;
       }
     }
   }

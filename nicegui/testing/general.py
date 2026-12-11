@@ -34,7 +34,7 @@ def script_directory_on_sys_path(main_file: str | PathLike[str]) -> Iterator[Non
 
 
 def prepare_simulation() -> None:
-    """Prepare the simulation by adding the run config and setting the storage secret."""
+    """Prepare the simulation by adding the run config."""
     core.app.config.add_run_config(
         reload=False,
         title='Test App',

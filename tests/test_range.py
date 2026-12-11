@@ -85,6 +85,19 @@ async def test_change_events_report_only_clamped_values(user: User):
     assert changes == [({'min': 0, 'max': 100}, {'min': 0, 'max': 50})]
 
 
+async def test_default_props_of_the_bounds_do_not_leak_into_the_initial_value(user: User):
+    r: ui.range
+
+    @ui.page('/')
+    def page():
+        nonlocal r
+        ui.range.default_props('max=50')
+        r = ui.range(min=0, max=100, value={'min': 10, 'max': 80})
+
+    await user.open('/')
+    assert r.value == {'min': 10, 'max': 80}, 'the constructor clamps with its own bounds, not with default props'
+
+
 def test_range_on_release_waits_for_the_release(screen: Screen):
     r: ui.range
 

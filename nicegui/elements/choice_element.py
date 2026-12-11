@@ -4,14 +4,7 @@ from ..events import Handler, ValueChangeEventArguments
 from .mixins.value_element import ValueElement
 
 
-class _ChoiceValue(ValueElement._ValueProperty):  # pylint: disable=protected-access
-
-    def __set__(self, owner: Any, value: Any) -> None:
-        super().__set__(owner, owner._to_valid_value(value))  # pylint: disable=protected-access
-
-
 class ChoiceElement(ValueElement[Any]):
-    value = _ChoiceValue()
 
     def __init__(self, *,
                  tag: str | None = None,
@@ -37,7 +30,7 @@ class ChoiceElement(ValueElement[Any]):
         for value in values:
             try:
                 labels.append(str(self._labels[self._values.index(value)]))
-            except (ValueError, IndexError):
+            except ValueError:
                 labels.append(str(value))
         display = ', '.join(labels)
         form_label = getattr(self, 'label', None) or ''
@@ -57,7 +50,7 @@ class ChoiceElement(ValueElement[Any]):
         before_value = self.value
         self._props['options'] = [{'value': index, 'label': option} for index, option in enumerate(self._labels)]
         self._props[self.VALUE_PROP] = self._value_to_model_value(before_value)
-        self.value = before_value  # a scalar is re-validated against the current options by _ChoiceValue
+        self.value = before_value  # a scalar is re-validated against the current options
 
     def update(self) -> None:
         with self._props.suspend_updates():

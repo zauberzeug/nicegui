@@ -841,8 +841,10 @@ async def test_context_manager(user: User) -> None:
     assert len(elements) == 1 and isinstance(elements[0], ui.button)
 
 
-async def test_tree_with_labels(user: User) -> None:
+@pytest.mark.parametrize('with_handler', [False, True])
+async def test_tree_with_labels(user: User, with_handler: bool) -> None:
     tree: ui.tree
+    expansions: list[list[str]] = []
 
     @ui.page('/')
     def page():
@@ -854,27 +856,37 @@ async def test_tree_with_labels(user: User) -> None:
                     {'name': 'A21'},
                     {'name': 'A22'},
                 ]},
+                {'name': 'A3', 'children': [{'name': 'A31'}], 'expandable': False},
             ]},
-        ], node_key='name', label_key='name')
+        ], node_key='name', label_key='name', on_expand=(lambda e: expansions.append(e.value)) if with_handler else None)
 
     await user.open('/')
     await user.should_see('A')
+    await user.should_not_see('A1')
+    await user.should_not_see('A2')
+
+    user.find('A').click()
     await user.should_see('A1')
     await user.should_see('A2')
+    await user.should_not_see('A21')
+    await user.should_not_see('A22')
+
+    user.find('A2').click()
     await user.should_see('A21')
     await user.should_see('A22')
 
-    user.find('A2').click()
-    await user.should_not_see('A21')
-    await user.should_not_see('A22')
+    user.find('A21').click()  # a leaf cannot be expanded
+    await user.should_see('A21')
+    await user.should_see('A22')
+
+    user.find('A3').click()  # a non-expandable node cannot be expanded
+    await user.should_not_see('A31')
 
     user.find('A').click()
     await user.should_not_see('A1')
-
-    user.find('A').click()
-    await user.should_see('A1')
     await user.should_not_see('A21')
     await user.should_not_see('A22')
+    assert expansions == ([['A'], ['A', 'A2'], ['A2']] if with_handler else [])
 
     tree.expand()
     await user.should_see('A21')
@@ -884,6 +896,56 @@ async def test_tree_with_labels(user: User) -> None:
     await user.should_not_see('A1')
     await user.should_not_see('A21')
     await user.should_not_see('A22')
+
+
+async def test_tree_with_accordion(user: User) -> None:
+    expansions: list[list[str]] = []
+
+    @ui.page('/')
+    def page():
+        ui.tree([
+            {'id': 'A', 'children': [
+                {'id': 'A1', 'children': [{'id': 'A11'}]},
+                {'id': 'A2', 'children': [{'id': 'A21'}]},
+                {'id': 'A3', 'children': [{'id': 'A31'}], 'expandable': False},
+            ]},
+            {'id': 'B', 'children': [{'id': 'B1'}]},
+        ], label_key='id', on_expand=lambda e: expansions.append(e.value)).props('accordion').expand(['A3'])
+
+    await user.open('/')
+    user.find('A').click()
+    user.find('A1').click()
+    user.find('A2').click()  # collapses its sibling A1, but neither its parent A nor the non-expandable A3
+    await user.should_see('A21')
+    await user.should_see('A31')
+    await user.should_not_see('A11')
+    user.find('B').click()  # collapses its sibling A and thereby hides A2
+    await user.should_see('B1')
+    await user.should_not_see('A2')
+    assert expansions == [['A3', 'A'], ['A3', 'A', 'A1'], ['A3', 'A', 'A2'], ['A3', 'A2', 'B']]
+
+
+@pytest.mark.parametrize('no_selection_unset', [False, True])
+async def test_tree_with_selection(user: User, no_selection_unset: bool) -> None:
+    selections: list[str | None] = []
+
+    @ui.page('/')
+    def page():
+        ui.tree([
+            {'id': 'A', 'children': [{'id': 'A1'}]},
+            {'id': 'B', 'disabled': True},
+            {'id': 'C', 'children': [{'id': 'C1'}], 'selectable': False},
+        ], label_key='id', on_select=lambda e: selections.append(e.value)) \
+            .props('no-selection-unset' if no_selection_unset else '')
+
+    await user.open('/')
+    user.find('A').click()
+    await user.should_not_see('A1')  # a label click selects instead of expanding
+    user.find('B').click()  # a disabled node cannot be selected
+    user.find('C').click()  # a non-selectable node expands instead
+    await user.should_see('C1')
+    user.find('A').click()
+    assert selections == (['A'] if no_selection_unset else ['A', None])
 
 
 @pytest.mark.order(1)

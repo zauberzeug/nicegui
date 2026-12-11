@@ -31,7 +31,6 @@ class DateInput(LabelElement, ValueElement[str], DisableableElement):
         :param value: the current date value
         :param on_change: callback to execute when the value changes
         """
-        self._range_input = range_input
         super().__init__(tag='q-input', label=label, value=value, on_value_change=on_change)
         self._props['for'] = self.html_id
         self._props.set_optional('placeholder', placeholder)
@@ -43,7 +42,7 @@ class DateInput(LabelElement, ValueElement[str], DisableableElement):
 
         self.picker.bind_value(self,
                                forward=self._picker_to_input_value,
-                               backward=lambda v: self._input_to_picker_value(v) if self._range_input else v)
+                               backward=self._input_to_picker_value if range_input else None)
 
     def _picker_to_input_value(self, value: dict | str | None) -> str:
         if isinstance(value, dict):

@@ -1,4 +1,3 @@
-# pylint: disable=C0116
 from __future__ import annotations
 
 import inspect

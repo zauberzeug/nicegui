@@ -50,13 +50,10 @@ class PROPERTYKEY(ctypes.Structure):
     ]
 
 
-# PKEY_AppUserModel_ID = {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}, 5
-PKEY_AppUserModel_ID = \
-    PROPERTYKEY(GUID(0x9F4C2855, 0x9F79, 0x4B39, (0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)), 5)
-
-# PKEY_AppUserModel_RelaunchIconResource = {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}, 2
-PKEY_AppUserModel_RelaunchIconResource = \
-    PROPERTYKEY(GUID(0x9F4C2855, 0x9F79, 0x4B39, (0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)), 2)
+# FMTID_AppUserModel = {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}
+_FMTID_AppUserModel = GUID(0x9F4C2855, 0x9F79, 0x4B39, (0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3))
+PKEY_AppUserModel_ID = PROPERTYKEY(_FMTID_AppUserModel, 5)
+PKEY_AppUserModel_RelaunchIconResource = PROPERTYKEY(_FMTID_AppUserModel, 2)
 
 
 class PROPVARIANT(ctypes.Structure):

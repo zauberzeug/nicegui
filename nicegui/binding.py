@@ -80,14 +80,12 @@ async def refresh_loop() -> None:
 
 def _refresh_step() -> None:
     t = time.monotonic()
-    for link in active_links:
-        (source_obj, source_name, target_obj, target_name, transform) = link
+    for source_obj, source_name, target_obj, target_name, transform in active_links:
         if (source_value := _get_attribute(source_obj, source_name)) is not _MISSING:
             value = transform(source_value) if transform else source_value
             if (target_value := _get_attribute(target_obj, target_name)) is _MISSING or _values_differ(target_value, value):
                 _set_attribute(target_obj, target_name, value)
                 _propagate(target_obj, target_name)
-        del link, source_obj, target_obj  # pylint: disable=modified-iterating-list
     elapsed = time.monotonic() - t
     if elapsed > MAX_PROPAGATION_TIME:
         log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')
@@ -108,8 +106,6 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> Non
     assert visited is not None, 'propagation_visited is not set'
 
     source_obj_id = id(source_obj)
-    if (source_obj_id, source_name) in visited:
-        return
     visited.add((source_obj_id, source_name))
 
     if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
@@ -243,18 +239,17 @@ def bind(self_obj: Any, self_name: str | tuple[str, ...], other_obj: Any, other_
     self_name_tuple = _normalize_name(self_name)
     other_name_tuple = _normalize_name(other_name)
     _check_self_and_other_attribute(self_obj, self_name_tuple, other_obj, other_name_tuple, self_strict, other_strict)
-    bind_from(self_obj, self_name_tuple, other_obj, other_name_tuple,
-              backward=backward, self_strict=False, other_strict=False)
-    bind_to(self_obj, self_name_tuple, other_obj, other_name_tuple,
-            forward=forward, self_strict=False, other_strict=False)
+    _bind_one_way(other_obj, other_name_tuple, self_obj, self_name_tuple, backward)
+    _bind_one_way(self_obj, self_name_tuple, other_obj, other_name_tuple, forward)
 
 
 def _normalize_name(name: str | tuple[str, ...]) -> tuple[str, ...]:
     """Convert property name to normalized tuple format."""
     assert name, 'Property name cannot be empty'
-    if isinstance(name, tuple):
-        assert all(isinstance(key, str) for key in name), 'Property name tuple must contain only strings'
-    return name if isinstance(name, tuple) else (name,)
+    if not isinstance(name, tuple):
+        return (name,)
+    assert all(isinstance(key, str) for key in name), 'Property name tuple must contain only strings'
+    return name
 
 
 def _path_contains_dict(obj: Any, name: tuple[str, ...]) -> bool:
@@ -327,11 +322,7 @@ def remove(objects: Iterable[Any]) -> None:
     if not affected_binding_keys:
         return
 
-    active_links[:] = [
-        (source_obj, source_name, target_obj, target_name, transform)
-        for source_obj, source_name, target_obj, target_name, transform in active_links
-        if id(source_obj) not in object_ids and id(target_obj) not in object_ids
-    ]
+    active_links[:] = [link for link in active_links if id(link[0]) not in object_ids and id(link[2]) not in object_ids]
     for binding_key in affected_binding_keys:
         binding_list = bindings[binding_key]
         source_obj_id = binding_key[0]

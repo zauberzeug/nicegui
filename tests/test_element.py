@@ -21,8 +21,7 @@ def test_classes(screen: Screen):
         label = ui.label('Some label')
 
     def assert_classes(classes: str) -> None:
-        assert screen.selenium.find_element(By.XPATH,
-                                            f'//*[normalize-space(@class)="{classes}" and text()="Some label"]') is not None
+        screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@class)="{classes}" and text()="Some label"]')
 
     screen.open('/')
     assert_classes('')
@@ -113,8 +112,7 @@ def test_style(screen: Screen):
         label = ui.label('Some label')
 
     def assert_style(style: str) -> None:
-        assert screen.selenium.find_element(
-            By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]') is not None
+        screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
 
     screen.open('/')
     assert_style('')
@@ -154,7 +152,7 @@ def test_props(screen: Screen):
 
     def assert_props(*props: str) -> None:
         class_conditions = [f'contains(@class, "q-field--{prop}")' for prop in props]
-        assert screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]') is not None
+        screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]')
 
     screen.open('/')
     assert_props('standard')

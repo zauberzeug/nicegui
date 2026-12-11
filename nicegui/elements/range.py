@@ -1,25 +1,14 @@
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
 from .mixins.releasable_element import ReleasableElement
-from .mixins.value_element import ValueElement
 
 
-class Range(ReleasableElement[dict[str, float] | None], DisableableElement):
-
-    class _ClampedValueProperty(ValueElement._ValueProperty):  # pylint: disable=protected-access
-
-        def __set__(self, owner: Any, value: Any) -> None:
-            if value is not None and 'max' in owner._props:  # the bounds are not set yet while ValueElement.__init__ runs
-                value = owner._clamped(value, owner.min, owner.max)
-            super().__set__(owner, value)
-
-    value = _ClampedValueProperty()
-
-    if TYPE_CHECKING:
-        value: dict[str, float] | None  # type: ignore[no-redef]
+class Range(ReleasableElement[dict[str, float] | None], BoundedValueElement[dict[str, float] | None, float],
+            DisableableElement):
 
     @resolve_defaults
     def __init__(self, *,
@@ -34,54 +23,26 @@ class Range(ReleasableElement[dict[str, float] | None], DisableableElement):
 
         This element is based on Quasar's `QRange <https://quasar.dev/vue-components/range>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        Endpoints outside ``min`` and ``max`` are clamped to the nearest bound,
+        whether they come from the constructor, an assignment, a binding or a change of the bounds.*
+
         :param min: lower bound of the range
         :param max: upper bound of the range
         :param step: step size
         :param value: initial value to set min and max position of the range (default: ``min`` to ``max``)
         :param on_change: callback to execute when the value changes, including while dragging
         :param on_release: callback to execute when the user releases the range after changing its value (*added in version 4.2.0*)
-
-        *Updated in version 4.2.0: The value is kept inside the bounds. Endpoints outside ``min`` and ``max`` are
-        clamped to the nearest bound, whether they come from the constructor, an assignment or a change of the bounds.*
         """
-        super().__init__(tag='q-range', value=self._clamped(value or {'min': min, 'max': max}, min, max),
+        super().__init__(tag='q-range', min=min, max=max, value=value or {'min': min, 'max': max},
                          on_value_change=on_change, throttle=0.05, on_release=on_release)
-        self._props['min'] = min
-        self._props['max'] = max
         self._props['step'] = step
 
-    @property
-    def min(self) -> float:
-        """The minimum value allowed."""
-        return self._props['min']
-
-    @min.setter
-    def min(self, value: float) -> None:
-        if self._props['min'] == value:
-            return
-        self._props['min'] = value
-        self.value = self.value  # re-assigning clamps the value to the new bounds
-
-    @property
-    def max(self) -> float:
-        """The maximum value allowed."""
-        return self._props['max']
-
-    @max.setter
-    def max(self, value: float) -> None:
-        if self._props['max'] == value:
-            return
-        self._props['max'] = value
-        self.value = self.value  # re-assigning clamps the value to the new bounds
-
-    @staticmethod
-    def _clamped(value: dict[str, float], lower: float, upper: float) -> dict[str, float]:
-        clamped = dict(value)
-        if (position := value.get('min')) is not None:
-            clamped['min'] = min(max(position, lower), upper)
-        if (position := value.get('max')) is not None:
-            clamped['max'] = min(max(position, lower), upper)
-        return clamped
+    def _clamp(self, value: Any, lower: float, upper: float) -> Any:
+        if value is None:
+            return None
+        clamp = super()._clamp  # super() has no class cell inside a comprehension before Python 3.12
+        return {endpoint: clamp(position, lower, upper) for endpoint, position in value.items()}
 
     @property
     def step(self) -> float:

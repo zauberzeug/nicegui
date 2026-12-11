@@ -247,6 +247,21 @@ def change_controls() -> None:
         ui.scene.sphere()
 
 
+@doc.demo('Enable or disable camera controls', '''
+    The properties ``zoom_enabled``, ``rotate_enabled`` and ``pan_enabled`` control independently
+    whether the user can zoom, rotate and pan the camera.
+
+    *Added in version 4.2.0*
+''')
+def toggle_camera_controls() -> None:
+    with ui.scene(width=285, height=220) as scene:
+        scene.box().material('steelblue')
+
+    ui.switch('Zoom', value=True).bind_value_to(scene, 'zoom_enabled')
+    ui.switch('Rotate', value=True).bind_value_to(scene, 'rotate_enabled')
+    ui.switch('Pan', value=True).bind_value_to(scene, 'pan_enabled')
+
+
 @doc.demo(ui.scene_view)
 def scene_views():
     with ui.grid(columns=2).classes('w-full'):

@@ -214,6 +214,8 @@ The conventions below cover both general Python style and NiceGUI-specific patte
     They break when the implementation changes (so they get rewritten along with it, guarding nothing) and they are hard to read for anyone who doesn't know the internals.
   - Before writing a test, read a recent one in the same file.
     The existing suite is almost entirely behavior tests, and copying a neighbouring test's shape is faster and safer than inventing a new one.
+  - Extend the nearest existing test instead of adding a new one: if it already covers the same element or contract, add a parametrization case or an assertion.
+    Write a separate test only when the setup genuinely differs.
   - Prefer the `User` fixture (fast, runs in the same async context as NiceGUI, no browser); use the `Screen` fixture only when testing browser/JavaScript interactions.
   - A regression test must fail when the fix is reverted — verify that once before trusting it.
     A test that has only ever been seen green proves nothing.

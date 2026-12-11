@@ -34,15 +34,13 @@ def get_favicon_url(page: page, prefix: str) -> str:
         return f'{prefix}/_nicegui/{__version__}/static/favicon.ico'
 
     favicon = str(favicon).strip()
-    if _is_remote_url(favicon):
-        return favicon
-    if _is_data_url(favicon):
+    if _is_remote_url(favicon) or _is_data_url(favicon):
         return favicon
     if _is_svg(favicon):
         return _svg_to_data_url(favicon)
     if _is_char(favicon):
         return _svg_to_data_url(_char_to_svg(favicon))
-    if page.path == '/' or page.favicon is None:
+    if page.favicon is None:
         return f'{prefix}/favicon.ico'
 
     return f'{prefix}{page.path.rstrip("/")}/favicon.ico'
@@ -50,8 +48,6 @@ def get_favicon_url(page: page, prefix: str) -> str:
 
 def get_favicon_response() -> Response:
     """Return the FastAPI response for the global favicon."""
-    if not core.app.config.favicon:
-        raise ValueError(f'invalid favicon: {core.app.config.favicon}')
     favicon = str(core.app.config.favicon).strip()
 
     if _is_svg(favicon):
@@ -74,7 +70,7 @@ def _is_char(favicon: str) -> bool:
 
 
 def _is_svg(favicon: str) -> bool:
-    return favicon.strip().startswith('<svg')
+    return favicon.startswith('<svg')
 
 
 def _is_data_url(favicon: str) -> bool:

@@ -88,7 +88,6 @@ class Notification(Element, component='notification.js'):
 
         async def handle_dismiss() -> None:
             if not self._deleted:
-                self.clear()
                 self.delete()
         self.on('dismiss', handle_dismiss)
 

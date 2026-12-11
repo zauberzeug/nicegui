@@ -37,9 +37,9 @@ class Stepper(ValueElement[str | Step | None], default_classes='nicegui-stepper'
         super()._handle_value_change(value)
         value = self._value_to_model_value(value)
         names = [step.props['name'] for step in self]
+        current_index = names.index(value) if value in names else 0
         for i, step in enumerate(self):
-            done = i < names.index(value) if value in names else False
-            step.props(f':done={done}')
+            step.props(f':done={i < current_index}')
 
     def next(self) -> None:
         """Show the next step."""

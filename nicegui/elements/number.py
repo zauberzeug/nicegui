@@ -106,10 +106,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
 
     @prefix.setter
     def prefix(self, value: str | None) -> None:
-        if value is None:
-            self._props.pop('prefix', None)
-        else:
-            self._props['prefix'] = value
+        self._props.set_optional('prefix', value)
 
     @property
     def suffix(self) -> str | None:
@@ -121,10 +118,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
 
     @suffix.setter
     def suffix(self, value: str | None) -> None:
-        if value is None:
-            self._props.pop('suffix', None)
-        else:
-            self._props['suffix'] = value
+        self._props.set_optional('suffix', value)
 
     @property
     def format(self) -> str | None:
@@ -164,6 +158,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
             elif value > self.max:
                 value = float(round(value - 10 ** -self.precision, self.precision))
         self.value = value
+        self._forget_client_value()  # show the formatted value even if it did not change
         self.update()
 
     def _event_args_to_value(self, e: GenericEventArguments) -> float | None:
