@@ -20,7 +20,8 @@ run() {
     request_output_file=$(mktemp)
     local exitcode=0
     local timeout_seconds=15
-    { timeout "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds"); } > "$output_file" 2>&1 &
+    local kill_after_seconds=5
+    { timeout -k "$kill_after_seconds" "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds"); } > "$output_file" 2>&1 &
     local pid=$!
 
     local ready=0
@@ -46,7 +47,7 @@ run() {
 
     local process_exit=0
     wait "$pid" || process_exit=$?
-    [[ $process_exit -eq 124 ]] && process_exit=0 # exitcode 124 is coming from "timeout command above"
+    [[ $process_exit -eq 124 ]] && process_exit=0 # 124: stopped by the timeout above as intended; 137: ignored SIGTERM for $kill_after_seconds s and was killed
     [[ $process_exit -ne 0 ]] && exitcode=$process_exit
     local output
     output=$(cat "$output_file")
