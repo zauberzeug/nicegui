@@ -216,12 +216,11 @@ def bindable_dataclass():
 ''')
 def form_demo():
     from nicegui import binding, events
-    from nicegui.elements.upload_files import FileUpload
 
     @binding.bindable_dataclass
     class FormData:
         name: str = ''
-        attachment: FileUpload | None = None
+        attachment: ui.upload.FileUpload | None = None
 
     data = FormData()
     max_size = 1_000_000
