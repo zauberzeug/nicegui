@@ -12,25 +12,14 @@ from .. import core
 from ..helpers import remove_indentation
 from .mixins.content_element import ContentElement
 
-Extras = list[str] | dict[str, Any]
-'''Markdown extras: a list of names, or a mapping of names to the options they take.'''
-
-# Extras are frozen into hashable tuples to be usable as cache keys. A mapping is frozen into a
-# ``FrozenExtras`` tuple of sorted items, a sequence into a plain tuple, so that the two stay apart
-# when they are thawed again for markdown2, which reads some options as mappings and others as sequences.
-
-
-class FrozenExtras(tuple):
-    """Hashable form of an extras mapping, which keeps mappings and sequences apart."""
-
 
 class Markdown(ContentElement, component='markdown.js', default_classes='nicegui-markdown'):
     # NOTE: The Mermaid ESM is already registered in mermaid.py.
-    default_extras: ClassVar[Extras] = ['fenced-code-blocks', 'tables']
+    default_extras: ClassVar[list[str] | dict[str, Any]] = ['fenced-code-blocks', 'tables']
 
     def __init__(self,
                  content: str = '', *,
-                 extras: Extras | None = None,
+                 extras: list[str] | dict[str, Any] | None = None,
                  sanitize: Callable[[str], str] | bool = True,
                  ) -> None:
         """Markdown Element
@@ -49,7 +38,7 @@ class Markdown(ContentElement, component='markdown.js', default_classes='nicegui
         """
         self._sanitize = sanitize
         default = self.default_extras if extras is None else extras
-        self.extras: Extras = dict(default) if isinstance(default, dict) else list(default)
+        self.extras = dict(default) if isinstance(default, dict) else list(default)
         super().__init__(content=content)
         self._props['sanitize'] = sanitize is True
         if 'mermaid' in self.extras:
@@ -75,7 +64,13 @@ class Markdown(ContentElement, component='markdown.js', default_classes='nicegui
         )
 
     def _handle_content_change(self, content: str) -> None:
-        html = render_markdown(content, self.extras)
+        extras = dict(self.extras) if isinstance(self.extras, dict) else dict.fromkeys(self.extras)
+        try:
+            frozen_extras = _freeze(extras)
+        except TypeError:  # an option is not hashable, so the content cannot be cached
+            html = markdown2.markdown(remove_indentation(content), extras=extras)
+        else:
+            html = prepare_content(content, frozen_extras)
         if callable(self._sanitize):
             html = self._sanitize(html)
         if self._props.get('innerHTML') != html:
@@ -86,50 +81,24 @@ class Markdown(ContentElement, component='markdown.js', default_classes='nicegui
 
 
 @lru_cache(maxsize=int(os.environ.get('MARKDOWN_CONTENT_CACHE_SIZE', '1000')))
-def prepare_content(content: str, extras: FrozenExtras) -> str:
+def prepare_content(content: str, extras: frozenset) -> str:
     """Render Markdown content to HTML."""
-    return _render(content, _thaw(extras))
-
-
-def render_markdown(content: str, extras: Extras) -> str:
-    """Render Markdown content to HTML, bypassing the cache if the options are not hashable."""
-    options = _extras_options(extras)
-    frozen = _freeze(options)
-    if not _is_hashable(frozen):
-        return _render(content, options)
-    return prepare_content(content, frozen)
-
-
-def _render(content: str, options: dict[str, Any]) -> str:
-    return markdown2.markdown(remove_indentation(content), extras=options)
-
-
-def _extras_options(extras: Extras) -> dict[str, Any]:
-    """Turn extras into a mapping of names to options, where a list enables every name with its defaults."""
-    return dict(extras) if isinstance(extras, dict) else dict.fromkeys(extras)
+    return markdown2.markdown(remove_indentation(content), extras=_thaw(extras))
 
 
 def _freeze(value: Any) -> Any:
-    """Convert options into a hashable form, keeping the distinction between mappings and sequences."""
+    """Convert extras into a hashable form: mappings into frozensets of items, sequences into tuples."""
     if isinstance(value, dict):
-        return FrozenExtras((name, _freeze(option)) for name, option in sorted(value.items()))
+        return frozenset((key, _freeze(item)) for key, item in value.items())
     if isinstance(value, (list, tuple)):
         return tuple(_freeze(item) for item in value)
     return value
 
 
 def _thaw(value: Any) -> Any:
-    """Undo ``_freeze`` before the options are handed to markdown2."""
-    if isinstance(value, FrozenExtras):
-        return {name: _thaw(option) for name, option in value}
+    """Undo ``_freeze`` before the extras are handed to markdown2."""
+    if isinstance(value, frozenset):
+        return {key: _thaw(item) for key, item in value}
     if isinstance(value, tuple):
         return [_thaw(item) for item in value]
     return value
-
-
-def _is_hashable(value: Any) -> bool:
-    try:
-        hash(value)
-    except TypeError:
-        return False
-    return True
