@@ -125,9 +125,11 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         super()._handle_client_change(e)
-        if 'new-value-mode' in self._props:
+        if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
             self._forget_client_value()  # the client shows the typed text and the old options
             self.update()
+        elif self._props[self.VALUE_PROP] != self._client_value:
+            self.update()  # a change handler replaced the value the client sent
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:

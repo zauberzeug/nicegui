@@ -12,7 +12,8 @@ from nicegui.testing import Screen, User
 def test_select(screen: Screen):
     @ui.page('/')
     def page():
-        ui.select(['A', 'B', 'C'], value='A')
+        ui.select(['A', 'B', 'C'], value='A',
+                  on_change=lambda e: e.sender.set_value(e.previous_value) if e.value == 'A' else None)
 
     screen.open('/')
     screen.should_contain('A')
@@ -21,6 +22,13 @@ def test_select(screen: Screen):
 
     screen.click('A')  # open the dropdown
     screen.click('B')  # close the dropdown
+    screen.should_not_contain('A')
+    screen.should_contain('B')
+    screen.should_not_contain('C')
+
+    screen.click('B')  # open the dropdown
+    screen.click('A')  # rejected by the change handler
+    screen.wait(0.5)
     screen.should_not_contain('A')
     screen.should_contain('B')
     screen.should_not_contain('C')
