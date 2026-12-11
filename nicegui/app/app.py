@@ -282,8 +282,8 @@ class App(FastAPI):
             raise FileNotFoundError(f'File not found: {file}')
         token = secrets.token_urlsafe(32) if single_use else helpers.hash_file_path(file)
         path = f'/_nicegui/auto/static/{token}/{file.name}' if url_path is None else url_path
-        if url_path is None and not single_use and self._hold_auto_route(path):
-            return urllib.parse.quote(path)
+        if url_path is None and not single_use and self._add_auto_route_holder(path) > 1:
+            return urllib.parse.quote(path)  # another holder has already registered the route
         consume = self._single_use_guard(path) if single_use else None
         cache_control = 'no-store' if single_use else f'public, max-age={max_cache_age}'
 
@@ -342,8 +342,8 @@ class App(FastAPI):
             raise FileNotFoundError(f'File not found: {file}')
         token = secrets.token_urlsafe(32) if single_use else helpers.hash_file_path(file)
         path = f'/_nicegui/auto/media/{token}/{file.name}' if url_path is None else url_path
-        if url_path is None and not single_use and self._hold_auto_route(path):
-            return urllib.parse.quote(path)
+        if url_path is None and not single_use and self._add_auto_route_holder(path) > 1:
+            return urllib.parse.quote(path)  # another holder has already registered the route
         consume = self._single_use_guard(path) if single_use else None
 
         @self.get(path, include_in_schema=not single_use)  # never list a single-use URL in the OpenAPI schema
@@ -464,15 +464,15 @@ class App(FastAPI):
 
         return consume
 
-    def _hold_auto_route(self, path: str) -> bool:
-        """Count one more holder of an auto-generated file route and return whether the route already exists.
+    def _add_auto_route_holder(self, path: str) -> int:
+        """Count one more holder of an auto-generated file route and return the new number of holders.
 
         Auto-generated paths only depend on the file, so all callers serving the same file share one route.
         """
         self._auto_route_holders[path] += 1
-        return self._auto_route_holders[path] > 1
+        return self._auto_route_holders[path]
 
-    def _release_auto_route(self, path: str) -> None:
+    def _remove_auto_route_holder(self, path: str) -> None:
         """Count one holder less of an auto-generated file route and remove the route when the last one is gone."""
         self._auto_route_holders[path] -= 1
         if self._auto_route_holders[path] <= 0:

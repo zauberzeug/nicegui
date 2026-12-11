@@ -116,7 +116,7 @@ class SourceElement(Element):
         if isinstance(source, Path) and not source.exists():
             raise FileNotFoundError(f'File not found: {source}')
         if self._auto_route:
-            core.app._release_auto_route(self._auto_route)  # pylint: disable=protected-access
+            core.app._remove_auto_route_holder(self._auto_route)  # pylint: disable=protected-access
             self._auto_route = None
         if is_file(source):
             self._temp_path = source  # prevent cleanup of _TempPath until source changes
@@ -132,7 +132,7 @@ class SourceElement(Element):
     def _handle_delete(self) -> None:
         self._temp_path = None
         if self._auto_route:
-            core.app._release_auto_route(self._auto_route)  # pylint: disable=protected-access
+            core.app._remove_auto_route_holder(self._auto_route)  # pylint: disable=protected-access
             self._auto_route = None
         super()._handle_delete()
 
