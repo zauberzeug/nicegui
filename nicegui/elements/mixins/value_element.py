@@ -24,6 +24,11 @@ class ValueElement(Element, Generic[ValueT]):
 
     class _ValueProperty(BindableProperty):
 
+        def __set__(self, owner: Any, value: Any) -> None:
+            if hasattr(owner, self._attribute_name):  # the constructor passes a value that is already valid
+                value = owner._to_valid_value(value)  # pylint: disable=protected-access
+            super().__set__(owner, value)
+
         def _handle_change(self, owner: Any, value: Any, previous_value: Any) -> None:
             # the previous value is passed via a stack instead of an argument
             # to keep the signature of _handle_value_change, which many subclasses override
@@ -63,6 +68,14 @@ class ValueElement(Element, Generic[ValueT]):
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
             self._props['loopback'] = self.LOOPBACK
             self.on(f'update:{self.VALUE_PROP}', handle_change, [None], throttle=throttle)
+
+    def _to_valid_value(self, value: Any) -> Any:
+        """Return the value to store, e.g. one that is clamped to the element's bounds.
+
+        The constructor passes a value that is already valid; the hook is called for assignments,
+        ``set_value()``, bindings and updates coming from the client.
+        """
+        return value
 
     def on_value_change(self, callback: Handler[ValueChangeEventArguments[ValueT]]) -> Self:
         """Add a callback to be invoked when the value changes."""

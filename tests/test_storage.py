@@ -535,7 +535,7 @@ async def test_awaiting_backup_scheduled_during_teardown(user: User, tmp_path):
         ui.label('ok')
 
     await user.open('/')  # needed to ensure NiceGUI's event loop is running
-    path = tmp_path / 'storage.json'
+    path = tmp_path / 'data' / 'app' / 'storage.json'  # missing parent directories are created
     d = FilePersistentDict(path, encoding='utf-8')
     d['key'] = 'value'  # schedules async backup task tagged with await_on_shutdown
     await asyncio.sleep(0)  # ensure the task is created

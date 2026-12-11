@@ -3,7 +3,8 @@ from decimal import Decimal
 from typing import Any
 
 # pylint: disable=no-member
-import orjson
+# meteorjson is a drop-in fork of orjson with fixes for orjson's unpatched vulnerabilities
+import meteorjson as orjson
 
 from .registry import find_converter
 
@@ -23,7 +24,7 @@ def dumps(obj: Any,
 
     By default, this function supports serializing NumPy arrays, which Python's json module does not.
 
-    Uses package ``orjson`` internally.
+    Uses package ``meteorjson`` (a fork of ``orjson``) internally.
     """
     # note that parameters `sort_keys` and `separators` are required by AsyncServer's
     # internal calls, which match Python's default `json.dumps` API.
@@ -46,7 +47,7 @@ def dumps(obj: Any,
 def loads(value: str | bytes) -> Any:
     """Deserialize a JSON-encoded string or bytes to a corresponding Python object/value.
 
-    Uses package ``orjson`` internally.
+    Uses package ``meteorjson`` (a fork of ``orjson``) internally.
     """
     return orjson.loads(value)
 
@@ -54,7 +55,7 @@ def loads(value: str | bytes) -> Any:
 def _dumps_bytes(obj: Any) -> bytes:
     """Serialize a Python object directly to JSON-encoded bytes.
 
-    Uses package ``orjson`` internally.
+    Uses package ``meteorjson`` (a fork of ``orjson``) internally.
     """
     return orjson.dumps(obj, option=ORJSON_OPTS, default=_orjson_converter)
 

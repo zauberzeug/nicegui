@@ -171,6 +171,8 @@ def table_with_buttons():
     Here is an example of how to use a dropdown selection in a table.
     After emitting an "update:model-value" event from the `ui.select` element,
     the `rename` function updates the table rows.
+    The `option-value=label` prop lets Quasar match the row's name against the option labels,
+    so the dropdown highlights the current name.
 
     *Since version 3.5.0:*
     UI elements in scoped slots can access the `props` object to get the current row and column.
@@ -191,18 +193,18 @@ def table_with_dropdown_selection():
     name_options = ['Alice', 'Bob', 'Carol']
 
     def rename(e: events.GenericEventArguments) -> None:
-        row_id, name_index = e.args
+        row_id, name = e.args
         for row in table.rows:
             if row['id'] == row_id:
-                row['name'] = name_options[name_index]
+                row['name'] = name
         ui.notify(f'Table.rows is now: {table.rows}')
 
     table = ui.table(columns=columns, rows=rows).classes('w-full')
     with table.add_slot('body-cell-name'):
         with table.cell('name'):
-            ui.select(name_options).props(':model-value=props.row.name').on(
+            ui.select(name_options).props(':model-value=props.row.name option-value=label').on(
                 'update:model-value',
-                js_handler='(e) => emit(props.row.id, e.value)',
+                js_handler='(e) => emit(props.row.id, e.label)',
                 handler=rename,
             )
 

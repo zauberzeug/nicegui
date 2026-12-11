@@ -78,12 +78,14 @@ def test_default_extras(screen: Screen):
     def page():
         ui.markdown('| First |\n| --- |\n| A |')
         ui.markdown('| Second |\n| --- |\n| B |', extras=['tables'])
+        ui.markdown('| Third |\n| --- |\n| C |', extras={'tables': None})
 
     screen.open('/')
     screen.should_contain('Second')
     tables = screen.selenium.find_elements(By.TAG_NAME, 'table')
-    assert len(tables) == 1, 'only the markdown element with explicit "tables" extra should render a table'
+    assert len(tables) == 2, 'only the markdown elements with an explicit "tables" extra should render a table'
     assert 'Second' in tables[0].text
+    assert 'Third' in tables[1].text
 
 
 def test_strip_indentation(screen: Screen):
@@ -125,3 +127,18 @@ def test_xss_sanitization(screen: Screen):
     screen.allowed_js_errors.append('/x - Failed to load resource')
     screen.open('/')
     assert screen.find_by_tag('img').get_attribute('onerror') is None
+
+
+def test_extras_mapping(screen: Screen):
+    ui.markdown.default_extras = {'middle-word-em': False}
+
+    @ui.page('/')
+    def page():
+        ui.markdown('a_b_c', extras={'middle-word-em': True})
+        ui.markdown('a_b_c', extras={'middle-word-em': False})  # same content, so the cache must key on the options
+        ui.markdown('d_e_f')
+
+    screen.open('/')
+    screen.should_contain('d_e_f')
+    assert [element.text for element in screen.selenium.find_elements(By.TAG_NAME, 'em')] == ['b'], \
+        'only the element with middle-word emphasis enabled should render an <em>'

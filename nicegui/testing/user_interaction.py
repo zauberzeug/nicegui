@@ -140,6 +140,13 @@ class UserInteraction(Generic[T]):
                         if target_key in expanded:
                             expanded.remove(target_key)
                         else:
+                            if element.props.get('accordion'):
+                                # QTree collapses the expandable siblings, on root level all of them
+                                parent = next((n for n in element.nodes() if target in n.get(CHILDREN_KEY, [])), None)
+                                siblings = parent[CHILDREN_KEY] if parent is not None else element.props['nodes']
+                                collapsing = {n.get(NODE_KEY) for n in siblings if n is not target and
+                                              (parent is None or (not n.get('disabled') and n.get('expandable') is not False))}
+                                expanded = [key for key in expanded if key not in collapsing]
                             expanded.append(target_key)
                         self._dispatch_event(element, 'update:expanded', expanded)
 

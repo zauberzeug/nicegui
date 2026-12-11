@@ -253,7 +253,7 @@ function renderRecursively(elements, id, propsContext) {
     ref: "r" + id,
     key: id, // HACK: workaround for #600 and #898
     class: element.class.join(" ") || undefined,
-    style: Object.entries(element.style).reduce((str, [p, val]) => `${str}${p}:${val};`, "") || undefined,
+    style: Object.keys(element.style).length ? element.style : undefined,
     ...element.props,
   };
   Object.entries(props).forEach(([key, value]) => {

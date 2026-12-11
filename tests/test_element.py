@@ -57,6 +57,11 @@ def test_classes(screen: Screen):
     ('width:12em;height:34.5em', {'width': '12em', 'height': '34.5em'}),
     ('transform: translate(120.0px, 50%)', {'transform': 'translate(120.0px, 50%)'}),
     ('box-shadow: 0 0 0.5em #1976d2', {'box-shadow': '0 0 0.5em #1976d2'}),
+    ('background-image: url(data:image/png;base64,iVBORw0KGgo=); color: red',
+     {'background-image': 'url(data:image/png;base64,iVBORw0KGgo=)', 'color': 'red'}),
+    ("font-family: 'a;b', serif", {'font-family': "'a;b', serif"}),
+    ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
+     {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected
@@ -105,11 +110,13 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
 
 def test_style(screen: Screen):
     label: ui.label
+    button: ui.button
 
     @ui.page('/')
     def page():
-        nonlocal label
+        nonlocal label, button
         label = ui.label('Some label')
+        button = ui.button('Some button')
 
     def assert_style(style: str) -> None:
         screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
@@ -140,6 +147,10 @@ def test_style(screen: Screen):
 
     label.style.update({'color': 'red'})
     assert_style('text-decoration: underline; color: red;')
+
+    # Quasar components merge the style with their own, so a semicolon in quotes must survive this as well
+    button.style("font-family: 'a;b', serif")
+    screen.selenium.find_element(By.XPATH, '//button[normalize-space(@style)=\'font-family: "a;b", serif;\']')
 
 
 def test_props(screen: Screen):
