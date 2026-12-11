@@ -128,8 +128,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
             self._forget_client_value()  # the client shows the typed text and the old options
             self.update()
-        elif self._props[self.VALUE_PROP] != self._client_value:
-            self.update()  # a change handler replaced the value the client sent
+        else:
+            self._client_value = e.args  # what the client shows, with labels that may be outdated
+            if self._props[self.VALUE_PROP] != self._client_value:
+                self.update()  # a change handler replaced the value the client sent, or its options were outdated
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:
