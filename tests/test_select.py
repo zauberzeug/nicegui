@@ -28,8 +28,7 @@ def test_select(screen: Screen):
 
     screen.click('B')  # open the dropdown
     screen.click('A')  # rejected by the change handler
-    screen.wait(0.5)
-    screen.should_not_contain('A')
+    screen.should_not_contain('A')  # waits for the rejection to reach the client
     screen.should_contain('B')
     screen.should_not_contain('C')
 
