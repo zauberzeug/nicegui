@@ -1,6 +1,6 @@
 """
 Custom json module. Provides dumps and loads implementations
-wrapping the orjson package. If the orjson package is not available,
+wrapping the meteorjson package, a fork of orjson. If the meteorjson package is not available,
 the standard Python json module is used.
 
 This custom module is required in order to override the json-module used
