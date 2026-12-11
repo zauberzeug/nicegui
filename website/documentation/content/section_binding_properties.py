@@ -210,9 +210,8 @@ def bindable_dataclass():
 
 
 @doc.demo('Form with a file upload', '''
-    Bind the name to the model and store the last accepted attachment in `on_upload`.
+    Bind the name to the model and store the uploaded attachment in `on_upload`.
     With `auto_upload=True`, the upload starts as soon as a file is selected.
-    `max_file_size` checks the size in the browser; check it again on the server before keeping the file.
 ''')
 def form_demo():
     from nicegui import binding, events
@@ -223,16 +222,12 @@ def form_demo():
         attachment: ui.upload.FileUpload | None = None
 
     data = FormData()
-    max_size = 1_000_000
     ui.input('Name').bind_value(data, 'name')
 
     def save_attachment(e: events.UploadEventArguments) -> None:
-        if e.file.size() > max_size:
-            ui.notify('Choose an attachment of 1 MB or less.')
-            return
         data.attachment = e.file
 
-    ui.upload(label='Attachment', auto_upload=True, max_file_size=max_size, on_upload=save_attachment)
+    ui.upload(label='Attachment', auto_upload=True, on_upload=save_attachment)
 
     def submit() -> None:
         if not data.name or data.attachment is None:
