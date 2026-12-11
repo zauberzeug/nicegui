@@ -83,11 +83,10 @@ class Markdown(ContentElement, component='markdown.js', default_classes='nicegui
 @lru_cache(maxsize=int(os.environ.get('MARKDOWN_CONTENT_CACHE_SIZE', '1000')))
 def prepare_content(content: str, extras: frozenset) -> str:
     """Render Markdown content to HTML."""
-    return markdown2.markdown(remove_indentation(content), extras=_thaw(extras))
+    return markdown2.markdown(remove_indentation(content), extras=_unfreeze(extras))
 
 
 def _freeze(value: Any) -> Any:
-    """Convert extras into a hashable form: mappings into frozensets of items, sequences into tuples."""
     if isinstance(value, dict):
         return frozenset((key, _freeze(item)) for key, item in value.items())
     if isinstance(value, (list, tuple)):
@@ -95,10 +94,9 @@ def _freeze(value: Any) -> Any:
     return value
 
 
-def _thaw(value: Any) -> Any:
-    """Undo ``_freeze`` before the extras are handed to markdown2."""
+def _unfreeze(value: Any) -> Any:
     if isinstance(value, frozenset):
-        return {key: _thaw(item) for key, item in value}
+        return {key: _unfreeze(item) for key, item in value}
     if isinstance(value, tuple):
-        return [_thaw(item) for item in value]
+        return [_unfreeze(item) for item in value]
     return value
