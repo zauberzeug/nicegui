@@ -43,7 +43,7 @@ class FilePersistentDict(PersistentDict):
         if not self.filepath.exists():
             if not self:
                 return
-            self.filepath.parent.mkdir(exist_ok=True)
+            self.filepath.parent.mkdir(parents=True, exist_ok=True)
 
         tmp_filepath = self.filepath.with_name(self.filepath.name + '.tmp')
 
