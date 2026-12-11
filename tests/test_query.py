@@ -93,3 +93,14 @@ def test_query_with_css_variables(screen: Screen):
 
     screen.open('/')
     assert screen.find('Test').value_of_css_property('color') == 'rgba(255, 0, 0, 1)'
+
+
+def test_query_with_important_style(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.add_css('#element { color: blue !important }')
+        ui.add_body_html('<div id="element">Test</div>')
+        ui.query('#element').style('color: red !important')
+
+    screen.open('/')
+    assert screen.find('Test').value_of_css_property('color') == 'rgba(255, 0, 0, 1)'
