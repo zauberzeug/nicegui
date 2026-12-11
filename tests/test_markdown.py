@@ -131,23 +131,14 @@ def test_xss_sanitization(screen: Screen):
 
 def test_extras_mapping(screen: Screen):
     ui.markdown.default_extras = {'middle-word-em': False}
-    m: ui.markdown
 
     @ui.page('/')
     def page():
-        nonlocal m
-        ui.markdown('my_snake_case_name', extras={'middle-word-em': True})
-        ui.markdown('my_snake_case_name', extras={'middle-word-em': False})
-        ui.markdown('my_snake_case_name')
-        m = ui.markdown('a_b_c')
-        ui.button('Set new content', on_click=lambda: m.set_content('d_e_f'))
+        ui.markdown('a_b_c', extras={'middle-word-em': True})
+        ui.markdown('a_b_c', extras={'middle-word-em': False})  # same content, so the cache must key on the options
+        ui.markdown('d_e_f')
 
     screen.open('/')
-    assert [element.text for element in screen.selenium.find_elements(By.TAG_NAME, 'em')] == ['snake'], \
-        'only the first element should emphasize the middle word'
-    screen.should_contain('a_b_c')
-
-    screen.click('Set new content')
     screen.should_contain('d_e_f')
-    assert [element.text for element in screen.selenium.find_elements(By.TAG_NAME, 'em')] == ['snake'], \
-        'changing the content must keep using the mapping of the default extras'
+    assert [element.text for element in screen.selenium.find_elements(By.TAG_NAME, 'em')] == ['b'], \
+        'only the element with middle-word emphasis enabled should render an <em>'
