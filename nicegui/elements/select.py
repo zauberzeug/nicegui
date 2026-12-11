@@ -12,6 +12,8 @@ from .tooltip import Tooltip
 
 
 class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableElement, component='select.js'):
+    # QSelect derives a new multi-value from its current one, so it must not wait for the server (#6579)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,
@@ -119,9 +121,13 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             value = new_value if new_value in self._values else None
         else:
             value = self._values[e.args['value']]
-        if value == self.value:
-            self.update()  # _handle_new_value may have changed the options, which only a value change would send otherwise
         return value
+
+    def _handle_client_change(self, e: GenericEventArguments) -> None:
+        super()._handle_client_change(e)
+        if 'new-value-mode' in self._props:
+            self._forget_client_value()  # the client shows the typed text and the old options
+            self.update()
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:

@@ -58,16 +58,10 @@ class ValueElement(Element, Generic[ValueT]):
         if on_value_change:
             self.on_value_change(on_value_change)
 
-        def handle_change(e: GenericEventArguments) -> None:
-            new_value = self._event_args_to_value(e)
-            self._client_value = self._value_to_model_value(new_value) if self.LOOPBACK is False else _NO_CLIENT_VALUE
-            self._send_update_on_value_change = self.LOOPBACK is True
-            self.set_value(new_value)
-            self._send_update_on_value_change = True
         with self._props.suspend_updates():  # don't run an `update()` override on a half-constructed element
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
             self._props['loopback'] = self.LOOPBACK
-            self.on(f'update:{self.VALUE_PROP}', handle_change, [None], throttle=throttle)
+            self.on(f'update:{self.VALUE_PROP}', self._handle_client_change, [None], throttle=throttle)
 
     def _to_valid_value(self, value: Any) -> Any:
         """Return the value to store, e.g. one that is clamped to the element's bounds.
@@ -157,6 +151,14 @@ class ValueElement(Element, Generic[ValueT]):
         """
         self.value = value
         return self
+
+    def _handle_client_change(self, e: GenericEventArguments) -> None:
+        """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
+        new_value = self._event_args_to_value(e)
+        self._client_value = self._value_to_model_value(new_value) if self.LOOPBACK is False else _NO_CLIENT_VALUE
+        self._send_update_on_value_change = self.LOOPBACK is True
+        self.set_value(new_value)
+        self._send_update_on_value_change = True
 
     def _handle_value_change(self, value: Any) -> None:
         previous_value = self._previous_values[-1] if self._previous_values else self._props.get(self.VALUE_PROP)
