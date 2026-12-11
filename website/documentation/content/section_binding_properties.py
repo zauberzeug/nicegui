@@ -210,7 +210,8 @@ def bindable_dataclass():
 
 
 @doc.demo('Form with a file upload', '''
-    Bind the name to the model and store the uploaded attachment in `on_upload`.
+    `ui.upload` has no value to bind.
+    Instead, the `on_upload` handler stores the file in the same model as the name, and `submit` reads both together.
     With `auto_upload=True`, the upload starts as soon as a file is selected.
 ''')
 def form_demo():
@@ -227,7 +228,8 @@ def form_demo():
     def save_attachment(e: events.UploadEventArguments) -> None:
         data.attachment = e.file
 
-    ui.upload(label='Attachment', auto_upload=True, on_upload=save_attachment)
+    ui.upload(label='Attachment', auto_upload=True, on_upload=save_attachment) \
+        .classes('max-w-full')
 
     def submit() -> None:
         if not data.name or data.attachment is None:
