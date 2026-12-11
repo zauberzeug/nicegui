@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 import httpx2
@@ -142,6 +143,24 @@ async def test_emitted_is_cancelled_when_client_is_deleted(user: User, deleted_b
     assert not any('wait_for_event' in task.get_name() for task in background_tasks.running_tasks), \
         'the awaiting task should be cancelled, not leaked'
 
+
+async def test_deleting_a_client_keeps_the_same_callback_for_other_clients(create_user: Callable[[], User]):
+    """Closing one tab must not unsubscribe other tabs that subscribed the same callable."""
+    event: Event[Any] = Event()
+    calls = []
+
+    def callback() -> None:
+        calls.append('called')
+
+    @ui.page('/')
+    def page():
+        event.subscribe(callback)
+
+    client = await create_user().open('/')
+    await create_user().open('/')
+    client.delete()
+    event.emit()
+    assert calls == ['called']
 
 def test_unsubscribe_during_emit():
     """A callback that unsubscribes during an emit must not cause the remaining callbacks to be skipped."""
