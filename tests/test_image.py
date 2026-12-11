@@ -145,15 +145,17 @@ async def test_removal_of_generated_route(user: User, tmp_path: Path,
 
     @ui.page('/')
     def page():
-        holder['element'] = element_class(file)
+        holder['elements'] = [element_class(file), element_class(file)]
 
     await user.open('/')
-    element = holder['element']
-    url = element.props['src']
+    first, second = holder['elements']
+    url = first.props['src']
+    assert second.props['src'] == url, 'elements showing the same file should share one route'
     assert (await user.http_client.get(url)).status_code == 200
 
-    if revoke == 'set_source':
-        element.set_source('https://example.com/x.png')
-    else:
-        element.delete()
-    assert (await user.http_client.get(url)).status_code == 404
+    for element, status_code in [(first, 200), (second, 404)]:
+        if revoke == 'set_source':
+            element.set_source('https://example.com/x.png')
+        else:
+            element.delete()
+        assert (await user.http_client.get(url)).status_code == status_code

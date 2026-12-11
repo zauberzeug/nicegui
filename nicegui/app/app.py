@@ -58,6 +58,7 @@ class App(FastAPI):
         self._delete_handlers: list[Callable] = []
         self._exception_handlers: list[Callable] = [log.exception]
         self._page_exception_handler: Callable | None = None
+        self._auto_route_holders: dict[str, int] = {}
 
         self.colors()  # populate Quasar config with default colors
 
@@ -280,6 +281,8 @@ class App(FastAPI):
             raise FileNotFoundError(f'File not found: {file}')
         token = secrets.token_urlsafe(32) if single_use else helpers.hash_file_path(file)
         path = f'/_nicegui/auto/static/{token}/{file.name}' if url_path is None else url_path
+        if url_path is None and not single_use and self._hold_auto_route(path):
+            return urllib.parse.quote(path)
         consume = self._single_use_guard(path) if single_use else None
         cache_control = 'no-store' if single_use else f'public, max-age={max_cache_age}'
 
@@ -338,6 +341,8 @@ class App(FastAPI):
             raise FileNotFoundError(f'File not found: {file}')
         token = secrets.token_urlsafe(32) if single_use else helpers.hash_file_path(file)
         path = f'/_nicegui/auto/media/{token}/{file.name}' if url_path is None else url_path
+        if url_path is None and not single_use and self._hold_auto_route(path):
+            return urllib.parse.quote(path)
         consume = self._single_use_guard(path) if single_use else None
 
         @self.get(path, include_in_schema=not single_use)  # never list a single-use URL in the OpenAPI schema
@@ -396,6 +401,7 @@ class App(FastAPI):
 
     def remove_route(self, path: str) -> None:
         """Remove routes with the given path, including those of included routers."""
+        self._auto_route_holders.pop(path, None)
         routers = list(self._iter_routers())
         # check the raw routes first: building the effective routes of included routers is expensive
         if not any(path.endswith(route_path) for router in routers for route in router.routes
@@ -457,6 +463,22 @@ class App(FastAPI):
 
         return consume
 
+    def _hold_auto_route(self, path: str) -> bool:
+        """Count one more holder of an auto-generated file route and return whether the route already exists.
+
+        Auto-generated paths only depend on the file, so all callers serving the same file share one route.
+        """
+        self._auto_route_holders[path] = self._auto_route_holders.get(path, 0) + 1
+        return self._auto_route_holders[path] > 1
+
+    def _release_auto_route(self, path: str) -> None:
+        """Count one holder less of an auto-generated file route and remove the route when the last one is gone."""
+        holders = self._auto_route_holders.get(path, 0) - 1
+        if holders > 0:
+            self._auto_route_holders[path] = holders
+        else:
+            self.remove_route(path)
+
     def reset(self) -> None:
         """Reset app to its initial state. (Useful for testing.)"""
         self.storage.clear()
@@ -467,6 +489,7 @@ class App(FastAPI):
         self._delete_handlers.clear()
         self._exception_handlers[:] = [log.exception]
         self._page_exception_handler = None
+        self._auto_route_holders.clear()
         self.config = AppConfig()
         self.colors()  # reset colors to default
 
