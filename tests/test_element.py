@@ -110,11 +110,13 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
 
 def test_style(screen: Screen):
     label: ui.label
+    button: ui.button
 
     @ui.page('/')
     def page():
-        nonlocal label
+        nonlocal label, button
         label = ui.label('Some label')
+        button = ui.button('Some button')
 
     def assert_style(style: str) -> None:
         screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
@@ -145,6 +147,10 @@ def test_style(screen: Screen):
 
     label.style.update({'color': 'red'})
     assert_style('text-decoration: underline; color: red;')
+
+    # Quasar components merge the style with their own, so a semicolon in quotes must survive this as well
+    button.style("font-family: 'a;b', serif")
+    screen.selenium.find_element(By.XPATH, '//button[normalize-space(@style)=\'font-family: "a;b", serif;\']')
 
 
 def test_props(screen: Screen):
