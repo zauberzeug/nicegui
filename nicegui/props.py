@@ -179,9 +179,10 @@ class Props(ObservableDict[str, Any], Generic[T]):
                 tree, position = bracketed  # the pattern ends a list or dict at its first closing bracket
                 try:
                     props[key] = ast.literal_eval(tree)
-                except ValueError:
+                except ValueError as e:
                     if not key.startswith(':'):
-                        raise
+                        raise ValueError(
+                            f'Value of prop {key!r} is not a Python literal: {text[start:position]}') from e
                     props[key] = text[start:position]  # Vue bindings may be JS rather than Python literals (#6493)
                 continue
 
@@ -189,9 +190,10 @@ class Props(ObservableDict[str, Any], Generic[T]):
                 if match_groups[group] is not None:
                     try:
                         props[key] = ast.literal_eval(match_groups[group])
-                    except (ValueError, SyntaxError):
+                    except (ValueError, SyntaxError) as e:
                         if not key.startswith(':'):
-                            raise
+                            raise ValueError(
+                                f'Value of prop {key!r} is not a Python literal: {match_groups[group]}') from e
                         props[key] = match_groups[group]  # Vue bindings may be JS rather than Python literals (#6493)
                     break
             else:
