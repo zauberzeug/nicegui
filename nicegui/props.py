@@ -71,6 +71,16 @@ def _parse_bracketed(text: str, start: int) -> tuple[ast.Expression, int] | None
     return None
 
 
+def _literal(key: str, value: str | ast.Expression, raw: str) -> Any:
+    """Evaluate a prop value as a Python literal."""
+    try:
+        return ast.literal_eval(value)
+    except (ValueError, SyntaxError) as e:
+        if key.startswith(':'):
+            return raw  # Vue bindings may be JS rather than Python literals (#6493)
+        raise ValueError(f'Value of prop {key!r} is not a Python literal: {raw}') from e
+
+
 T = TypeVar('T', bound='Element')
 
 
@@ -174,27 +184,15 @@ class Props(ObservableDict[str, Any], Generic[T]):
             match_groups = match.groupdict()
             key = match_groups['key']
 
-            start = match.end('key') + 1
+            start = match.end('key') + 1  # the value starts behind the "="
             if text.startswith(('=[', '={'), start - 1) and (bracketed := _parse_bracketed(text, start)):
                 tree, position = bracketed  # the pattern ends a list or dict at its first closing bracket
-                try:
-                    props[key] = ast.literal_eval(tree)
-                except ValueError as e:
-                    if not key.startswith(':'):
-                        raise ValueError(
-                            f'Value of prop {key!r} is not a Python literal: {text[start:position]}') from e
-                    props[key] = text[start:position]  # Vue bindings may be JS rather than Python literals (#6493)
+                props[key] = _literal(key, tree, text[start:position])
                 continue
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
-                    try:
-                        props[key] = ast.literal_eval(match_groups[group])
-                    except (ValueError, SyntaxError) as e:
-                        if not key.startswith(':'):
-                            raise ValueError(
-                                f'Value of prop {key!r} is not a Python literal: {match_groups[group]}') from e
-                        props[key] = match_groups[group]  # Vue bindings may be JS rather than Python literals (#6493)
+                    props[key] = _literal(key, match_groups[group], match_groups[group])
                     break
             else:
                 props[key] = match_groups['unquoted'] or True
