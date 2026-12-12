@@ -104,6 +104,10 @@
       document.getElementById("esm-fallback")?.remove();
       document.getElementById("esm-fallback-style")?.remove();
     </script>
+    <script type="module">
+      // still runs if the module above failed: show the fallback again
+      document.getElementById("esm-fallback")?.style.removeProperty("display");
+    </script>
     {% if prod_js %}
     <script defer src="{{ prefix | safe }}/_nicegui/{{version}}/static/quasar.umd.prod.js"></script>
     {% else %}
@@ -136,6 +140,12 @@
       }
     </style>
     <div id="esm-fallback">This page needs JavaScript.<br />Please allow scripts for this site or use a modern browser.</div>
+    <script>
+      // a browser known to support import maps needs no fallback, which would otherwise show up while the scripts load
+      if (HTMLScriptElement.supports && HTMLScriptElement.supports("importmap")) {
+        document.getElementById("esm-fallback").style.display = "none";
+      }
+    </script>
     <div id="app" {% if unocss %}class="nicegui-unocss-loading" {% endif %}></div>
     <div id="nicegui-keep-alive-cache" style="display: none" aria-hidden="true"></div>
     <div id="popup" class="nicegui-error-popup" aria-hidden="true">
