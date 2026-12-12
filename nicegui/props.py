@@ -56,12 +56,18 @@ BRACKET_END = re.compile(r'[\]}](?=\s|$)')
 
 
 def _parse_bracketed(text: str, start: int) -> tuple[ast.Expression, int] | None:
-    """Parse the list or dict at ``start`` up to the first closing bracket that ends a valid expression."""
+    """Parse the list or dict at ``start`` up to the first closing bracket that ends a valid expression.
+
+    Only a list, dict or set that spans the whole value counts;
+    a value like ``[A-Z][0-9]`` or ``[0-9]+`` merely starts with a bracket and stays a string.
+    """
     for match in BRACKET_END.finditer(text, start):
         try:
-            return ast.parse(text[start:match.end()], mode='eval'), match.end()
+            tree = ast.parse(text[start:match.end()], mode='eval')
         except SyntaxError:
-            pass
+            continue
+        if isinstance(tree.body, (ast.List, ast.Dict, ast.Set)):
+            return tree, match.end()
     return None
 
 
