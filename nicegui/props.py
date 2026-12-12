@@ -52,6 +52,32 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
+
+def _find_closing_bracket(text: str, start: int) -> int | None:
+    """Return the index after the bracket that closes the one at ``start``, ignoring brackets in quotes."""
+    depth = 0
+    quote = ''
+    escaped = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if escaped:
+            escaped = False
+        elif char == '\\':
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = ''
+        elif char in '"\'':
+            quote = char
+        elif char in '[{':
+            depth += 1
+        elif char in ']}':
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return None
+
+
 T = TypeVar('T', bound='Element')
 
 
@@ -149,9 +175,19 @@ class Props(ObservableDict[str, Any], Generic[T]):
         if not text:
             return {}
         props: dict[str, Any] = {}
-        for match in PROPS_PATTERN.finditer(text):
+        position = 0
+        while match := PROPS_PATTERN.search(text, position):
+            position = match.end()
             match_groups = match.groupdict()
             key = match_groups['key']
+
+            unquoted = match_groups['unquoted']
+            if unquoted and unquoted[0] in '[{':  # the pattern ends a list or dict at its first closing bracket
+                start = match.start('unquoted')
+                end = _find_closing_bracket(text, start)
+                if end is not None and (end == len(text) or text[end].isspace()):
+                    match_groups['square' if unquoted[0] == '[' else 'curly'] = text[start:end]
+                    position = end
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
