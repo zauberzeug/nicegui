@@ -119,6 +119,23 @@ def test_click_on_renamed_option(screen: Screen):
     assert screen.find_by_class('q-field__native').text == 'Apricot'
 
 
+@pytest.mark.usefixtures('slow_updates')
+@pytest.mark.parametrize('mode', ['add', 'toggle'])
+def test_new_value_and_quick_click(screen: Screen, mode: Literal['add', 'toggle']):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode=mode)
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        ui.label().bind_text_from(s, 'options', lambda v: f'xx options: {v.count("xx")}')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.find_by_tag('input').send_keys('xx' + Keys.ENTER)
+    screen.click('Alice')  # before the server has answered the new value
+    screen.should_contain("value = ['xx', 'Alice']")
+    screen.should_contain('xx options: 1')
+
+
 def test_changing_options(screen: Screen):
     @ui.page('/')
     def page():
