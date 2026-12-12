@@ -115,8 +115,7 @@ def test_click_on_renamed_option(screen: Screen):
     screen.find_by_class('q-select').click()
     screen.click('Apple')  # the renamed options are still on their way
     screen.should_contain('value = Apricot')
-    screen.wait(1.0)
-    assert screen.find_by_class('q-field__native').text == 'Apricot'
+    screen.wait_for(lambda: screen.find_by_class('q-field__native').text == 'Apricot')
 
 
 @pytest.mark.usefixtures('slow_updates')
