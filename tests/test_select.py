@@ -1,16 +1,19 @@
+import asyncio
 from typing import Literal
 
 import pytest
 from selenium.webdriver import Keys
 
 from nicegui import ui
+from nicegui.outbox import Message, Outbox
 from nicegui.testing import Screen, User
 
 
 def test_select(screen: Screen):
     @ui.page('/')
     def page():
-        ui.select(['A', 'B', 'C'], value='A')
+        ui.select(['A', 'B', 'C'], value='A',
+                  on_change=lambda e: e.sender.set_value(e.previous_value) if e.value == 'A' else None)
 
     screen.open('/')
     screen.should_contain('A')
@@ -20,6 +23,12 @@ def test_select(screen: Screen):
     screen.click('A')  # open the dropdown
     screen.click('B')  # close the dropdown
     screen.should_not_contain('A')
+    screen.should_contain('B')
+    screen.should_not_contain('C')
+
+    screen.click('B')  # open the dropdown
+    screen.click('A')  # rejected by the change handler
+    screen.should_not_contain('A')  # waits for the rejection to reach the client
     screen.should_contain('B')
     screen.should_not_contain('C')
 
@@ -62,14 +71,23 @@ def test_replace_select(screen: Screen):
     screen.should_not_contain('A')
 
 
-def test_multi_select(screen: Screen):
+def test_multi_select(screen: Screen, monkeypatch: pytest.MonkeyPatch):
+    emit = Outbox._emit  # pylint: disable=protected-access
+
+    async def emit_updates_late(self: Outbox, message: Message) -> None:
+        if message[1] == 'update':
+            await asyncio.sleep(0.3)  # a slow connection must not lose the first of two quick selections (#6579)
+        await emit(self, message)
+    monkeypatch.setattr(Outbox, '_emit', emit_updates_late)
+
     @ui.page('/')
     def page():
-        s = ui.select(['Alice', 'Bob', 'Carol'], value='Alice', multiple=True).props('use-chips')
+        s = ui.select(['Alice', 'Bob', 'Carol'], multiple=True).props('use-chips')
         ui.label().bind_text_from(s, 'value', backward=str)
 
     screen.open('/')
-    screen.should_contain("['Alice']")
+    screen.should_contain('[]')
+    screen.find_by_class('q-select').click()
     screen.click('Alice')
     screen.click('Bob')
     screen.should_contain("['Alice', 'Bob']")
