@@ -138,3 +138,16 @@ def test_event_type_to_camel_case():
     assert helpers.event_type_to_camel_case('keydown.-') == 'keydown.-'
     assert helpers.event_type_to_camel_case('keydown.page-down') == 'keydown.page-down'
     assert helpers.event_type_to_camel_case('keydown.arrow-left') == 'keydown.arrow-left'
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('', ''),
+    ('\n    \n', ''),
+    ('\n    a\n      b\n\n    c\n', 'a\n  b\n\nc'),
+    ('a\n    b', 'a\n    b'),
+    ('    a\nb', '    a\nb'),
+    ('\n    1. Install it\n  Then restart', '  1. Install it\nThen restart'),
+    ('\n        return result\n    print(result)\n', '    return result\nprint(result)'),
+])
+def test_remove_indentation(text: str, expected: str):
+    assert helpers.remove_indentation(text) == expected

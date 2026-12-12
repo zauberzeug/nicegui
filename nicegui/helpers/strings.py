@@ -19,11 +19,11 @@ def event_type_to_camel_case(string: str) -> str:
 
 
 def remove_indentation(text: str) -> str:
-    """Remove indentation from a multi-line string based on the indentation of the first non-empty line."""
+    """Remove indentation from a multi-line string based on the smallest indentation of its non-empty lines."""
     lines = text.splitlines()
     while lines and not lines[0].strip():
         lines.pop(0)
     if not lines:
         return ''
-    indentation = len(lines[0]) - len(lines[0].lstrip())
+    indentation = min(len(line) - len(line.lstrip()) for line in lines if line.strip())
     return '\n'.join(line[indentation:] for line in lines)
