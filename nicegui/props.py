@@ -52,29 +52,16 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
+BRACKET_END = re.compile(r'[\]}](?=\s|$)')
 
-def _find_closing_bracket(text: str, start: int) -> int | None:
-    """Return the index after the bracket that closes the one at ``start``, ignoring brackets in quotes."""
-    depth = 0
-    quote = ''
-    escaped = False
-    for index in range(start, len(text)):
-        char = text[index]
-        if escaped:
-            escaped = False
-        elif char == '\\':
-            escaped = True
-        elif quote:
-            if char == quote:
-                quote = ''
-        elif char in '"\'':
-            quote = char
-        elif char in '[{':
-            depth += 1
-        elif char in ']}':
-            depth -= 1
-            if depth == 0:
-                return index + 1
+
+def _parse_bracketed(text: str, start: int) -> tuple[ast.Expression, int] | None:
+    """Parse the list or dict at ``start`` up to the first closing bracket that ends a valid expression."""
+    for match in BRACKET_END.finditer(text, start):
+        try:
+            return ast.parse(text[start:match.end()], mode='eval'), match.end()
+        except SyntaxError:
+            pass
     return None
 
 
@@ -181,13 +168,16 @@ class Props(ObservableDict[str, Any], Generic[T]):
             match_groups = match.groupdict()
             key = match_groups['key']
 
-            unquoted = match_groups['unquoted']
-            if unquoted and unquoted[0] in '[{':  # the pattern ends a list or dict at its first closing bracket
-                start = match.start('unquoted')
-                end = _find_closing_bracket(text, start)
-                if end is not None and (end == len(text) or text[end].isspace()):
-                    match_groups['square' if unquoted[0] == '[' else 'curly'] = text[start:end]
-                    position = end
+            start = match.end('key') + 1
+            if text.startswith(('=[', '={'), start - 1) and (bracketed := _parse_bracketed(text, start)):
+                tree, position = bracketed  # the pattern ends a list or dict at its first closing bracket
+                try:
+                    props[key] = ast.literal_eval(tree)
+                except ValueError:
+                    if not key.startswith(':'):
+                        raise
+                    props[key] = text[start:position]  # Vue bindings may be JS rather than Python literals (#6493)
+                continue
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
