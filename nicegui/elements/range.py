@@ -4,9 +4,11 @@ from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
+from .mixins.releasable_element import ReleasableElement
 
 
-class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElement):
+class Range(ReleasableElement[dict[str, float] | None], BoundedValueElement[dict[str, float] | None, float],
+            DisableableElement):
 
     @resolve_defaults
     def __init__(self, *,
@@ -15,6 +17,7 @@ class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElem
                  step: float = DEFAULT_PROP | 1.0,
                  value: dict[str, float] | None = DEFAULT_PROPS['model-value'] | None,
                  on_change: Handler[ValueChangeEventArguments[dict[str, float] | None]] | None = None,
+                 on_release: Handler[ValueChangeEventArguments[dict[str, float] | None]] | None = None,
                  ) -> None:
         """Range
 
@@ -29,10 +32,10 @@ class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElem
         :param step: step size
         :param value: initial value to set min and max position of the range (default: ``min`` to ``max``)
         :param on_change: callback to execute when the value changes, including while dragging
-            (to react only when the range is released, use ``.on('change', ...)`` instead)
+        :param on_release: callback to execute when the user releases the range after changing its value (*added in version 4.2.0*)
         """
         super().__init__(tag='q-range', min=min, max=max, value=value or {'min': min, 'max': max},
-                         on_value_change=on_change, throttle=0.05)
+                         on_value_change=on_change, throttle=0.05, on_release=on_release)
         self._props['step'] = step
 
     def _clamp(self, value: Any, lower: float, upper: float) -> Any:
