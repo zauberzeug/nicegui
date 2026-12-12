@@ -54,7 +54,7 @@ def nicegui_chrome_options() -> Options:
         chrome_options.add_argument('enable-unsafe-swiftshader')
     else:
         chrome_options.add_argument('--use-gl=angle')
-    chrome_options.add_argument('window-size=600x600')
+    chrome_options.add_argument('window-size=600,600')
     chrome_options.add_experimental_option('prefs', {
         'download.default_directory': str(DOWNLOAD_DIR),
         'download.prompt_for_download': False,  # To auto download the file
