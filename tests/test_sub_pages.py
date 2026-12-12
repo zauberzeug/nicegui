@@ -1190,6 +1190,28 @@ def test_param_coercion_error_on_client_side_navigation(screen: Screen):
     screen.assert_py_logger('ERROR', msg)
 
 
+def test_error_is_not_replaced_by_404_when_the_path_is_not_fully_consumed(screen: Screen):
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go to deep link', '/other/deep')
+        ui.sub_pages({'/': main, '/other': broken})
+
+    def main():
+        ui.label('main page')
+
+    def broken():
+        raise Exception('test exception')  # pylint: disable=broad-exception-raised
+
+    screen.open('/')
+    screen.should_contain('main page')
+
+    msg = 'sub page /other/deep produced an error'
+    screen.click('Go to deep link')
+    screen.should_contain(f'500: {msg}')
+    screen.assert_py_logger('ERROR', msg)
+
+
 def test_disabling_404(screen: Screen):
     @ui.page('/')
     @ui.page('/{_:path}')
@@ -1334,6 +1356,61 @@ def test_http_404_on_initial_request_with_async_sub_page_builder(screen: Screen)
 
     screen.open('/bad_path')
     screen.should_contain('404: sub page /bad_path not found')
+
+
+def test_404_is_retracted_when_nested_sub_pages_are_created_after_an_await(screen: Screen):
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/': main, '/other': other})
+
+    def main():
+        ui.label('main page')
+
+    async def other():
+        ui.label('other page')
+        await asyncio.sleep(0.5)
+        ui.sub_pages({'/': lambda: ui.label('sub main page'), '/a': lambda: ui.label('sub A page')})
+
+    screen.allowed_js_errors.append('/other/a - Failed to load resource')
+    screen.open('/other/a')
+    screen.should_contain('sub A page')
+    screen.should_contain('other page')
+    screen.should_not_contain('not found')
+
+
+def test_unknown_path_still_shows_404_when_routes_are_added_after_an_await(screen: Screen):
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/': main, '/other': other})
+
+    def main():
+        ui.label('main page')
+
+    async def other():
+        ui.label('other page')
+        sub = ui.sub_pages({'/': lambda: ui.label('sub main page')})
+        await asyncio.sleep(0.5)
+        sub.add('/a', lambda: ui.label('sub A page'))
+
+    screen.allowed_js_errors.append('/other/zzz - Failed to load resource')
+    screen.open('/other/zzz')
+    screen.should_contain('404: sub page /other/zzz not found')
+    screen.wait(1.0)  # the late add() must not turn the 404 into a fallback match
+    screen.should_contain('404: sub page /other/zzz not found')
+    screen.should_not_contain('sub main page')
+
+
+def test_nested_sub_pages_survives_a_parent_without_a_matching_route(screen: Screen):
+    @ui.page('/')
+    def index():
+        with ui.sub_pages({'/other': lambda: ui.label('other page')}):
+            ui.sub_pages({'/': lambda: ui.label('nested main page')})
+
+    screen.allowed_js_errors.append('/ - Failed to load resource')
+    screen.open('/')
+    screen.should_contain('nested main page')
 
 
 def test_http_404_with_root_function_and_sub_pages(screen: Screen):
@@ -1599,3 +1676,177 @@ def test_ctrl_click_opens_link_in_new_tab(screen: Screen):
     modifier = Keys.COMMAND if sys.platform == 'darwin' else Keys.CONTROL
     ActionChains(screen.selenium).key_down(modifier).click(element).key_up(modifier).perform()
     screen.wait_for(lambda: len(screen.selenium.window_handles) == 2)
+
+
+async def test_async_builder_content_is_dropped_when_the_404_stands(user: User):
+    release = asyncio.Event()
+
+    async def slow():
+        ui.label('early content')
+        await release.wait()
+        ui.label('late content')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go', '/slow/unknown')
+        ui.sub_pages({'/': lambda: ui.label('home'), '/slow': slow})
+
+    await user.open('/')
+    user.find('Go').click()
+    await user.should_see('404: sub page /slow/unknown not found')
+    release.set()
+    await user.should_not_see('early content')
+    await user.should_not_see('late content')
+    await user.should_see('404: sub page /slow/unknown not found')
+
+
+async def test_async_builder_keeps_content_when_404_is_disabled(user: User):
+    release = asyncio.Event()
+
+    async def slow():
+        ui.label('early content')
+        await release.wait()
+        ui.label('late content')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go', '/slow/unknown')
+        ui.sub_pages({'/': lambda: ui.label('home'), '/slow': slow}, show_404=False)
+
+    await user.open('/')
+    user.find('Go').click()
+    await user.should_see('early content')
+    release.set()
+    await user.should_see('late content')
+    await user.should_see('early content')
+
+
+async def test_404_is_retracted_and_content_kept_when_async_builder_creates_nested_sub_pages_after_awaiting(user: User):
+    started = asyncio.Event()
+    release = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def other():
+        ui.label('other page')
+        started.set()
+        await release.wait()
+        ui.sub_pages({'/': lambda: ui.label('sub main page'), '/a': lambda: ui.label('sub A page')})
+        ui.label('late content')
+        finished.set()
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go', '/other/a')
+        ui.sub_pages({'/': lambda: ui.label('main page'), '/other': other})
+
+    await user.open('/')
+    user.find('Go').click()
+    await started.wait()
+    await user.should_see('404: sub page /other/a not found')
+    await user.should_see('other page')
+    await user.should_not_see('sub A page')
+    release.set()
+    await finished.wait()
+    for _ in range(10):  # let the builder's done callback run
+        await asyncio.sleep(0)
+    await user.should_see('sub A page')
+    await user.should_see('other page')
+    await user.should_see('late content')
+    await user.should_not_see('not found')
+
+
+async def test_unknown_path_keeps_404_when_async_builder_adds_routes_after_awaiting(user: User):
+    started = asyncio.Event()
+    release = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def other():
+        ui.label('other page')
+        sub = ui.sub_pages({'/': lambda: ui.label('sub main page')})
+        started.set()
+        await release.wait()
+        sub.add('/a', lambda: ui.label('sub A page'))
+        finished.set()
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go', '/other/zzz')
+        ui.sub_pages({'/': lambda: ui.label('main page'), '/other': other})
+
+    await user.open('/')
+    user.find('Go').click()
+    await started.wait()
+    await user.should_see('404: sub page /other/zzz not found')
+    release.set()
+    await finished.wait()
+    for _ in range(10):  # let the builder's done callback run
+        await asyncio.sleep(0)
+    await user.should_see('404: sub page /other/zzz not found')
+    await user.should_not_see('sub main page')
+    await user.should_not_see('sub A page')
+
+
+async def test_rendered_error_survives_the_done_callback_of_a_superseded_async_builder(user: User, caplog: pytest.LogCaptureFixture):
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow():
+        ui.label('early content')
+        started.set()
+        await release.wait()
+        ui.label('late content')
+
+    def broken():
+        raise Exception('test exception')  # pylint: disable=broad-exception-raised
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Slow', '/slow/deep')
+        ui.link('Broken', '/broken/deep')
+        ui.sub_pages({'/': lambda: ui.label('main page'), '/slow': slow, '/broken': broken})
+
+    await user.open('/')
+    user.find('Slow').click()
+    await started.wait()
+    await user.should_see('404: sub page /slow/deep not found')
+    user.find('Broken').click()
+    await user.should_see('500: sub page /broken/deep produced an error')
+    release.set()
+    for _ in range(10):  # the navigation cancelled the old builder; let it unwind
+        await asyncio.sleep(0)
+    await user.should_see('500: sub page /broken/deep produced an error')
+    assert 'test exception' in caplog.text
+    caplog.clear()
+
+
+async def test_cleared_container_keeps_its_new_content_when_async_builder_finishes(user: User):
+    release = asyncio.Event()
+    finished = asyncio.Event()
+    holder: dict[str, ui.sub_pages] = {}
+
+    async def slow():
+        ui.label('early content')
+        await release.wait()
+        finished.set()
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Go', '/slow/unknown')
+        holder['pages'] = ui.sub_pages({'/': lambda: ui.label('home'), '/slow': slow})
+
+    await user.open('/')
+    user.find('Go').click()
+    await user.should_see('404: sub page /slow/unknown not found')
+    with holder['pages'].clear():
+        ui.label('replacement')
+    release.set()
+    await finished.wait()
+    for _ in range(10):  # let the builder's done callback run
+        await asyncio.sleep(0)
+    await user.should_see('replacement')
