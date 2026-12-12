@@ -1,11 +1,12 @@
-from . import elements, html, run, ui
+from . import binding, elements, html, run, storage, ui
 from .api_router import APIRouter
 from .app.app import App
 from .client import Client
 from .context import context
 from .element_filter import ElementFilter
+from .event import Event
 from .nicegui import app
-from .tailwind import Tailwind
+from .page_arguments import PageArguments
 from .version import __version__
 
 __all__ = [
@@ -13,12 +14,15 @@ __all__ = [
     'App',
     'Client',
     'ElementFilter',
-    'Tailwind',
+    'Event',
+    'PageArguments',
     '__version__',
     'app',
+    'binding',
     'context',
     'elements',
     'html',
     'run',
+    'storage',
     'ui',
 ]

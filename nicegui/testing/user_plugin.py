@@ -1,61 +1,37 @@
-import asyncio
-from typing import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable
 
-import httpx
+import httpx2
 import pytest
 
-from nicegui import Client, core, ui
-from nicegui.functions.navigate import Navigate
-from nicegui.functions.notify import notify
+from nicegui import core
 
+from .general import prepare_simulation
 from .general_fixtures import (  # noqa: F401  # pylint: disable=unused-import
-    nicegui_reset_globals,
-    prepare_simulation,
+    get_path_to_main_file,
+    pytest_addoption,
     pytest_configure,
 )
 from .user import User
+from .user_simulation import user_simulation
 
 # pylint: disable=redefined-outer-name
 
 
-@pytest.fixture()
-def prepare_simulated_auto_index_client(request):
-    """Prepare the simulated auto index client."""
-    original_test = request.node._obj  # pylint: disable=protected-access
-    if asyncio.iscoroutinefunction(original_test):
-        async def wrapped_test(*args, **kwargs):
-            with Client.auto_index_client:
-                return await original_test(*args, **kwargs)
-        request.node._obj = wrapped_test  # pylint: disable=protected-access
-    else:
-        def wrapped_test(*args, **kwargs):
-            Client.auto_index_client.__enter__()  # pylint: disable=unnecessary-dunder-call
-            return original_test(*args, **kwargs)
-        request.node._obj = wrapped_test  # pylint: disable=protected-access
-
-
 @pytest.fixture
-async def user(nicegui_reset_globals,  # noqa: F811, pylint: disable=unused-argument
-               prepare_simulated_auto_index_client,  # pylint: disable=unused-argument
-               request: pytest.FixtureRequest,
-               ) -> AsyncGenerator[User, None]:
+async def user(caplog: pytest.LogCaptureFixture, request: pytest.FixtureRequest) -> AsyncGenerator[User, None]:
     """Create a new user fixture."""
-    prepare_simulation(request)
-    async with core.app.router.lifespan_context(core.app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(core.app), base_url='http://test') as client:
-            yield User(client)
-    ui.navigate = Navigate()
-    ui.notify = notify
+    async with user_simulation(main_file=get_path_to_main_file(request)) as user:
+        yield user
+
+    # check after the simulation is torn down, so that the fixture fails only after a clean teardown
+    logs = [record for record in caplog.get_records('call') if record.levelname == 'ERROR']
+    if logs:
+        pytest.fail('There were unexpected ERROR logs.', pytrace=False)
 
 
 @pytest.fixture
-async def create_user(nicegui_reset_globals,  # noqa: F811, pylint: disable=unused-argument
-                      prepare_simulated_auto_index_client,  # pylint: disable=unused-argument
-                      request: pytest.FixtureRequest,
-                      ) -> AsyncGenerator[Callable[[], User], None]:
+async def create_user(user: User) -> AsyncGenerator[Callable[[], User], None]:  # pylint: disable=unused-argument
     """Create a fixture for building new users."""
-    prepare_simulation(request)
+    prepare_simulation()
     async with core.app.router.lifespan_context(core.app):
-        yield lambda: User(httpx.AsyncClient(transport=httpx.ASGITransport(core.app), base_url='http://test'))
-    ui.navigate = Navigate()
-    ui.notify = notify
+        yield lambda: User(httpx2.AsyncClient(transport=httpx2.ASGITransport(core.app), base_url='http://test'))

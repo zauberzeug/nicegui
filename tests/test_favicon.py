@@ -1,8 +1,8 @@
+import urllib.parse
 from pathlib import Path
-from typing import Union
 
+import httpx2
 import pytest
-import requests
 
 from nicegui import favicon, ui
 from nicegui.testing import Screen
@@ -12,11 +12,13 @@ LOGO_FAVICON_PATH = Path(__file__).parent.parent / 'website' / 'static' / 'logo_
 
 
 def get_favicon_url(screen: Screen) -> str:
-    return screen.find_by_css('link[rel="shortcut icon"]').get_attribute('href')
+    href = screen.find_by_css('link[rel="shortcut icon"]').get_attribute('href')
+    assert href is not None
+    return href
 
 
-def assert_favicon(content: Union[Path, str, bytes], url_path: str = '/favicon.ico'):
-    response = requests.get(f'http://localhost:{Screen.PORT}{url_path}', timeout=5)
+def assert_favicon(content: Path | str | bytes, url_path: str = '/favicon.ico'):
+    response = httpx2.get(f'http://localhost:{Screen.PORT}{url_path}', timeout=5)
     assert response.status_code == 200
     if isinstance(content, Path):
         assert content.read_bytes() == response.content
@@ -29,7 +31,9 @@ def assert_favicon(content: Union[Path, str, bytes], url_path: str = '/favicon.i
 
 
 def test_default(screen: Screen):
-    ui.label('Hello, world')
+    @ui.page('/')
+    def page():
+        ui.label('Hello, world')
 
     screen.open('/')
     assert_favicon(DEFAULT_FAVICON_PATH)
@@ -37,7 +41,9 @@ def test_default(screen: Screen):
 
 @pytest.mark.parametrize('emoji', ['👋', '⚔️'])
 def test_emoji(emoji: str, screen: Screen):
-    ui.label('Hello, world')
+    @ui.page('/')
+    def page():
+        ui.label('Hello, world')
 
     screen.ui_run_kwargs['favicon'] = emoji
     screen.open('/')
@@ -46,7 +52,9 @@ def test_emoji(emoji: str, screen: Screen):
 
 
 def test_data_url(screen: Screen):
-    ui.label('Hello, world')
+    @ui.page('/')
+    def page():
+        ui.label('Hello, world')
 
     icon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg=='
     screen.ui_run_kwargs['favicon'] = icon
@@ -56,8 +64,27 @@ def test_data_url(screen: Screen):
     assert_favicon(bytes_)
 
 
+def test_url_encoded_data_url(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.label('Hello, world')
+
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg>'
+    screen.ui_run_kwargs['favicon'] = 'data:image/svg+xml,' + urllib.parse.quote(svg)
+    screen.open('/')
+    assert get_favicon_url(screen).startswith('data:image/svg+xml')
+    assert_favicon(svg)
+
+
+def test_data_url_without_comma():
+    with pytest.raises(ValueError, match='invalid data URL'):
+        favicon._data_url_to_bytes('data:image/png')
+
+
 def test_custom_file(screen: Screen):
-    ui.label('Hello, world')
+    @ui.page('/')
+    def page():
+        ui.label('Hello, world')
 
     screen.ui_run_kwargs['favicon'] = LOGO_FAVICON_PATH
     screen.open('/')
@@ -65,14 +92,18 @@ def test_custom_file(screen: Screen):
     assert_favicon(screen.ui_run_kwargs['favicon'])
 
 
-def test_page_specific_icon(screen: Screen):
-    @ui.page('/subpage', favicon=LOGO_FAVICON_PATH)
+@pytest.mark.parametrize('path', ['/subpage', '/subpage/'])
+def test_page_specific_icon(path: str, screen: Screen):
+    @ui.page(path, favicon=LOGO_FAVICON_PATH)
     def sub():
         ui.label('Subpage')
 
-    ui.label('Main')
+    @ui.page('/')
+    def page():
+        ui.label('Main')
 
-    screen.open('/subpage')
+    screen.open(path)
+    assert urllib.parse.urlparse(get_favicon_url(screen)).path == '/subpage/favicon.ico'
     assert_favicon(LOGO_FAVICON_PATH, url_path='/subpage/favicon.ico')
     screen.open('/')
 
@@ -82,7 +113,9 @@ def test_page_specific_emoji(screen: Screen):
     def sub():
         ui.label('Subpage')
 
-    ui.label('Main')
+    @ui.page('/')
+    def page():
+        ui.label('Main')
 
     screen.open('/subpage')
     assert get_favicon_url(screen).startswith('data:image/svg+xml')

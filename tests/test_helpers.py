@@ -4,26 +4,66 @@ import time
 import webbrowser
 from pathlib import Path
 
-from nicegui import helpers
+import pytest
+
+from nicegui import helpers, native
 
 TEST_DIR = Path(__file__).parent
 
 
-def test_is_port_open():
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        sock.bind(('127.0.0.1', 0))  # port = 0 => the OS chooses a port for us
+@pytest.mark.parametrize('family, address', [(socket.AF_INET, '127.0.0.1'), (socket.AF_INET6, '::1')])
+def test_is_port_open(family: socket.AddressFamily, address: str):
+    with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
+        try:
+            sock.bind((address, 0))  # port = 0 => the OS chooses a port for us
+        except OSError:
+            pytest.skip(f'{address} is not available on this platform')
         sock.listen(1)
-        host, port = sock.getsockname()
+        host, port = sock.getsockname()[:2]
     assert not helpers.is_port_open(host, port), 'after closing the socket, the port should be free'
 
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        sock.bind(('127.0.0.1', port))
+    with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
+        sock.bind((address, port))
         sock.listen(1)
         assert helpers.is_port_open(host, port), 'after opening the socket, the port should be detected'
 
 
+def test_find_open_port_binds_the_given_host():
+    with contextlib.closing(socket.socket(socket.AF_INET6, socket.SOCK_STREAM)) as sock:
+        try:
+            sock.bind(('::1', 0))
+        except OSError:
+            pytest.skip('::1 is not available on this platform')
+        sock.listen(1)
+        port = sock.getsockname()[1]
+        assert native.find_open_port(port, port, host='127.0.0.1') == port, 'the port is free on IPv4'
+        with pytest.raises(OSError):
+            native.find_open_port(port, port, host='::1')
+
+
 def test_is_port_open_on_bad_ip():
-    assert not helpers.is_port_open('1.2', 0), 'should not be able to connect to a bad IP'
+    assert not helpers.is_port_open('256.0.0.1', 0), 'should not be able to connect to a bad IP'
+
+
+@pytest.mark.parametrize('host, expected', [
+    ('0.0.0.0', '127.0.0.1'),
+    ('::', '::1'),
+    ('::0', '::1'),
+    ('127.0.0.1', '127.0.0.1'),
+    ('::1', '::1'),
+    ('localhost', 'localhost'),
+])
+def test_loopback_host(host: str, expected: str):
+    assert helpers.loopback_host(host) == expected
+
+
+def test_format_url():
+    assert helpers.format_url('http', 'localhost', 80) == 'http://localhost'  # default port 80 is omitted
+    assert helpers.format_url('http', 'localhost', 8080) == 'http://localhost:8080'  # non-default port is included
+    assert helpers.format_url('https', 'xyz.com', 443) == 'https://xyz.com'  # default port 443 is omitted
+    assert helpers.format_url('https', 'xyz.com', 8443) == 'https://xyz.com:8443'  # non-default port is included
+    assert helpers.format_url('http', '::', 8080) == 'http://[::]:8080'  # IPv6 address is enclosed in brackets
+    assert helpers.format_url('http', '[::]', 8080) == 'http://[::]:8080'  # already bracketed IPv6 address is unchanged
 
 
 def test_schedule_browser(monkeypatch):
@@ -39,7 +79,7 @@ def test_schedule_browser(monkeypatch):
         sock.bind(('127.0.0.1', 0))
         host, port = sock.getsockname()
 
-        _, cancel_event = helpers.schedule_browser(host, port)
+        _, cancel_event = helpers.schedule_browser('http', host, port, '/my-path')
 
         try:
             # port bound, but not opened yet
@@ -48,7 +88,7 @@ def test_schedule_browser(monkeypatch):
             sock.listen()
             # port opened
             time.sleep(1)
-            assert called_with_url == f'http://{host}:{port}/'
+            assert called_with_url == f'http://{host}:{port}/my-path'
         finally:
             cancel_event.set()
 
@@ -70,7 +110,7 @@ def test_canceling_schedule_browser(monkeypatch):
     # ... and close it so schedule_browser does not launch the browser
     sock.close()
 
-    thread, cancel_event = helpers.schedule_browser(host, port)
+    thread, cancel_event = helpers.schedule_browser('http', host, port, '/my-path')
     time.sleep(0.2)
     cancel_event.set()
     time.sleep(0.2)
@@ -87,3 +127,14 @@ def test_is_file():
     assert not helpers.is_file(None)
     assert not helpers.is_file('x' * 100_000), 'a very long filepath should not lead to OSError 63'
     assert not helpers.is_file('https://nicegui.io/logo.png')
+
+
+def test_event_type_to_camel_case():
+    assert helpers.event_type_to_camel_case('click') == 'click'
+    assert helpers.event_type_to_camel_case('row-click') == 'rowClick'
+    assert helpers.event_type_to_camel_case('update:model-value') == 'update:modelValue'
+    assert helpers.event_type_to_camel_case('keydown.enter') == 'keydown.enter'
+    assert helpers.event_type_to_camel_case('keydown.+') == 'keydown.+'
+    assert helpers.event_type_to_camel_case('keydown.-') == 'keydown.-'
+    assert helpers.event_type_to_camel_case('keydown.page-down') == 'keydown.page-down'
+    assert helpers.event_type_to_camel_case('keydown.arrow-left') == 'keydown.arrow-left'

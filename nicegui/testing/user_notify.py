@@ -1,13 +1,10 @@
-from typing import Any, List
+from typing import Any
 
 
 class UserNotify:
 
     def __init__(self) -> None:
-        self.messages: List[str] = []
-
-    def __call__(self, message: str, **kwargs) -> None:
-        self.messages.append(message)
+        self.messages: list[str] = []
 
     def contains(self, needle: Any) -> bool:
         """Check if any of the messages contain the given substring."""

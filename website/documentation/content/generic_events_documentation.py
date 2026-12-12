@@ -7,7 +7,7 @@ doc.title('Generic Events')
 
 @doc.demo('Generic Events', '''
     Most UI elements come with predefined events.
-    For example, a `ui.button` like "A" in the demo has an `on_click` parameter that expects a coroutine or function.
+    For example, a `ui.button` like "A" in the demo has an `on_click` parameter that expects a synchronous or asynchronous function.
     But you can also use the `on` method to register a generic event handler like for "B".
     This allows you to register handlers for any event that is supported by JavaScript and Quasar.
 
@@ -88,9 +88,9 @@ def event_attributes() -> None:
 
 
 @doc.demo('Modifiers', '''
-    You can also include [key modifiers](https://vuejs.org/guide/essentials/event-handling.html#key-modifiers>) (shown in input "A"),
+    You can also include [key modifiers](https://vuejs.org/guide/essentials/event-handling.html#key-modifiers) (shown in input "A"),
     modifier combinations (shown in input "B"),
-    and [event modifiers](https://vuejs.org/guide/essentials/event-handling.html#mouse-button-modifiers>) (shown in input "C").
+    and [event modifiers](https://vuejs.org/guide/essentials/event-handling.html#mouse-button-modifiers) (shown in input "C").
 ''')
 def modifiers() -> None:
     with ui.row():

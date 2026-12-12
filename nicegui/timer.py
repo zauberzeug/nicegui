@@ -1,10 +1,10 @@
 import asyncio
 import time
-from contextlib import nullcontext
-from typing import Any, Awaitable, Callable, ContextManager, Optional
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext, suppress
+from typing import Any
 
-from . import background_tasks, core
-from .awaitable_response import AwaitableResponse
+from . import background_tasks, core, helpers
 from .binding import BindableProperty
 
 
@@ -21,31 +21,35 @@ class Timer:
                  ) -> None:
         """Timer
 
-        One major drive behind the creation of NiceGUI was the necessity to have a simple approach to update the interface in regular intervals,
+        One major driver behind the creation of NiceGUI was the necessity to have a simple approach to update the interface in regular intervals,
         for example to show a graph with incoming measurements.
         A timer will execute a callback repeatedly with a given interval.
 
         :param interval: the interval in which the timer is called (can be changed during runtime)
-        :param callback: function or coroutine to execute when interval elapses
+        :param callback: synchronous or asynchronous function to execute when interval elapses
         :param active: whether the callback should be executed or not (can be changed during runtime)
-        :param once: whether the callback is only executed once after a delay specified by `interval` (default: `False`)
-        :param immediate: whether the callback should be executed immediately (default: `True`, ignored if `once` is `True`)
+        :param once: whether the callback is only executed once after a delay specified by ``interval`` (default: ``False``)
+        :param immediate: whether the callback should be executed immediately (default: ``True``, ignored if ``once`` is ``True``, *added in version 2.9.0*)
         """
         super().__init__()
         self.interval = interval
-        self.callback: Optional[Callable[..., Any]] = callback
+        self.callback: Callable[..., Any] | None = callback
         self.active = active
         self._is_canceled = False
         self._immediate = immediate
+        self._current_invocation: asyncio.Task | None = None
 
         coroutine = self._run_once if once else self._run_in_loop
-        if core.app.is_started:
-            background_tasks.create(coroutine(), name=str(callback))
-        else:
-            core.app.on_startup(coroutine)
+        if self._skip_registration():
+            return
+        background_tasks.create_or_defer(coroutine(), name=str(callback))
 
-    def _get_context(self) -> ContextManager:
+    def _get_context(self) -> AbstractContextManager:
         return nullcontext()
+
+    def _skip_registration(self) -> bool:
+        # Global app.timer: skip on per-client re-execution; was registered on the first run.
+        return core.is_script_mode_re_execution()
 
     def activate(self) -> None:
         """Activate the timer."""
@@ -56,9 +60,14 @@ class Timer:
         """Deactivate the timer."""
         self.active = False
 
-    def cancel(self) -> None:
-        """Cancel the timer."""
+    def cancel(self, *, with_current_invocation: bool = False) -> None:
+        """Cancel the timer.
+
+        :param with_current_invocation: whether to cancel the currently invoked task of the callback (*added in version 2.23.0*)
+        """
         self._is_canceled = True
+        if with_current_invocation and self._current_invocation is not None:
+            self._current_invocation.cancel()
 
     async def _run_once(self) -> None:
         try:
@@ -67,7 +76,8 @@ class Timer:
             with self._get_context():
                 await asyncio.sleep(self.interval)
                 if self.active and not self._should_stop():
-                    await self._invoke_callback()
+                    self._current_invocation = asyncio.create_task(self._invoke_callback())
+                    await self._current_invocation
         finally:
             self._cleanup()
 
@@ -80,10 +90,11 @@ class Timer:
             with self._get_context():
                 while not self._should_stop():
                     try:
-                        start = time.time()
+                        start = time.monotonic()
                         if self.active:
-                            await self._invoke_callback()
-                        dt = time.time() - start
+                            self._current_invocation = asyncio.create_task(self._invoke_callback())
+                            await self._current_invocation
+                        dt = time.monotonic() - start
                         await asyncio.sleep(self.interval - dt)
                     except asyncio.CancelledError:
                         break
@@ -94,13 +105,23 @@ class Timer:
             self._cleanup()
 
     async def _invoke_callback(self) -> None:
-        try:
-            assert self.callback is not None
-            result = self.callback()
-            if isinstance(result, Awaitable) and not isinstance(result, AwaitableResponse):
-                await result
-        except Exception as e:
-            core.app.handle_exception(e)
+        with self._get_context():
+            try:
+                assert self.callback is not None
+                result = self.callback()
+                if helpers.should_await(result):
+                    if isinstance(result, background_tasks._AwaitOnShutdown):  # pylint: disable=protected-access
+                        # NOTE: run protected work as a background task so teardown() awaits it instead of cancelling it
+                        # together with this timer, and shield it so that cancelling this invocation does not propagate;
+                        # the context is passed again because slot stacks are per task
+                        task = background_tasks.create(result, name=str(self.callback), context=self._get_context())
+                        self._current_invocation = task  # so that cancel(with_current_invocation=True) still reaches it
+                        with suppress(Exception):  # already handled in-context by the task
+                            await asyncio.shield(task)
+                    else:
+                        await result
+            except Exception as e:
+                core.app.handle_exception(e)
 
     async def _can_start(self) -> bool:
         return True
@@ -114,3 +135,6 @@ class Timer:
 
     def _cleanup(self) -> None:
         self.callback = None
+        # NOTE: the element's deletion cancels the current invocation;
+        # a protected task that teardown() detached from this timer must survive that
+        self._current_invocation = None

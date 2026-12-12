@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
+from pathlib import Path
+
 from nicegui import app, ui
 
-app.add_static_files('/images', '.')
+app.add_static_files('/images', Path(__file__).parent / 'images')
 
 img_src = '/images/PpIqU.png'
 mask_src = '/images/OfwWp.png'
@@ -11,7 +13,7 @@ with ui.row().classes('w-full flex items-center'):
     ui.label('+').style('font-size: 18em')
     ui.image(mask_src).style('width: 25%')
     ui.label('=').style('font-size: 18em')
-    image = ui.interactive_image(img_src).style('width: 25%')
+    image = ui.interactive_image(img_src, sanitize=False).style('width: 25%')
     image.content = f'''
         <image xlink:href="{mask_src}" width="100%" height="100%" x="0" y="0" filter="url(#mask)" />
         <filter id="mask">
@@ -25,8 +27,8 @@ with ui.row().classes('w-full flex items-center'):
         </filter>
     '''
 ui.markdown(
-    'Images where discovered through <https://stackoverflow.com/a/57579290/364388>. '
-    'SVG filters where used to colorize the mask. You may want to check out <https://webplatform.github.io/docs/svg/tutorials/smarter_svg_filters/>.'
+    'Images were discovered through <https://stackoverflow.com/a/57579290/364388>. '
+    'SVG filters were used to colorize the mask. You may want to check out <https://webplatform.github.io/docs/svg/tutorials/smarter_svg_filters/>.'
 ).classes('mt-4')
 
 ui.run()

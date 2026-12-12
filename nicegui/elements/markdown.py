@@ -1,65 +1,102 @@
+import hashlib
 import os
+from collections.abc import Callable
 from functools import lru_cache
-from typing import List
+from typing import Any, ClassVar
 
 import markdown2
 from fastapi.responses import PlainTextResponse
 from pygments.formatters import HtmlFormatter  # pylint: disable=no-name-in-module
 
 from .. import core
-from ..version import __version__
-from .mermaid import Mermaid
+from ..helpers import remove_indentation
 from .mixins.content_element import ContentElement
-
-CODEHILITE_CSS_URL = f'/_nicegui/{__version__}/codehilite.css'
 
 
 class Markdown(ContentElement, component='markdown.js', default_classes='nicegui-markdown'):
+    # NOTE: The Mermaid ESM is already registered in mermaid.py.
+    default_extras: ClassVar[list[str] | dict[str, Any]] = ['fenced-code-blocks', 'tables']
 
     def __init__(self,
                  content: str = '', *,
-                 extras: List[str] = ['fenced-code-blocks', 'tables'],  # noqa: B006
+                 extras: list[str] | dict[str, Any] | None = None,
+                 sanitize: Callable[[str], str] | bool = True,
                  ) -> None:
         """Markdown Element
 
         Renders Markdown onto the page.
 
         :param content: the Markdown content to be displayed
-        :param extras: list of `markdown2 extensions <https://github.com/trentm/python-markdown2/wiki/Extras#implemented-extras>`_ (default: `['fenced-code-blocks', 'tables']`)
+        :param extras: `markdown2 extensions <https://github.com/trentm/python-markdown2/wiki/Extras#implemented-extras>`_
+            to enable, either as a list of names or, *since version 4.2.0*, as a mapping of names to the
+            options they take, e.g. ``{'middle-word-em': False}``
+            (default: ``['fenced-code-blocks', 'tables']``, *since version 3.14.0*: can be set via ``ui.markdown.default_extras``)
+        :param sanitize: sanitization mode:
+            ``True`` (default) uses client-side sanitization via DOMPurify,
+            ``False`` disables sanitization (use only with trusted content),
+            or pass a callable to apply server-side sanitization
         """
-        self.extras = extras[:]
+        self._sanitize = sanitize
+        default = self.default_extras if extras is None else extras
+        self.extras = dict(default) if isinstance(default, dict) else list(default)
         super().__init__(content=content)
-        if 'mermaid' in extras:
-            self._props['use_mermaid'] = True
-            self.libraries.append(Mermaid.exposed_libraries[0])
+        self._props['sanitize'] = sanitize is True
+        if 'mermaid' in self.extras:
+            self._props['use-mermaid'] = True
 
-        self._props['codehilite_css_url'] = CODEHILITE_CSS_URL
-        if not any(r for r in core.app.routes if getattr(r, 'path', None) == CODEHILITE_CSS_URL):
-            core.app.get(CODEHILITE_CSS_URL)(lambda: PlainTextResponse(
-                HtmlFormatter(nobackground=True).get_style_defs('.codehilite') +
-                HtmlFormatter(nobackground=True, style='github-dark').get_style_defs('.body--dark .codehilite'),
+        codehilite = self._generate_codehilite_css()
+        self._props['resource-name'] = f'codehilite_{hashlib.sha256(codehilite.encode()).hexdigest()[:32]}.css'
+        self.add_dynamic_resource(
+            self._props['resource-name'],
+            lambda: PlainTextResponse(
+                codehilite,
                 media_type='text/css',
-            ))
+                headers={'Cache-Control': core.app.config.cache_control_directives},
+            ),
+        )
+
+    @staticmethod
+    @lru_cache(maxsize=1)
+    def _generate_codehilite_css() -> str:
+        return (
+            HtmlFormatter(nobackground=True).get_style_defs('.codehilite') +
+            HtmlFormatter(nobackground=True, style='github-dark').get_style_defs('.body--dark .codehilite')
+        )
 
     def _handle_content_change(self, content: str) -> None:
-        html = prepare_content(content, extras=' '.join(self.extras))
+        extras = dict(self.extras) if isinstance(self.extras, dict) else dict.fromkeys(self.extras)
+        try:
+            frozen_extras = _freeze(extras)
+        except TypeError:  # an option is not hashable, so the content cannot be cached
+            html = markdown2.markdown(remove_indentation(content), extras=extras)
+        else:
+            html = prepare_content(content, frozen_extras)
+        if callable(self._sanitize):
+            html = self._sanitize(html)
         if self._props.get('innerHTML') != html:
             self._props['innerHTML'] = html
-            self.update()
+
+    def _render_markdown(self) -> str:
+        return self.content
 
 
 @lru_cache(maxsize=int(os.environ.get('MARKDOWN_CONTENT_CACHE_SIZE', '1000')))
-def prepare_content(content: str, extras: str) -> str:
+def prepare_content(content: str, extras: frozenset) -> str:
     """Render Markdown content to HTML."""
-    return markdown2.markdown(remove_indentation(content), extras=extras.split())
+    return markdown2.markdown(remove_indentation(content), extras=_unfreeze(extras))
 
 
-def remove_indentation(text: str) -> str:
-    """Remove indentation from a multi-line string based on the indentation of the first non-empty line."""
-    lines = text.splitlines()
-    while lines and not lines[0].strip():
-        lines.pop(0)
-    if not lines:
-        return ''
-    indentation = len(lines[0]) - len(lines[0].lstrip())
-    return '\n'.join(line[indentation:] for line in lines)
+def _freeze(value: Any) -> Any:
+    if isinstance(value, dict):
+        return frozenset((key, _freeze(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+def _unfreeze(value: Any) -> Any:
+    if isinstance(value, frozenset):
+        return {key: _unfreeze(item) for key, item in value}
+    if isinstance(value, tuple):
+        return [_unfreeze(item) for item in value]
+    return value

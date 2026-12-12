@@ -24,10 +24,10 @@ def emoji_favicon():
 
 @doc.demo(
     'Base64 favicon', '''
-    You can also use an base64-encoded image as favicon.
+    You can also use a base64-encoded image as favicon.
 ''', tab=lambda: (
         ui.image('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==')
-        .classes('w-4 h-4'),
+        .classes('size-4'),
         ui.label('NiceGUI'),
     ),
 )
@@ -50,7 +50,7 @@ def base64_favicon():
             <circle cx="120" cy="85" r="8" />
             <path d="m60,120 C75,150 125,150 140,120" style="fill:none; stroke:black; stroke-width:8; stroke-linecap:round" />
         </svg>
-    ''').classes('w-4 h-4'),
+    ''', sanitize=False).classes('size-4'),
     ui.label('NiceGUI'),
 ))
 def svg_favicon():
@@ -69,7 +69,7 @@ def svg_favicon():
 
 
 @doc.demo('Custom welcome message', '''
-    You can mute the default welcome message on the command line setting the `show_welcome_message` to `False`.
+    You can mute the default welcome message on the command line by setting `show_welcome_message` to `False`.
     Instead you can print your own welcome message with a custom startup handler.
 ''')
 def custom_welcome_message():

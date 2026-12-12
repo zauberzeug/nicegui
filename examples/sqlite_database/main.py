@@ -1,22 +1,10 @@
 #!/usr/bin/env python3
-from typing import List
-
 import models
-from tortoise import Tortoise
+from tortoise.contrib.fastapi import register_tortoise
 
 from nicegui import app, ui
 
-
-async def init_db() -> None:
-    await Tortoise.init(db_url='sqlite://db.sqlite3', modules={'models': ['models']})
-    await Tortoise.generate_schemas()
-
-
-async def close_db() -> None:
-    await Tortoise.close_connections()
-
-app.on_startup(init_db)
-app.on_shutdown(close_db)
+register_tortoise(app, db_url='sqlite://db.sqlite3', modules={'models': ['models']}, generate_schemas=True)
 
 
 @ui.refreshable
@@ -25,13 +13,13 @@ async def list_of_users() -> None:
         await user.delete()
         list_of_users.refresh()
 
-    users: List[models.User] = await models.User.all()
+    users: list[models.User] = await models.User.all()
     for user in reversed(users):
         with ui.card():
             with ui.row().classes('items-center'):
                 ui.input('Name', on_change=user.save) \
                     .bind_value(user, 'name').on('blur', list_of_users.refresh)
-                ui.number('Age', on_change=user.save, format='%.0f') \
+                ui.number('Age', on_change=user.save, format='%.0f', precision=0) \
                     .bind_value(user, 'age').on('blur', list_of_users.refresh).classes('w-20')
                 ui.button(icon='delete', on_click=lambda u=user: delete(u)).props('flat')
 
@@ -47,7 +35,7 @@ async def index():
     with ui.column().classes('mx-auto'):
         with ui.row().classes('w-full items-center px-4'):
             name = ui.input(label='Name')
-            age = ui.number(label='Age', format='%.0f').classes('w-20')
+            age = ui.number(label='Age', format='%.0f', precision=0).classes('w-20')
             ui.button(on_click=create, icon='add').props('flat').classes('ml-auto')
         await list_of_users()
 

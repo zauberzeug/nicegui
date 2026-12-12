@@ -1,10 +1,14 @@
-# Zeromq Example
+# ZeroMQ
 
-This example is a basic Zeromq implementation with NiceGUI.
+Build a simple ZeroMQ PUSH/PULL server and client.
+
+![Screenshot](screenshot.webp)
+
+This example is a basic ZeroMQ implementation with NiceGUI.
 It shows how to stream data from a ZeroMQ socket to a NiceGUI plot.
 
 In order to do this, the zmq Python library is used to create a publisher and a subscriber.
-The main interesting aspect is that the zmq.async library is used to create a subscriber that can be used in an asyncio loop, which is necessary to run the NiceGUI server.
+The main interesting aspect is that the zmq.asyncio library is used to create a subscriber that can be used in an asyncio loop, which is necessary to run the NiceGUI server.
 
 ## Running the example
 
@@ -15,10 +19,10 @@ In addition to the normal NiceGUI dependencies, the zmq library must be installe
 ### Running the publisher
 
 The publisher is a simple Python script that sends random data to a ZeroMQ socket.
-To run it, simply execute the following command:
+To run the publisher in the background, simply execute the following command:
 
 ```bash
-python zmq-server.py
+python zmq-server.py &
 ```
 
 ### Running the NiceGUI server
@@ -35,3 +39,9 @@ python main.py
 Once both the publisher and GUI server are running, you will see an updating plot on the UI.
 
 ![plot](images/plot.png)
+
+To kill zmq-server.py running in the background, execute the following command after main.py ends.
+
+```bash
+kill -9 %%
+```

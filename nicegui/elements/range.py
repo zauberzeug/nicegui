@@ -1,57 +1,45 @@
-from typing import Dict, Optional
+from typing import Any
 
+from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Range(ValueElement, DisableableElement):
+class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElement):
 
+    @resolve_defaults
     def __init__(self, *,
                  min: float,  # pylint: disable=redefined-builtin
                  max: float,  # pylint: disable=redefined-builtin
-                 step: float = 1.0,
-                 value: Optional[Dict[str, int]] = None,
-                 on_change: Optional[Handler[ValueChangeEventArguments]] = None,
+                 step: float = DEFAULT_PROP | 1.0,
+                 value: dict[str, float] | None = DEFAULT_PROPS['model-value'] | None,
+                 on_change: Handler[ValueChangeEventArguments[dict[str, float] | None]] | None = None,
                  ) -> None:
         """Range
 
         This element is based on Quasar's `QRange <https://quasar.dev/vue-components/range>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        Endpoints outside ``min`` and ``max`` are clamped to the nearest bound,
+        whether they come from the constructor, an assignment, a binding or a change of the bounds.*
+
         :param min: lower bound of the range
         :param max: upper bound of the range
         :param step: step size
-        :param value: initial value to set min and max position of the range
-        :param on_change: callback which is invoked when the user releases the range
+        :param value: initial value to set min and max position of the range (default: ``min`` to ``max``)
+        :param on_change: callback to execute when the value changes, including while dragging
+            (to react only when the range is released, use ``.on('change', ...)`` instead)
         """
-        super().__init__(tag='q-range', value=value, on_value_change=on_change, throttle=0.05)
-        self._props['min'] = min
-        self._props['max'] = max
+        super().__init__(tag='q-range', min=min, max=max, value=value or {'min': min, 'max': max},
+                         on_value_change=on_change, throttle=0.05)
         self._props['step'] = step
 
-    @property
-    def min(self) -> float:
-        """The minimum value allowed."""
-        return self._props['min']
-
-    @min.setter
-    def min(self, value: float) -> None:
-        if self._props['min'] == value:
-            return
-        self._props['min'] = value
-        self.update()
-
-    @property
-    def max(self) -> float:
-        """The maximum value allowed."""
-        return self._props['max']
-
-    @max.setter
-    def max(self, value: float) -> None:
-        if self._props['max'] == value:
-            return
-        self._props['max'] = value
-        self.update()
+    def _clamp(self, value: Any, lower: float, upper: float) -> Any:
+        if value is None:
+            return None
+        clamp = super()._clamp  # super() has no class cell inside a comprehension before Python 3.12
+        return {endpoint: clamp(position, lower, upper) for endpoint, position in value.items()}
 
     @property
     def step(self) -> float:
@@ -63,4 +51,3 @@ class Range(ValueElement, DisableableElement):
         if self._props['step'] == value:
             return
         self._props['step'] = value
-        self.update()

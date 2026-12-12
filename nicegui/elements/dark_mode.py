@@ -1,48 +1,41 @@
-from typing import Optional
+from typing import Self
 
-from .. import core, helpers
+from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.value_element import ValueElement
 
 
-class DarkMode(ValueElement, component='dark_mode.js'):
+class DarkMode(ValueElement[bool | None], component='dark_mode.js'):
     VALUE_PROP = 'value'
 
-    def __init__(self, value: Optional[bool] = False, *, on_change: Optional[Handler[ValueChangeEventArguments]] = None) -> None:
+    @resolve_defaults
+    def __init__(self,
+                 value: bool | None = DEFAULT_PROP | False, *,
+                 on_change: Handler[ValueChangeEventArguments[bool | None]] | None = None,
+                 ) -> None:
         """Dark mode
 
         You can use this element to enable, disable or toggle dark mode on the page.
-        The value `None` represents auto mode, which uses the client's system preference.
+        The value ``None`` represents auto mode, which uses the client's system preference.
 
-        Note that this element overrides the `dark` parameter of the `ui.run` function and page decorators.
+        Note that this element overrides the ``dark`` parameter of the ``ui.run`` function and page decorators.
 
         :param value: Whether dark mode is enabled. If None, dark mode is set to auto.
         :param on_change: Callback that is invoked when the value changes.
         """
         super().__init__(value=value, on_value_change=on_change)
 
-        # HACK: this is a temporary warning to inform users about issue #3753
-        if core.app.is_started:
-            self._check_for_issue_3753()
-        else:
-            core.app.on_startup(self._check_for_issue_3753)
-
-    def _check_for_issue_3753(self) -> None:
-        if self.client.page.resolve_dark() is None and core.app.config.tailwind:
-            helpers.warn_once(
-                '`ui.dark_mode` is not supported on pages with `dark=None` while running with `tailwind=True` (the default). '
-                'See https://github.com/zauberzeug/nicegui/issues/3753 for more information.'
-            )
-
-    def enable(self) -> None:
+    def enable(self) -> Self:
         """Enable dark mode."""
         self.value = True
+        return self
 
-    def disable(self) -> None:
+    def disable(self) -> Self:
         """Disable dark mode."""
         self.value = False
+        return self
 
-    def toggle(self) -> None:
+    def toggle(self) -> Self:
         """Toggle dark mode.
 
         This method will raise a ValueError if dark mode is set to auto.
@@ -50,10 +43,12 @@ class DarkMode(ValueElement, component='dark_mode.js'):
         if self.value is None:
             raise ValueError('Cannot toggle dark mode when it is set to auto.')
         self.value = not self.value
+        return self
 
-    def auto(self) -> None:
+    def auto(self) -> Self:
         """Set dark mode to auto.
 
         This will use the client's system preference.
         """
         self.value = None
+        return self

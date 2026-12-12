@@ -28,6 +28,30 @@ def bindings_demo():
         ui.number().bind_value(demo, 'number')
 
 
+@doc.demo('Transformation functions', '''
+    You can use ``forward`` and ``backward`` transformation functions to convert the value
+    when propagating it from one object to another.
+    These functions are called whenever the source attribute changes,
+    or - in case of active links (see below) - whenever the source attribute is checked for changes.
+
+    Note:
+    NiceGUI 2.16.0 improved efficiency of binding propagation by strictly adhering to a Depth-First-Search approach,
+    updating every affected node once and executing the transformation function once.
+    If you are migrating from NiceGUI 2.15.0 or older, there may be extra runs on transformation functions,
+    especially ones in the opposite direction to the current propagation direction,
+    which are no longer run in NiceGUI 2.16.0.
+    As a result, you would need to change your code appropriately.
+
+    We would also like to mention that, for the most stable behaviour across releases,
+    it is best practice that transform functions have no side effects and do basic transform operations only.
+    This way, it will not matter how NiceGUI chooses to call them in what order and by how many times.
+''')
+def transformation_functions():
+    i = ui.input(value='Lorem ipsum')
+    ui.label().bind_text_from(i, 'value',
+                              backward=lambda text: f'{len(text)} characters')
+
+
 @doc.demo('Bind to dictionary', '''
     Here we are binding the text of labels to a dictionary.
 ''')
@@ -40,6 +64,21 @@ def bind_dictionary():
     ui.button('Turn 18', on_click=lambda: data.update(age=18))
 
 
+@doc.demo('Bind to nested properties', '''
+    The binding methods also accept a tuple of strings for nested keys.
+    This allows you to bind to nested properties of complex data structures, like dictionaries of dictionaries or nested dataclasses.
+
+    *Added in version 3.10.0*
+''')
+def bind_nested():
+    data = {'user': {'name': 'Bob', 'age': 17}}
+
+    ui.label().bind_text_from(data, ('user', 'name'), backward=lambda n: f'Name: {n}')
+    ui.label().bind_text_from(data, ('user', 'age'), backward=lambda a: f'Age: {a}')
+
+    ui.button('Turn 18', on_click=lambda: data['user'].update(age=18))
+
+
 @doc.demo('Bind to variable', '''
     Here we are binding the value from the datepicker to a bare variable.
     Therefore we use the dictionary `globals()` which contains all global variables.
@@ -50,7 +89,7 @@ def bind_variable():
 
     with ui.input('Date').bind_value(globals(), 'date') as date_input:
         with ui.menu() as menu:
-            ui.date(on_change=lambda: ui.notify(f'Date: {date}')).bind_value(date_input)
+            ui.date(on_change=lambda: ui.notify(f'Date: {date}')).bind_value(date_input, forward=lambda v: v or '')
         with date_input.add_slot('append'):
             ui.icon('edit_calendar').on('click', menu.open).classes('cursor-pointer')
 
@@ -63,12 +102,47 @@ def bind_variable():
 def ui_state():
     from nicegui import app
 
-    # @ui.page('/')
-    # def index():
-    #     ui.textarea('This note is kept between visits')
-    #         .classes('w-full').bind_value(app.storage.user, 'note')
-    # END OF DEMO
-    ui.textarea('This note is kept between visits').classes('w-full').bind_value(app.storage.user, 'note')
+    ui.textarea('This note is kept between visits').classes('w-full') \
+        .bind_value(app.storage.user, 'note')
+
+
+@doc.demo('Check for non-existing bound attributes', '''
+    Before a binding is created, the involved attributes are checked for existence.
+    Although binding to a non-existing attribute is possible, it is usually not done on purpose.
+    For example, when renaming object attributes during refactoring,
+    the attribute name in a binding definition might easily be missed.
+
+    This behavior can be customized with the `strict` parameter.
+    By default, object attributes are checked for existence, but dictionary keys are not.
+    If the attribute is not found, a warning is logged, but the binding is created nonetheless.
+
+    The following demo shows how binding to a non-existing object attribute causes a warning,
+    unless `strict` is set to `False`.
+    Binding to a possibly empty storage dictionary does not cause any warnings,
+    unless `strict` is set to `True`.
+
+    *Added in version 3.0.0*
+''')
+def strict():
+    from nicegui import app, binding
+
+    @binding.bindable_dataclass
+    class Data:
+        name: str
+
+    data = Data('Alice')
+
+    ui.input().bind_value(data, 'name')  # no warning
+    # ui.number().bind_value(data, 'age')  # warning
+    ui.number().bind_value(data, 'age', strict=False)  # HIDE
+    ui.input().bind_value(data, 'address', strict=False)  # no warning
+
+    # ui.input().bind_value(app.storage.general, 'name')  # no warning
+    # ui.number().bind_value(app.storage.general, 'age')  # no warning
+    # ui.input().bind_value(app.storage.general, 'address', strict=True)  # warning
+    ui.input().bind_value(app.storage.user, 'name')  # HIDE
+    ui.number().bind_value(app.storage.user, 'age')  # HIDE
+    ui.input().bind_value(app.storage.user, 'address')  # HIDE
 
 
 @doc.demo('Bindable properties for maximum performance', '''
@@ -91,7 +165,7 @@ def ui_state():
     we show a warning if one step of the `refresh_loop()` takes too long.
     You can configure the threshold via `binding.MAX_PROPAGATION_TIME` which defaults to 0.01 seconds.
     But often the warning is a valuable indicator for a performance or memory issue.
-    If your CPU would be busy updating bindings a significant duration,
+    If your CPU were busy updating bindings for a significant duration,
     nothing else could happen on the main thread and the UI "hangs".
 
     The following demo shows how to define and use bindable properties for a `Demo` class like in the first demo.
@@ -111,3 +185,56 @@ def bindable_properties():
     ui.slider(min=1, max=3).bind_value(demo, 'number')
     ui.toggle({1: 'A', 2: 'B', 3: 'C'}).bind_value(demo, 'number')
     ui.number(min=1, max=3).bind_value(demo, 'number')
+
+
+@doc.demo('Bindable dataclass', '''
+    The `bindable_dataclass` decorator provides a convenient way to create classes with bindable properties.
+    It extends the functionality of Python's standard `dataclasses.dataclass` decorator
+    by automatically making all dataclass fields bindable.
+    This eliminates the need to manually declare each field as a `BindableProperty`
+    while retaining all the benefits of regular dataclasses.
+
+    *Added in version 2.11.0*
+''')
+def bindable_dataclass():
+    from nicegui import binding
+
+    @binding.bindable_dataclass
+    class Demo:
+        number: int = 1
+
+    demo = Demo()
+    ui.slider(min=1, max=3).bind_value(demo, 'number')
+    ui.toggle({1: 'A', 2: 'B', 3: 'C'}).bind_value(demo, 'number')
+    ui.number(min=1, max=3).bind_value(demo, 'number')
+
+
+@doc.demo('Form with a file upload', '''
+    `ui.upload` has no value to bind.
+    Instead, the `on_upload` handler stores the file in the same model as the name, and `submit` reads both together.
+    With `auto_upload=True`, the upload starts as soon as a file is selected.
+''')
+def form_demo():
+    from nicegui import binding, events
+
+    @binding.bindable_dataclass
+    class FormData:
+        name: str = ''
+        attachment: ui.upload.FileUpload | None = None
+
+    data = FormData()
+    ui.input('Name').bind_value(data, 'name')
+
+    def save_attachment(e: events.UploadEventArguments) -> None:
+        data.attachment = e.file
+
+    ui.upload(label='Attachment', auto_upload=True, on_upload=save_attachment) \
+        .classes('max-w-full')
+
+    def submit() -> None:
+        if not data.name or data.attachment is None:
+            ui.notify('Enter a name and upload an attachment.')
+            return
+        ui.notify(f'Submitted for {data.name}: {data.attachment.name} ({data.attachment.size()} bytes)')
+
+    ui.button('Submit', on_click=submit)

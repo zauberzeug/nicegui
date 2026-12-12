@@ -5,7 +5,7 @@ from . import doc
 
 @doc.demo(ui.image)
 def main_demo() -> None:
-    ui.image('https://picsum.photos/id/377/640/360')
+    ui.image('https://nicegui.io/images/night/640/360')
 
 
 @doc.demo('Local files', '''
@@ -20,7 +20,7 @@ def local():
 ''')
 def base64():
     base64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg=='
-    ui.image(base64).classes('w-2 h-2 m-auto')
+    ui.image(base64).classes('size-2 m-auto')
 
 
 @doc.demo('PIL image', '''
@@ -41,7 +41,7 @@ def lottie():
     ui.add_body_html('<script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>')
 
     src = 'https://assets1.lottiefiles.com/datafiles/HN7OcWNnoqje6iXIiZdWzKxvLIbfeCGTmvXmEm1h/data.json'
-    ui.html(f'<lottie-player src="{src}" loop autoplay />').classes('w-full')
+    ui.html(f'<lottie-player src="{src}" loop autoplay />', sanitize=False).classes('w-full')
 
 
 @doc.demo('Image link', '''
@@ -49,7 +49,7 @@ def lottie():
 ''')
 def link():
     with ui.link(target='https://github.com/zauberzeug/nicegui'):
-        ui.image('https://picsum.photos/id/41/640/360').classes('w-64')
+        ui.image('https://nicegui.io/images/drops/640/360').classes('w-64')
 
 
 @doc.demo('Force reload', '''
@@ -57,7 +57,7 @@ def link():
     It will append a timestamp to the image URL, which will make the browser reload the image.
 ''')
 def force_reload():
-    img = ui.image('https://picsum.photos/640/360').classes('w-64')
+    img = ui.image('https://nicegui.io/images/drops/640/360').classes('w-64')
 
     ui.button('Force reload', on_click=img.force_reload)
 

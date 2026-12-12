@@ -55,6 +55,35 @@ def markdown_tables():
     ''', extras=['tables'])
 
 
+@doc.demo('Markdown with link patterns', '''
+    Some extras take options, so they must be enabled by passing `extras` as a mapping instead of a list.
+    The "link-patterns" extra for example turns bare URLs into links by using a regular expression:
+''')
+def markdown_link_patterns():
+    import re
+
+    ui.markdown('''
+        Bare URLs like https://nicegui.io are turned into links.
+    ''', extras={'link-patterns': [(re.compile(r'https?://[^\s]+'), r'\g<0>')]})
+
+
+@doc.demo('Mermaid diagrams', '''
+    You can use Mermaid diagrams with the "mermaid" extra.
+    See the [markdown2 documentation](https://github.com/trentm/python-markdown2/wiki/Extras#implemented-extras)
+    for a list of available extras.
+''')
+def mermaid():
+    ui.markdown('''
+        ```mermaid
+        graph TD;
+            A-->B;
+            A-->C;
+            B-->D;
+            C-->D;
+        ```
+    ''', extras=['mermaid'])
+
+
 @doc.demo('LaTeX formulas', '''
     By activating the "latex" extra, you can use LaTeX formulas.
     This requires markdown2 version >=2.5 as well as latex2mathml to be installed.
@@ -73,6 +102,23 @@ def markdown_latex():
 def markdown_new_content():
     markdown = ui.markdown('Sample content')
     ui.button('Change Content', on_click=lambda: markdown.set_content('This is new content'))
+
+
+@doc.demo('Styling elements inside Markdown', '''
+    To style HTML elements inside a `ui.markdown` element, you can add custom CSS rules for the "nicegui-markdown" class.
+''')
+def markdown_styling():
+    ui.add_css('''
+        .nicegui-markdown a {
+            color: orange;
+            text-decoration: none;
+        }
+        .nicegui-markdown a:hover {
+            color: orange;
+            text-decoration: underline;
+        }
+    ''')
+    ui.markdown('This is a [link](https://example.com).')
 
 
 doc.reference(ui.markdown)

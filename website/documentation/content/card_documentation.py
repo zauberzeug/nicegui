@@ -6,7 +6,7 @@ from . import doc
 @doc.demo(ui.card)
 def main_demo() -> None:
     with ui.card().tight():
-        ui.image('https://picsum.photos/id/684/640/360')
+        ui.image('https://nicegui.io/images/hikers/640/360')
         with ui.card_section():
             ui.label('Lorem ipsum dolor sit amet, consectetur adipiscing elit, ...')
 
@@ -18,7 +18,7 @@ def main_demo() -> None:
     Alternatively, you can use Quasar's "flat" and "bordered" props to achieve the same effect.
 ''')
 def card_without_shadow() -> None:
-    with ui.card().classes('no-shadow border-[1px]'):
+    with ui.card().classes('no-shadow border border-gray-200'):
         ui.label('See, no shadow!')
 
     with ui.card().props('flat bordered'):

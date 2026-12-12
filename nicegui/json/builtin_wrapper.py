@@ -1,16 +1,21 @@
 import importlib.util
 import json
 from datetime import date, datetime
-from typing import Any, Optional, Tuple
+from typing import Any
 
-from fastapi import Response
+from fastapi.responses import JSONResponse
 
-HAS_NUMPY = importlib.util.find_spec('numpy') is not None
+from .registry import find_converter
+
+try:
+    HAS_NUMPY = importlib.util.find_spec('numpy') is not None
+except (ModuleNotFoundError, ValueError):
+    HAS_NUMPY = False
 
 
 def dumps(obj: Any,
           sort_keys: bool = False,
-          separators: Optional[Tuple[str, str]] = None, *,
+          separators: tuple[str, str] | None = None, *,
           indent: bool = False) -> str:
     """Serializes a Python object to a JSON-encoded string.
 
@@ -25,29 +30,30 @@ def dumps(obj: Any,
         indent=2 if indent else None,
         allow_nan=False,
         ensure_ascii=False,
-        cls=NumpyJsonEncoder)
+        cls=NiceGUIJSONEncoder)
 
 
-def loads(value: str) -> Any:
-    """Deserialize a JSON-encoded string to a corresponding Python object/value.
+def loads(value: str | bytes) -> Any:
+    """Deserialize a JSON-encoded string or bytes to a corresponding Python object/value.
 
     Uses Python's default json module internally.
     """
     return json.loads(value)
 
 
-class NiceGUIJSONResponse(Response):
-    """FastAPI response class to support our custom json serializer implementation."""
-    media_type = 'application/json'
+class NiceGUIJSONResponse(JSONResponse):
+    """FastAPI response class to support our custom JSON serializer implementation."""
 
     def render(self, content: Any) -> bytes:
         return dumps(content).encode('utf-8')
 
 
-class NumpyJsonEncoder(json.JSONEncoder):
-    """Special json encoder that supports NumPy arrays and date/datetime objects."""
+class NiceGUIJSONEncoder(json.JSONEncoder):
+    """Special JSON encoder that supports NumPy arrays, date/datetime objects and registered custom types."""
 
     def default(self, o):
+        if converter := find_converter(o):
+            return converter(o)
         if HAS_NUMPY:
             import numpy as np  # pylint: disable=import-outside-toplevel
             if isinstance(o, np.integer):

@@ -1,14 +1,12 @@
-from typing import Literal, Optional
+from typing import Literal, Self
 
-from typing_extensions import Self
-
-from ..element import Element
 from ..events import GenericEventArguments, Handler, ScrollEventArguments, handle_event
+from .mixins.sortable_element import SortableElement
 
 
-class ScrollArea(Element, default_classes='nicegui-scroll-area'):
+class ScrollArea(SortableElement, default_classes='nicegui-scroll-area'):
 
-    def __init__(self, *, on_scroll: Optional[Handler[ScrollEventArguments]] = None) -> None:
+    def __init__(self, *, on_scroll: Handler[ScrollEventArguments] | None = None) -> None:
         """Scroll Area
 
         A way of customizing the scrollbars by encapsulating your content.
@@ -35,7 +33,7 @@ class ScrollArea(Element, default_classes='nicegui-scroll-area'):
         ])
         return self
 
-    def _handle_scroll(self, handler: Optional[Handler[ScrollEventArguments]], e: GenericEventArguments) -> None:
+    def _handle_scroll(self, handler: Handler[ScrollEventArguments] | None, e: GenericEventArguments) -> None:
         handle_event(handler, ScrollEventArguments(
             sender=self,
             client=self.client,
@@ -50,14 +48,14 @@ class ScrollArea(Element, default_classes='nicegui-scroll-area'):
         ))
 
     def scroll_to(self, *,
-                  pixels: Optional[float] = None,
-                  percent: Optional[float] = None,
+                  pixels: float | None = None,
+                  percent: float | None = None,
                   axis: Literal['vertical', 'horizontal'] = 'vertical',
                   duration: float = 0.0,
                   ) -> None:
-        """Set the scroll area position in percentage (float) or pixel number (int).
+        """Set the scroll area position in pixels or in percent of the total scrolling size.
 
-        You can add a delay to the actual scroll action with the `duration_ms` parameter.
+        You can animate the scroll action with the ``duration`` parameter.
 
         :param pixels: scroll position offset from top in pixels
         :param percent: scroll position offset from top in percentage of the total scrolling size

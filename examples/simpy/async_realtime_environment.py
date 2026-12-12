@@ -1,6 +1,6 @@
 import asyncio
 from time import monotonic
-from typing import Any, Optional, Union
+from typing import Any
 
 from simpy.core import EmptySchedule, Environment, Infinity, SimTime, StopSimulation
 from simpy.events import URGENT, Event
@@ -26,7 +26,7 @@ class AsyncRealtimeEnvironment(RealtimeEnvironment):
         evt_time = self.peek()
 
         if evt_time is Infinity:
-            raise EmptySchedule()
+            raise EmptySchedule
 
         real_time = self.real_start + (evt_time - self.env_start) * self.factor
 
@@ -38,7 +38,7 @@ class AsyncRealtimeEnvironment(RealtimeEnvironment):
                 f'Simulation too slow for real time ({delta:.3f}s).'
             )
 
-        # Sleep in a loop to fix inaccuracies of windows (see
+        # Sleep in a loop to fix inaccuracies of Windows (see
         # https://stackoverflow.com/a/15967564 for details) and to ignore
         # interrupts.
         while True:
@@ -50,8 +50,8 @@ class AsyncRealtimeEnvironment(RealtimeEnvironment):
         Environment.step(self)
 
     async def run(
-        self, until: Optional[Union[SimTime, Event]] = None
-    ) -> Optional[Any]:
+        self, until: SimTime | Event | None = None
+    ) -> Any | None:
         """Executes :meth:`step()` until the given criterion *until* is met.
 
         - If it is ``None`` (which is the default), this method will return

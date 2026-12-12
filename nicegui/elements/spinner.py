@@ -1,5 +1,6 @@
-from typing import Literal, Optional
+from typing import Literal
 
+from ..defaults import DEFAULT_PROP, resolve_defaults
 from .mixins.color_elements import TextColorElement
 
 SpinnerTypes = Literal[
@@ -31,11 +32,12 @@ SpinnerTypes = Literal[
 
 class Spinner(TextColorElement):
 
+    @resolve_defaults
     def __init__(self,
-                 type: Optional[SpinnerTypes] = 'default', *,  # pylint: disable=redefined-builtin
-                 size: str = '1em',
-                 color: Optional[str] = 'primary',
-                 thickness: float = 5.0,
+                 type: SpinnerTypes | None = 'default', *,  # pylint: disable=redefined-builtin
+                 size: str = DEFAULT_PROP | '1em',
+                 color: str | None = DEFAULT_PROP | 'primary',
+                 thickness: float = DEFAULT_PROP | 5.0,
                  ) -> None:
         """Spinner
 
@@ -43,7 +45,7 @@ class Spinner(TextColorElement):
 
         :param type: type of spinner (e.g. "audio", "ball", "bars", ..., default: "default")
         :param size: size of the spinner (e.g. "3em", "10px", "xl", ..., default: "1em")
-        :param color: color of the spinner (either a Quasar, Tailwind, or CSS color or `None`, default: "primary")
+        :param color: color of the spinner (either a Quasar, Tailwind, or CSS color or ``None``, default: "primary")
         :param thickness: thickness of the spinner (applies to the "default" spinner only, default: 5.0)
         """
         super().__init__(tag='q-spinner' if type == 'default' else f'q-spinner-{type}', text_color=color)

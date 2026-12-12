@@ -1,60 +1,41 @@
-from typing import Optional
-
+from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Pagination(ValueElement, DisableableElement):
+class Pagination(BoundedValueElement[int | None, int], DisableableElement):
 
+    @resolve_defaults
     def __init__(self,
                  min: int, max: int, *,  # pylint: disable=redefined-builtin
-                 direction_links: bool = False,
-                 value: Optional[int] = ...,  # type: ignore
-                 on_change: Optional[Handler[ValueChangeEventArguments]] = None) -> None:
+                 direction_links: bool = DEFAULT_PROP | False,
+                 value: int | None = DEFAULT_PROPS['model-value'] | ...,  # type: ignore[assignment]
+                 on_change: Handler[ValueChangeEventArguments[int | None]] | None = None) -> None:
         """Pagination
 
         A pagination element wrapping Quasar's `QPagination <https://quasar.dev/vue-components/pagination>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        A page outside ``min`` and ``max`` is clamped to the nearest bound,
+        whether it comes from the constructor, an assignment, a binding or a change of the bounds.*
+
         :param min: minimum page number
         :param max: maximum page number
-        :param direction_links: whether to show first/last page links
-        :param value: initial page (defaults to `min` if no value is provided)
+        :param direction_links: whether to show direction links (previous/next); use ``.props('boundary-links')`` for first/last links
+        :param value: initial page (defaults to ``min`` if no value is provided)
         :param on_change: callback to be invoked when the value changes
         """
         if value is ...:
             value = min
-        super().__init__(tag='q-pagination', value=value, on_value_change=on_change)
-        self._props['min'] = min
-        self._props['max'] = max
+        super().__init__(tag='q-pagination', min=min, max=max, value=value, on_value_change=on_change)
         self._props['direction-links'] = direction_links
 
     @property
-    def min(self) -> int:
-        """Minimum page number"""
-        return self._props['min']
-
-    @min.setter
-    def min(self, value: int) -> None:
-        self._props['min'] = value
-        self.update()
-
-    @property
-    def max(self) -> int:
-        """Maximum page number"""
-        return self._props['max']
-
-    @max.setter
-    def max(self, value: int) -> None:
-        self._props['max'] = value
-        self.update()
-
-    @property
     def direction_links(self) -> bool:
-        """Whether to show first/last page links"""
+        """Whether to show direction links (previous/next)"""
         return self._props['direction-links']
 
     @direction_links.setter
     def direction_links(self, value: bool) -> None:
         self._props['direction-links'] = value
-        self.update()

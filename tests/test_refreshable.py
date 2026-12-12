@@ -1,18 +1,23 @@
 import asyncio
+import functools
+
+import pytest
 
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_refreshable(screen: Screen) -> None:
-    numbers = []
+    numbers: list[int] = []
 
     @ui.refreshable
     def number_ui() -> None:
         ui.label('[' + ', '.join(str(n) for n in sorted(numbers)) + ']')
 
-    number_ui()
-    ui.button('Refresh', on_click=number_ui.refresh)
+    @ui.page('/')
+    def page():
+        number_ui()
+        ui.button('Refresh', on_click=number_ui.refresh)
 
     screen.open('/')
     screen.should_contain('[]')
@@ -31,7 +36,7 @@ def test_refreshable(screen: Screen) -> None:
 
 
 def test_async_refreshable(screen: Screen) -> None:
-    numbers = []
+    numbers: list[int] = []
 
     @ui.refreshable
     async def number_ui() -> None:
@@ -49,13 +54,13 @@ def test_async_refreshable(screen: Screen) -> None:
 
     numbers.append(1)
     screen.click('Refresh')
-    screen.should_not_contain('[]')  # ensure bug #863 is fixed
     screen.should_contain('[1]')
+    screen.should_not_contain('[]')  # ensure bug #863 is fixed
 
     numbers.append(2)
     screen.click('Refresh')
-    screen.should_not_contain('[]')
     screen.should_contain('[1, 2]')
+    screen.should_not_contain('[]')
 
     numbers.clear()
     screen.click('Refresh')
@@ -82,21 +87,56 @@ def test_multiple_targets(screen: Screen) -> None:
             self.state += 1
             self.create_ui.refresh()
 
-    a = MyClass('A')
-    a.create_ui()
+    @ui.page('/')
+    def page():
+        a = MyClass('A')
+        a.create_ui()
 
-    b = MyClass('B')
-    b.create_ui()
+        b = MyClass('B')
+        b.create_ui()
 
     screen.open('/')
     screen.should_contain('A = 1 (1)')
     screen.should_contain('B = 1 (2)')
+
     screen.click('increment A')
     screen.should_contain('A = 2 (3)')
     screen.should_contain('B = 1 (2)')
+
     screen.click('increment B')
     screen.should_contain('A = 2 (3)')
     screen.should_contain('B = 2 (4)')
+
+
+def test_refreshable_method_back_to_back_refresh(screen: Screen) -> None:
+    # https://github.com/zauberzeug/nicegui/issues/5888
+    class MyClass:
+
+        def __init__(self, name: str) -> None:
+            self.name = name
+            self.create_ui()
+
+        @ui.refreshable_method
+        def create_ui(self) -> None:
+            ui.label(f'{self.name}')
+
+    @ui.page('/')
+    def page():
+        a = MyClass('A1')
+        b = MyClass('B1')
+
+        def update():
+            a.name = 'A2'
+            b.name = 'B2'
+            a.create_ui.refresh()
+            b.create_ui.refresh()
+
+        ui.button('Update', on_click=update)
+
+    screen.open('/')
+    screen.click('Update')
+    screen.should_contain('A2')
+    screen.should_contain('B2')
 
 
 def test_refresh_with_arguments(screen: Screen):
@@ -108,12 +148,14 @@ def test_refresh_with_arguments(screen: Screen):
         count += 1
         ui.label(f'{count=}, {value=}')
 
-    some_ui(0)
-    ui.button('refresh', on_click=some_ui.refresh)
-    ui.button('refresh()', on_click=lambda: some_ui.refresh())  # pylint: disable=unnecessary-lambda
-    ui.button('refresh(1)', on_click=lambda: some_ui.refresh(1))
-    ui.button('refresh(2)', on_click=lambda: some_ui.refresh(2))
-    ui.button('refresh(value=3)', on_click=lambda: some_ui.refresh(value=3))
+    @ui.page('/')
+    def page():
+        some_ui(0)
+        ui.button('refresh', on_click=some_ui.refresh)
+        ui.button('refresh()', on_click=lambda: some_ui.refresh())  # pylint: disable=unnecessary-lambda
+        ui.button('refresh(1)', on_click=lambda: some_ui.refresh(1))
+        ui.button('refresh(2)', on_click=lambda: some_ui.refresh(2))
+        ui.button('refresh(value=3)', on_click=lambda: some_ui.refresh(value=3))
 
     screen.open('/')
     screen.should_contain('count=1, value=0')
@@ -141,13 +183,15 @@ def test_refresh_deleted_element(screen: Screen):
     def some_ui():
         ui.label('some text')
 
-    with ui.card() as card:
+    @ui.page('/')
+    def page():
+        with ui.card() as card:
+            some_ui()
+
+        ui.button('Refresh', on_click=some_ui.refresh)
+        ui.button('Clear', on_click=card.clear)
+
         some_ui()
-
-    ui.button('Refresh', on_click=some_ui.refresh)
-    ui.button('Clear', on_click=card.clear)
-
-    some_ui()
 
     screen.open('/')
     screen.should_contain('some text')
@@ -171,8 +215,10 @@ def test_refresh_with_function_reference(screen: Screen):
             self.count += 1
             ui.button(self.name, on_click=self.ui.refresh)
 
-    Test('A')
-    Test('B')
+    @ui.page('/')
+    def page():
+        Test('A')
+        Test('B')
 
     screen.open('/')
     screen.should_contain('Refreshing A (0)')
@@ -190,15 +236,16 @@ def test_refreshable_with_state(screen: Screen):
         ui.label(f'{title}: {count}')
         ui.button(f'Increment {title}', on_click=lambda: set_count(count + 1))
 
-    counter('A')
-    counter('B')
+    @ui.page('/')
+    def page():
+        counter('A')
+        counter('B')
 
     screen.open('/')
     screen.should_contain('A: 0')
     screen.should_contain('B: 0')
 
     screen.click('Increment A')
-    screen.wait(0.5)
     screen.should_contain('A: 1')
     screen.should_contain('B: 0')
 
@@ -214,8 +261,114 @@ def test_refreshable_with_return_value(screen: Screen):
         ui.label('42')
         return 42
 
-    answer = number_ui()
-    assert answer == 42
+    @ui.page('/')
+    def page():
+        answer = number_ui()
+        assert answer == 42
 
     screen.open('/')
     screen.should_contain('42')
+
+
+def test_awaitable_refresh(screen: Screen):
+    events = []
+
+    @ui.refreshable
+    async def content(number: int):
+        events.append('refresh started')
+        await asyncio.sleep(0.5)
+        ui.label(f'1 / {number} = {1 / number}')
+        events.append('refresh finished')
+
+    async def update(number: int):
+        events.append('update started')
+        try:
+            await content.refresh(number)
+        except ZeroDivisionError:
+            events.append('refresh failed')
+            ui.label('error handled')
+        events.append('update finished')
+
+    @ui.page('/')
+    async def page():
+        await content(1)
+        ui.button('Try 2', on_click=lambda: update(2))
+        ui.button('Try 0', on_click=lambda: update(0))
+
+    screen.open('/')
+    screen.should_contain('1 / 1 = 1.0')
+    assert events == ['refresh started', 'refresh finished']
+
+    events.clear()
+    screen.click('Try 2')
+    screen.should_contain('1 / 2 = 0.5')
+    assert events == ['update started', 'refresh started', 'refresh finished', 'update finished']
+
+    events.clear()
+    screen.click('Try 0')
+    screen.should_contain('error handled')
+    assert events == ['update started', 'refresh started', 'refresh failed', 'update finished']
+
+
+@pytest.mark.parametrize('is_async', [False, True], ids=['sync', 'async'])
+@pytest.mark.parametrize('awaited', [False, True])
+async def test_report_exception(user: User, caplog: pytest.LogCaptureFixture, is_async: bool, awaited: bool):
+    seen: list[Exception] = []
+
+    def handle(e: Exception) -> None:
+        seen.append(e)
+        ui.label('error handled')
+
+    @ui.page('/')
+    async def page():
+        ui.on_exception(handle)
+
+        async def refresh_awaited():
+            await part.refresh(True)
+
+        def build(explode: bool) -> None:
+            if explode:
+                raise RuntimeError('boom')
+            with ui.row():  # the refresh deletes this row and thereby the slot of the button
+                ui.button('fire', on_click=refresh_awaited if awaited else lambda: part.refresh(True))
+
+        @ui.refreshable
+        def sync_part(explode: bool = False):
+            build(explode)
+
+        @ui.refreshable
+        async def async_part(explode: bool = False):
+            await asyncio.sleep(0)
+            build(explode)
+
+        part = async_part if is_async else sync_part
+        result = part()
+        if is_async:
+            await result
+
+    await user.open('/')
+    user.find('fire').click()
+    await user.should_see('error handled')
+    assert len(seen) == 1, f'ui.on_exception should see exactly one exception, saw {len(seen)}'
+    assert len(caplog.records) == 1 and 'boom' in caplog.records[0].message
+    caplog.records.pop(0)
+
+
+async def test_refresh_partial(user: User) -> None:
+    numbers = [1]
+
+    def number_ui(prefix: str) -> None:
+        ui.label(f'{prefix} {numbers}')
+
+    part = ui.refreshable(functools.partial(number_ui, 'numbers:'))
+
+    @ui.page('/')
+    def page():
+        part()
+
+    await user.open('/')
+    await user.should_see('numbers: [1]')
+
+    numbers.append(2)
+    part.refresh()
+    await user.should_see('numbers: [1, 2]')

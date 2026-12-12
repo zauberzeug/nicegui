@@ -7,19 +7,18 @@ services:
       - 80:8080
     volumes:
       - ./:/app
+      - /app/.venv # anonymous volume to not sync the local venv, see here: https://docs.astral.sh/uv/guides/integration/docker/#developing-in-a-container
     labels:
       - traefik.http.routers.app.rule=PathPrefix(`/app`)
       - traefik.http.services.app.loadbalancer.server.port=8080
       - traefik.http.middlewares.app-prefix.stripprefix.prefixes=/app
-      - traefik.http.middlewares.app-prefix.stripprefix.forceSlash=false # see https://doc.traefik.io/traefik/middlewares/stripprefix/#forceslash
       - traefik.http.routers.app.middlewares=app-prefix
 
-  # setup a proxy to test hosting on a sub-path; here localhost:8080/app
+  # set up a proxy to test hosting on a sub-path; here localhost:8888/app
   proxy:
-    image: traefik:v2.3
+    image: traefik:v3
     command:
       - --providers.docker
-      - --api.insecure=true
       - --accesslog # http access log
       - --log #Traefik log, for configurations and errors
       - --api # Enable the Dashboard and API

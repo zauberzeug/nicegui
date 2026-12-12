@@ -1,20 +1,28 @@
-from typing import Any, Optional
+import re
+from colorsys import rgb_to_yiq
+from typing import Any, Self
 
-from ..events import Handler, ValueChangeEventArguments
+from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
+from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .button import Button as button
 from .color_picker import ColorPicker as color_picker
 from .mixins.disableable_element import DisableableElement
+from .mixins.label_element import LabelElement
 from .mixins.value_element import ValueElement
 
+HEX_COLOR_PATTERN_6 = re.compile(r'^#([0-9a-fA-F]{6})$')
+HEX_COLOR_PATTERN_3 = re.compile(r'^#([0-9a-fA-F]{3})$')
 
-class ColorInput(ValueElement, DisableableElement):
+
+class ColorInput(LabelElement, ValueElement[str], DisableableElement):
     LOOPBACK = False
 
+    @resolve_defaults
     def __init__(self,
-                 label: Optional[str] = None, *,
-                 placeholder: Optional[str] = None,
-                 value: str = '',
-                 on_change: Optional[Handler[ValueChangeEventArguments]] = None,
+                 label: str | None = DEFAULT_PROP | None, *,
+                 placeholder: str | None = DEFAULT_PROP | None,
+                 value: str = DEFAULT_PROPS['model-value'] | '',
+                 on_change: Handler[ValueChangeEventArguments[str]] | None = None,
                  preview: bool = False,
                  ) -> None:
         """Color Input
@@ -25,27 +33,25 @@ class ColorInput(ValueElement, DisableableElement):
         :param placeholder: text to show if no color is selected
         :param value: the current color value
         :param on_change: callback to execute when the value changes
-        :param preview: change button background to selected color (default: False)
+        :param preview: change the button background to the selected color (default: False)
         """
-        super().__init__(tag='q-input', value=value, on_value_change=on_change)
-        if label is not None:
-            self._props['label'] = label
-        if placeholder is not None:
-            self._props['placeholder'] = placeholder
+        super().__init__(tag='q-input', label=label, value=value, on_value_change=on_change)
+        self._props['for'] = self.html_id
+        self._props.set_optional('placeholder', placeholder)
 
         with self.add_slot('append'):
             self.picker = color_picker(on_pick=lambda e: self.set_value(e.color))
-            self.button = button(on_click=self.open_picker, icon='colorize') \
-                .props('flat round', remove='color').classes('cursor-pointer')
+            self.button = button(on_click=self.open_picker, icon='colorize').props('flat round', remove='color')
 
         self.preview = preview
         self._update_preview()
 
-    def open_picker(self) -> None:
+    def open_picker(self) -> Self:
         """Open the color picker"""
         if self.value:
             self.picker.set_color(self.value)
         self.picker.open()
+        return self
 
     def _handle_value_change(self, value: Any) -> None:
         super()._handle_value_change(value)
@@ -54,7 +60,25 @@ class ColorInput(ValueElement, DisableableElement):
     def _update_preview(self) -> None:
         if not self.preview:
             return
-        self.button.style(f'''
-            background-color: {(self.value or "#fff").split(";", 1)[0]};
-            text-shadow: 2px 0 #fff, -2px 0 #fff, 0 2px #fff, 0 -2px #fff, 1px 1px #fff, -1px -1px #fff, 1px -1px #fff, -1px 1px #fff;
-        ''')
+
+        color = (self.value or '').strip()
+        if HEX_COLOR_PATTERN_6.match(color):
+            r = int(color[1:3], 16) / 255
+            g = int(color[3:5], 16) / 255
+            b = int(color[5:7], 16) / 255
+        elif HEX_COLOR_PATTERN_3.match(color):
+            r = int(color[1], 16) / 15
+            g = int(color[2], 16) / 15
+            b = int(color[3], 16) / 15
+        else:
+            self.button.style('background-color: transparent').props(remove='color')
+            return
+        luminance = rgb_to_yiq(r, g, b)[0]
+        icon_color = 'grey-10' if luminance > 0.5 else 'grey-3'
+        self.button.style(f'background-color: {color}').props(f'color="{icon_color}"')
+
+    def _event_args_to_value(self, e: GenericEventArguments) -> str:
+        return e.args or ''
+
+    def _displayed_contents(self, *, only_visible: bool) -> list:
+        return [*super()._displayed_contents(only_visible=only_visible), self._props.get(self.VALUE_PROP)]

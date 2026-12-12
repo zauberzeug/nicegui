@@ -7,6 +7,7 @@ from . import (
     icon_documentation,
     image_documentation,
     interactive_image_documentation,
+    parallax_documentation,
     video_documentation,
 )
 
@@ -22,7 +23,7 @@ doc.intro(image_documentation)
     To overlay an SVG, make the `viewBox` exactly the size of the image and provide `100%` width/height to match the actual rendered size.
 ''')
 def captions_and_overlays_demo():
-    with ui.image('https://picsum.photos/id/29/640/360'):
+    with ui.image('https://nicegui.io/images/valley/640/360'):
         ui.label('Nice!').classes('absolute-bottom text-subtitle2 text-center')
 
     with ui.image('https://cdn.stocksnap.io/img-thumbs/960w/airplane-sky_DYPWDEEILG.jpg'):
@@ -30,10 +31,11 @@ def captions_and_overlays_demo():
             <svg viewBox="0 0 960 638" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
             <circle cx="445" cy="300" r="100" fill="none" stroke="red" stroke-width="10" />
             </svg>
-        ''').classes('w-full bg-transparent')
+        ''', sanitize=False).classes('w-full bg-transparent')
 
 
 doc.intro(interactive_image_documentation)
+doc.intro(parallax_documentation)
 doc.intro(audio_documentation)
 doc.intro(video_documentation)
 doc.intro(icon_documentation)
@@ -51,4 +53,4 @@ def svg_demo():
         <circle cx="120" cy="85" r="8" />
         <path d="m60,120 C75,150 125,150 140,120" style="fill:none; stroke:black; stroke-width:8; stroke-linecap:round" />
         </svg>'''
-    ui.html(content)
+    ui.html(content, sanitize=False)

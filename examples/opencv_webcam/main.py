@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import base64
 import signal
-import time
 
 import cv2
 import numpy as np
@@ -15,7 +14,7 @@ placeholder = Response(content=base64.b64decode(black_1px.encode('ascii')), medi
 
 
 def convert(frame: np.ndarray) -> bytes:
-    """Converts a frame from OpenCV to a JPEG image.
+    """Convert a frame from OpenCV to a JPEG image.
 
     This is a free function (not in a class or inner-function),
     to allow run.cpu_bound to pickle it and send it to a separate process.
@@ -42,15 +41,15 @@ def setup() -> None:
         jpeg = await run.cpu_bound(convert, frame)
         return Response(content=jpeg, media_type='image/jpeg')
 
-    # For non-flickering image updates and automatic bandwidth adaptation an interactive image is much better than `ui.image()`.
-    video_image = ui.interactive_image().classes('w-full h-full')
-    # A timer constantly updates the source of the image.
-    # Because data from same paths is cached by the browser,
-    # we must force an update by adding the current timestamp to the source.
-    ui.timer(interval=0.1, callback=lambda: video_image.set_source(f'/video/frame?{time.time()}'))
+    @ui.page('/')
+    def page():
+        # For non-flickering image updates and automatic bandwidth adaptation an interactive image is much better than `ui.image()`.
+        video_image = ui.interactive_image('/video/frame').classes('w-full h-full')
+        # A timer constantly updates the source of the image.
+        ui.timer(interval=0.1, callback=video_image.force_reload)
 
     async def disconnect() -> None:
-        """Disconnect all clients from current running server."""
+        """Disconnect all clients from the currently running server."""
         for client_id in Client.instances:
             await core.sio.disconnect(client_id)
 
@@ -69,7 +68,7 @@ def setup() -> None:
 
     app.on_shutdown(cleanup)
     # We also need to disconnect clients when the app is stopped with Ctrl+C,
-    # because otherwise they will keep requesting images which lead to unfinished subprocesses blocking the shutdown.
+    # because otherwise they will keep requesting images, which leads to unfinished subprocesses blocking the shutdown.
     signal.signal(signal.SIGINT, handle_sigint)
 
 

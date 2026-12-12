@@ -21,11 +21,14 @@ def main_demo() -> None:
     You can find more map styles at <https://leaflet-extras.github.io/leaflet-providers/preview/>.
     Each call to `tile_layer` stacks upon the previous ones.
     So if you want to change the map style, you have to remove the default one first.
+
+    *Updated in version 2.12.0: Both WMTS and WMS map services are supported.*
 ''')
 def map_style() -> None:
-    m = ui.leaflet(center=(51.505, -0.090), zoom=3)
-    m.clear_layers()
-    m.tile_layer(
+    ui.label('Web Map Tile Service')
+    map1 = ui.leaflet(center=(51.505, -0.090), zoom=3)
+    map1.clear_layers()
+    map1.tile_layer(
         url_template=r'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
         options={
             'maxZoom': 17,
@@ -35,10 +38,20 @@ def map_style() -> None:
         },
     )
 
+    ui.label('Web Map Service')
+    map2 = ui.leaflet(center=(51.505, -0.090), zoom=3)
+    map2.clear_layers()
+    map2.wms_layer(
+        url_template='http://ows.mundialis.de/services/service?',
+        options={
+            'layers': 'TOPO-WMS,OSM-Overlay-WMS'
+        },
+    )
+
 
 @doc.demo('Add Markers on Click', '''
     You can add markers to the map with `marker`.
-    The `center` argument is a tuple of latitude and longitude.
+    The `latlng` argument is a tuple of latitude and longitude.
     This demo adds markers by clicking on the map.
     Note that the "map-click" event refers to the click event of the map object,
     while the "click" event refers to the click event of the container div.
@@ -62,6 +75,36 @@ def move_markers() -> None:
     m = ui.leaflet(center=(51.505, -0.09))
     marker = m.marker(latlng=m.center)
     ui.button('Move marker', on_click=lambda: marker.move(51.51, -0.09))
+
+
+@doc.demo('Image Overlays', '''
+    Leaflet supports [image overlays](https://leafletjs.com/reference.html#imageoverlay).
+    You can add an image overlay with the `image_overlay` method.
+
+    *Added in version 2.17.0*
+''')
+def overlay_image():
+    m = ui.leaflet(center=(52.5165, 13.4047), zoom=13)
+    m.image_overlay(
+        url='https://images.squarespace-cdn.com/content/v1/5b3e152e620b8559f2edcf7d/1613743643304-Y7SLCT43BQ2N8C2QA3JN/1660+berlin+%28Custom%29.jpg',
+        bounds=[[52.5088, 13.3877], [52.5242, 13.4218]],
+        options={'opacity': 0.8},
+    )
+
+
+@doc.demo('Video Overlays', '''
+    Leaflet supports [video overlays](https://leafletjs.com/reference.html#videooverlay).
+    You can add a video overlay with the `video_overlay` method.
+
+    *Added in version 2.17.0*
+''')
+def overlay_video():
+    m = ui.leaflet(center=(23.0, -115.0), zoom=3)
+    m.video_overlay(
+        url='https://www.mapbox.com/bites/00188/patricia_nasa.webm',
+        bounds=[[32, -130], [13, -100]],
+        options={'opacity': 0.8, 'autoplay': True, 'playsInline': True},
+    )
 
 
 @doc.demo('Vector Layers', '''
@@ -182,15 +225,34 @@ def run_layer_methods() -> None:
     This is necessary when you want to run methods like fitting the bounds of the map right after the map is created.
 ''')
 async def wait_for_init() -> None:
-    m = ui.leaflet(zoom=5)
-    central_park = m.generic_layer(name='polygon', args=[[
-        (40.767809, -73.981249),
-        (40.800273, -73.958291),
-        (40.797011, -73.949683),
-        (40.764704, -73.973741),
-    ]])
-    await m.initialized()
-    bounds = await central_park.run_method('getBounds')
-    m.run_map_method('fitBounds', [[bounds['_southWest'], bounds['_northEast']]])
+    # @ui.page('/')
+    async def page():
+        m = ui.leaflet(zoom=5)
+        central_park = m.generic_layer(name='polygon', args=[[
+            (40.767809, -73.981249),
+            (40.800273, -73.958291),
+            (40.797011, -73.949683),
+            (40.764704, -73.973741),
+        ]])
+        await m.initialized()
+        bounds = await central_park.run_method('getBounds')
+        m.run_map_method('fitBounds', [[bounds['_southWest'], bounds['_northEast']]])
+    ui.timer(0, page, once=True)  # HIDE
+
+
+@doc.demo('Leaflet Plugins', '''
+    You can add plugins to the map by passing the URLs of JS and CSS files to the `additional_resources` parameter.
+    This demo shows how to add the [Leaflet.RotatedMarker](https://github.com/bbecquet/Leaflet.RotatedMarker) plugin.
+    It allows you to rotate markers by a given `rotationAngle`.
+
+    *Added in version 2.11.0*
+''')
+def leaflet_plugins() -> None:
+    m = ui.leaflet((51.51, -0.09), additional_resources=[
+        'https://unpkg.com/leaflet-rotatedmarker@0.2.0/leaflet.rotatedMarker.js',
+    ])
+    m.marker(latlng=(51.51, -0.091), options={'rotationAngle': -30})
+    m.marker(latlng=(51.51, -0.090), options={'rotationAngle': 30})
+
 
 doc.reference(ui.leaflet)
