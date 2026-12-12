@@ -1,4 +1,5 @@
 import asyncio
+import copy
 from typing import Literal
 
 import pytest
@@ -7,6 +8,19 @@ from selenium.webdriver import Keys
 from nicegui import ui
 from nicegui.outbox import Message, Outbox
 from nicegui.testing import Screen, User
+
+
+@pytest.fixture
+def slow_updates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deliver element updates one second late, so the user can act before the server's answer arrives."""
+    emit = Outbox._emit  # pylint: disable=protected-access
+
+    async def emit_updates_late(self: Outbox, message: Message) -> None:
+        if message[1] == 'update':
+            message = copy.deepcopy(message)  # freeze the props as they were when the update was sent
+            await asyncio.sleep(1.0)
+        await emit(self, message)
+    monkeypatch.setattr(Outbox, '_emit', emit_updates_late)
 
 
 def test_select(screen: Screen):
@@ -71,15 +85,8 @@ def test_replace_select(screen: Screen):
     screen.should_not_contain('A')
 
 
-def test_multi_select(screen: Screen, monkeypatch: pytest.MonkeyPatch):
-    emit = Outbox._emit  # pylint: disable=protected-access
-
-    async def emit_updates_late(self: Outbox, message: Message) -> None:
-        if message[1] == 'update':
-            await asyncio.sleep(0.3)  # a slow connection must not lose the first of two quick selections (#6579)
-        await emit(self, message)
-    monkeypatch.setattr(Outbox, '_emit', emit_updates_late)
-
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of two quick selections (#6579)
+def test_multi_select(screen: Screen):
     @ui.page('/')
     def page():
         s = ui.select(['Alice', 'Bob', 'Carol'], multiple=True).props('use-chips')
@@ -94,6 +101,22 @@ def test_multi_select(screen: Screen, monkeypatch: pytest.MonkeyPatch):
 
     screen.click('cancel')  # remove icon
     screen.should_contain("['Bob']")
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_click_on_renamed_option(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Apple', 'Banana'])
+        s.on('popup-show', lambda: s.set_options(['Apricot', 'Banana']))
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.click('Apple')  # the renamed options are still on their way
+    screen.should_contain('value = Apricot')
+    screen.wait(1.0)
+    assert screen.find_by_class('q-field__native').text == 'Apricot'
 
 
 def test_changing_options(screen: Screen):
