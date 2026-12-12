@@ -103,6 +103,10 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     # #6493: Vue bindings keep raw text that is not a Python literal
     (':options=[true,false]', {':options': '[true,false]'}),
     (':x={"a":null}', {':x': '{"a":null}'}),
+    ('options=[[1, 2], [3, 4]]', {'options': [[1, 2], [3, 4]]}),
+    ('x={"a": {"b": 1}} dense', {'x': {'a': {'b': 1}}, 'dense': True}),
+    ('''x=["a]", "b"] y={'c': '}'}''', {'x': ['a]', 'b'], 'y': {'c': '}'}}),
+    (':x={"a": {"b": null}}', {':x': '{"a": {"b": null}}'}),
 ])
 def test_props_parsing(value: str | None, expected: dict[str, str]):
     assert Props.parse(value) == expected
