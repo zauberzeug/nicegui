@@ -495,6 +495,17 @@ async def test_select(user: User) -> None:
     await user.should_not_see('C')
 
 
+async def test_select_numbers(user: User) -> None:
+    @ui.page('/')
+    def page():
+        ui.select(options=[1, 2, 3], on_change=lambda e: ui.notify(f'Value: {e.value!r}'))
+
+    await user.open('/')
+    user.find(ui.select).click()
+    user.find('2').click()
+    await user.should_see('Value: 2')
+
+
 async def test_select_from_dict(user: User) -> None:
     @ui.page('/')
     def page():
