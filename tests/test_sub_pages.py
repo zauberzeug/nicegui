@@ -971,6 +971,10 @@ async def test_percent_encoded_path_parameters(user: User):
     await user.open('/user/100%2520')
     await user.should_see('name=100%20')
 
+    user.http_client.headers['X-Forwarded-Prefix'] = '/my app'
+    await user.open('/my%20app/user/x')
+    await user.should_see('name=x')
+
 
 def test_sub_pages_with_url_fragments(screen: Screen):
     calls = {'index': 0, 'main': 0, 'targets': 0}

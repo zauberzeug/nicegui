@@ -27,11 +27,12 @@ class SubPagesRouter:
             forwarded_prefix = request.headers.get('X-Forwarded-Prefix', '')
             root = _normalize(request.scope.get('root_path', ''))
             combined = _normalize(forwarded_prefix) + _normalize(root or '')
-            path = quote(request.scope['path'])  # stays percent-encoded like a link and is decoded when matched
+            path = request.scope['path']
             for p in (combined, root):
                 if p and (path == p or path.startswith(p + '/')):
                     path = path[len(p):] or '/'
                     break
+            path = quote(path)  # stays percent-encoded like a link and is decoded when matched
             if request.url.query:
                 path += '?' + request.url.query
             # we do not use request.url.fragment because browsers do not send it to the server
