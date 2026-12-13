@@ -1,9 +1,11 @@
+import asyncio
 import atexit
 import os
 import shutil
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from selenium.webdriver.chrome.options import Options
@@ -102,6 +104,17 @@ def nicegui_driver(nicegui_chrome_options: Options) -> Generator[WebDriver, None
     driver_.quit()
 
 
+class _AsyncioWithShortSleeps:
+    """Forwards to ``asyncio``, but caps ``sleep`` at 10 ms, so uvicorn's shutdown skips most of its fixed delays."""
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(asyncio, name)
+
+    @staticmethod
+    async def sleep(delay: float, result: Any = None) -> Any:
+        return await asyncio.sleep(min(delay, 0.01), result)
+
+
 @pytest.fixture
 def screen(nicegui_reset_globals,  # noqa: F811, pylint: disable=unused-argument
            nicegui_remove_all_screenshots,  # pylint: disable=unused-argument
@@ -134,7 +147,9 @@ def screen(nicegui_reset_globals,  # noqa: F811, pylint: disable=unused-argument
                     pytest.fail(f'JavaScript console error:\n{js_error}', pytrace=False)
     finally:
         os.environ.pop('NICEGUI_SCREEN_TEST_PORT', None)
-        screen_.stop_server()
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr('uvicorn.server.asyncio', _AsyncioWithShortSleeps())
+            screen_.stop_server()
         shutil.rmtree(DOWNLOAD_DIR, ignore_errors=True)
 
 
