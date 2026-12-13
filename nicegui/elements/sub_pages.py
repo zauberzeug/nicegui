@@ -2,7 +2,7 @@ import asyncio
 import re
 from collections.abc import Callable
 from typing import Any, Self
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from starlette.datastructures import QueryParams
 
@@ -144,9 +144,10 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
 
     def _find_matching_path(self) -> RouteMatch | None:
         url = urlsplit(self._router.current_path)
-        if self._root_path and url.path != self._root_path and not url.path.startswith(self._root_path + '/'):
+        url_path = unquote(url.path)  # like the server, match the decoded path so that "John%20Doe" becomes "John Doe"
+        if self._root_path and url_path != self._root_path and not url_path.startswith(self._root_path + '/'):
             return None  # paths outside our root_path are not ours to handle (see #6385)
-        relative_path = '/' + url.path[len(self._root_path):].strip('/')
+        relative_path = '/' + url_path[len(self._root_path):].strip('/')
         query_params = QueryParams(url.query)
         segments = relative_path.split('/')
         while segments:

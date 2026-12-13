@@ -952,6 +952,26 @@ async def test_string_annotations(user: User):
     await user.should_see('tag:x')
 
 
+async def test_percent_encoded_path_parameters(user: User):
+    def home():
+        ui.link('Encoded link', '/user/John%20Doe')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/': home, '/user/{name}': lambda name: ui.label(f'name={name}')})
+
+    await user.open('/')
+    user.find('Encoded link').click()
+    await user.should_see('name=John Doe')
+
+    await user.open('/user/a%3Fb%23c')
+    await user.should_see('name=a?b#c')
+
+    await user.open('/user/100%2520')
+    await user.should_see('name=100%20')
+
+
 def test_sub_pages_with_url_fragments(screen: Screen):
     calls = {'index': 0, 'main': 0, 'targets': 0}
 

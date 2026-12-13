@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import Request
 from starlette.routing import Match
@@ -27,7 +27,7 @@ class SubPagesRouter:
             forwarded_prefix = request.headers.get('X-Forwarded-Prefix', '')
             root = _normalize(request.scope.get('root_path', ''))
             combined = _normalize(forwarded_prefix) + _normalize(root or '')
-            path = request.url.path
+            path = quote(request.scope['path'])  # stays percent-encoded like a link and is decoded when matched
             for p in (combined, root):
                 if p and (path == p or path.startswith(p + '/')):
                     path = path[len(p):] or '/'
