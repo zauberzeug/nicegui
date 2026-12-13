@@ -302,7 +302,7 @@ def _is_bindable_property(obj: Any, name: tuple[str, ...]) -> bool:
     if len(name) != 1:
         return False
     attribute = next((vars(cls)[name[0]] for cls in type(obj).__mro__ if name[0] in vars(cls)), None)
-    return isinstance(attribute, BindableProperty) and '___' + name[0] in getattr(obj, '__dict__', {})
+    return isinstance(attribute, BindableProperty) and (attribute._attribute_name in getattr(obj, '__dict__', {}) or attribute._attribute_name  == name[0])
 
 
 def _discard_binding_key_from_object_index(obj_id: int, binding_key: BindingKey) -> None:
