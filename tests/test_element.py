@@ -112,6 +112,7 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     ('mask=[0-9]+', {'mask': '[0-9]+'}),
     ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),
     (':x=[[1, 2]', {':x': '[[1, 2]'}),
+    ('label={{name}} a=[[x]]', {'label': '{{name}}', 'a': '[[x]]'}),
 ])
 def test_props_parsing(value: str | None, expected: dict[str, str]):
     assert Props.parse(value) == expected

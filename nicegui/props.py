@@ -186,9 +186,12 @@ class Props(ObservableDict[str, Any], Generic[T]):
 
             start = match.end('key') + 1  # the value starts behind the "="
             if text.startswith(('=[', '={'), start - 1) and (bracketed := _parse_bracketed(text, start)):
-                tree, position = bracketed  # the pattern ends a list or dict at its first closing bracket
-                props[key] = _literal(key, tree, text[start:position])
-                continue
+                tree, end = bracketed  # the pattern ends a list or dict at its first closing bracket
+                try:
+                    props[key], position = _literal(key, tree, text[start:end]), end
+                    continue
+                except ValueError:
+                    pass  # not a literal, like `label={{name}}`: keep the value the pattern found
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
