@@ -134,16 +134,19 @@ class Table(FilterElement, component='table.js'):
         return super()._to_dict()
 
     def _render_markdown(self) -> str:
+        def to_cell(value: Any) -> str:
+            return '<br>'.join(str(value).splitlines()).replace('|', '\\|')
+
         lines = []
         if title := self._props.get('title'):
             lines.append(f'**{title}**')
             lines.append('')
         if columns := self._props.get('columns', []):
-            headers = [col.get('label', col.get('name', '')).replace('|', '\\|') for col in columns]
+            headers = [to_cell(col.get('label', col.get('name', ''))) for col in columns]
             lines.append('| ' + ' | '.join(headers) + ' |')
             lines.append('| ' + ' | '.join('---' for _ in columns) + ' |')
             for row in self._props.get('rows', []):
-                cells = [str(row.get(col.get('field', col.get('name', '')), '')).replace('|', '\\|') for col in columns]
+                cells = [to_cell(row.get(col.get('field', col.get('name', '')), '')) for col in columns]
                 lines.append('| ' + ' | '.join(cells) + ' |')
         return '\n'.join(lines)
 
