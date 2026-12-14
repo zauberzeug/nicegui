@@ -107,6 +107,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         if self.multiple:
             if e.args is None:
                 value = []
+                self._typed_keys = {}
             else:
                 selected_keys = [self._values[arg['value']] for arg in e.args if isinstance(arg, dict)]
                 typed_keys: dict[str, Any] = {}
@@ -140,7 +141,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             self._forget_client_value()  # the client shows the typed text and the old options
             self.update()
         else:
-            self._client_value = e.args  # what the client shows, with labels that may be outdated
+            # what the client shows, with labels that may be outdated; it shows an empty list after clearing
+            self._client_value = [] if self.multiple and e.args is None else e.args
             if self._props[self.VALUE_PROP] != self._client_value:
                 self.update()  # a change handler replaced the value the client sent, or its options were outdated
 
