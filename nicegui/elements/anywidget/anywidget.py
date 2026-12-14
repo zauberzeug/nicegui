@@ -77,9 +77,11 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
         """
         self._widget = widget
         if not isinstance(self._widget.comm, WidgetComm):
-            self._widget.comm.close()
+            if self._widget.comm is not None:
+                self._widget.comm.close()
             self._widget.comm = WidgetComm()
-        self._widget.comm.add_element(self)
+        self._comm: WidgetComm = self._widget.comm
+        self._comm.add_element(self)
 
         self._traits = widget.traits(sync=True)
         super().__init__(value=widget.get_state(self._traits), throttle=throttle)
@@ -103,7 +105,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
 
     def _handle_delete(self) -> None:
         self._widget.unobserve(self._observe_change, self._traits)
-        self._widget.comm.remove_element(self)
+        self._comm.remove_element(self)
         super()._handle_delete()
 
     def _handle_value_change(self, value: Any) -> None:
@@ -119,7 +121,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
             self._state_lock = None
 
     def _handle_custom_msg(self, event: GenericEventArguments):
-        self._widget.comm.handle_msg({'content': {'data': {'method': 'custom', 'content': event.args}}, 'buffers': []})
+        self._comm.handle_msg({'content': {'data': {'method': 'custom', 'content': event.args}}, 'buffers': []})
 
 
 def _get_attribute(obj: object, name: str) -> str:

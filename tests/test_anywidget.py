@@ -208,3 +208,24 @@ def test_custom_message_multiple_elements(screen: Screen):
     screen.click('Send custom')
     assert screen.find_element(widget_1).text == 'custom: Hi!'
     assert screen.find_element(widget_2).text == 'custom: Hi!'
+
+
+def test_anywidget_closed_widget(screen: Screen):
+    class Widget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = `anywidget!`;
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+
+    @ui.page('/')
+    def page():
+        w = Widget()
+        w.close()
+        ui.anywidget(w)
+
+    screen.open('/')
+    screen.should_contain('anywidget!')
