@@ -52,7 +52,7 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
-BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"''')
+BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"|`(\\.|[^`\\])*`''')
 
 
 def _find_closing_bracket(text: str, start: int) -> int | None:
