@@ -113,6 +113,7 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),
     (':x=[[1, 2]', {':x': '[[1, 2]'}),
     ('label={{name}} a=[[x]]', {'label': '{{name}}', 'a': '[[x]]'}),
+    ('label={{1}} :x={{}}', {'label': '{{1}}', ':x': '{{}}'}),
 ])
 def test_props_parsing(value: str | None, expected: dict[str, str]):
     assert Props.parse(value) == expected
@@ -122,6 +123,7 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
     'x={"a": null}',
     'x={"a": {"b": null}} dense',
     'x=[[1, a], 2]',
+    'x={[1]: 2}',
 ])
 def test_props_parsing_rejects_non_literals(value: str):
     with pytest.raises(ValueError, match="Value of prop 'x' is not a Python literal"):

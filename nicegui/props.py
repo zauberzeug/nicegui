@@ -75,7 +75,7 @@ def _literal(key: str, value: str | ast.Expression, raw: str) -> Any:
     """Evaluate a prop value as a Python literal."""
     try:
         return ast.literal_eval(value)
-    except (ValueError, SyntaxError) as e:
+    except (ValueError, SyntaxError, TypeError) as e:
         if key.startswith(':'):
             return raw  # Vue bindings may be JS rather than Python literals (#6493)
         raise ValueError(f'Value of prop {key!r} is not a Python literal: {raw}') from e
