@@ -107,6 +107,7 @@ class UserInteraction(Generic[T]):
                 if target_value is not _NOT_FOUND:  # a click next to the options keeps the value
                     is_clearing = isinstance(element, ui.toggle) and element.props.get('clearable', False)
                     element.value = None if is_clearing and element.value == target_value else target_value
+                self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.tab):
                 element.tabs.value = element.props['name']
