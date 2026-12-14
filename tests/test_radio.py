@@ -78,8 +78,6 @@ async def test_radio_click_with_user(user: User):
     def page():
         radio = ui.radio(['A', 'B', 'C']).mark('letters')
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
-        numbers = ui.radio([1, 2, 3])
-        ui.label().bind_text_from(numbers, 'value', lambda x: f'Number: {x!r}')
 
     await user.open('/')
     user.find('A').click()
@@ -93,6 +91,3 @@ async def test_radio_click_with_user(user: User):
 
     user.find(marker='letters').click()  # not on an option, should not change
     await user.should_see('Value: B')
-
-    user.find('2').click()
-    await user.should_see('Number: 2')

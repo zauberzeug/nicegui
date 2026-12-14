@@ -1,5 +1,5 @@
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_adding_toggle_options(screen: Screen):
@@ -57,3 +57,25 @@ def test_clearable_toggle(screen: Screen):
 
     screen.click('A')
     screen.should_contain('value = None')
+
+
+async def test_toggle_click_with_user(user: User):
+    @ui.page('/')
+    def page():
+        toggle = ui.toggle(['A', 'B', 'C'])
+        ui.label().bind_text_from(toggle, 'value', lambda v: f'value = {v}')
+        clearable = ui.toggle(['X', 'Y', 'Z'], clearable=True)
+        ui.label().bind_text_from(clearable, 'value', lambda v: f'clearable = {v}')
+
+    await user.open('/')
+    user.find('A').click()
+    await user.should_see('value = A')
+
+    user.find('A').click()  # already selected, should not change
+    await user.should_see('value = A')
+
+    user.find('X').click()
+    await user.should_see('clearable = X')
+
+    user.find('X').click()
+    await user.should_see('clearable = None')

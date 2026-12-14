@@ -102,10 +102,11 @@ class UserInteraction(Generic[T]):
                     element._is_showing_popup = True  # pylint: disable=protected-access
                     self._dispatch_event(element, 'click')
 
-            elif isinstance(element, ui.radio):
+            elif isinstance(element, (ui.radio, ui.toggle)):
                 target_value = self._find_option(element)
                 if target_value is not _NOT_FOUND:  # a click next to the options keeps the value
-                    element.value = target_value
+                    is_clearing = isinstance(element, ui.toggle) and element.props.get('clearable', False)
+                    element.value = None if is_clearing and element.value == target_value else target_value
 
             elif isinstance(element, ui.tab):
                 element.tabs.value = element.props['name']
@@ -151,7 +152,7 @@ class UserInteraction(Generic[T]):
 
         return self
 
-    def _find_option(self, element: ui.select | ui.radio) -> Any:
+    def _find_option(self, element: ui.select | ui.radio | ui.toggle) -> Any:
         """Return the value of the option whose label, as ``find`` reads it, is the clicked text."""
         values, labels = element._values, element._labels  # pylint: disable=protected-access
         return next((v for v, label in zip(values, labels, strict=True) if str(label) == self.target), _NOT_FOUND)
