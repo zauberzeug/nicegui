@@ -88,3 +88,6 @@ async def test_radio_click_with_user(user: User):
 
     user.find('B').click()  # already selected, should not change
     await user.should_see('Value: B')
+
+    user.find(ui.radio).click()  # on the radio itself, not on an option: should not change
+    await user.should_see('Value: B')

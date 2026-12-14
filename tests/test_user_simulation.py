@@ -495,6 +495,26 @@ async def test_select(user: User) -> None:
     await user.should_not_see('C')
 
 
+@pytest.mark.parametrize('kind', [ui.select, ui.radio, ui.toggle])
+@pytest.mark.parametrize('options, label, value', [
+    (['A', 'B'], 'B', 'B'),
+    ([1, 2], '2', 2),
+    ({'a': 'A', 'b': 'B'}, 'B', 'b'),
+    ({'a': 1, 'b': 2}, '2', 'b'),
+])
+async def test_choosing_option_by_label(user: User, kind: type, options: list | dict, label: str, value: Any) -> None:
+    @ui.page('/')
+    def page():
+        element = kind(options)
+        ui.label().bind_text_from(element, 'value', lambda x: f'Value: {x!r}')
+
+    await user.open('/')
+    if kind is ui.select:
+        user.find(ui.select).click()
+    user.find(label).click()
+    await user.should_see(f'Value: {value!r}')
+
+
 async def test_select_from_dict(user: User) -> None:
     @ui.page('/')
     def page():
