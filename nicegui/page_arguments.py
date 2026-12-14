@@ -54,7 +54,7 @@ class PageArguments:
     Automatically injected into sub-page builder functions when the parameter is annotated with ``PageArguments``.
     """
     path: str
-    '''Matched sub-path, relative to this ``ui.sub_pages`` element (e.g., "/user/123").'''
+    '''Matched sub-path, relative to this ``ui.sub_pages`` element and percent-decoded (e.g., "/user/John Doe").'''
     frame: SubPages
     '''Reference to the ``ui.sub_pages`` element currently executing this page.'''
     path_parameters: dict[str, str]

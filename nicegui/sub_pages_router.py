@@ -33,8 +33,10 @@ class SubPagesRouter:
                     path = path[len(p):] or '/'
                     break
             path = quote(path)  # stays percent-encoded like a link and is decoded when matched
-            if request.url.query:
-                path += '?' + request.url.query
+            # not request.url.query, which Starlette < 1.9 gets wrong for a path containing "?" or "#"
+            query = request.scope.get('query_string', b'').decode()
+            if query:
+                path += '?' + query
             # we do not use request.url.fragment because browsers do not send it to the server
             self.current_path = path
         else:
@@ -47,6 +49,7 @@ class SubPagesRouter:
         """Register a callback to be invoked when the path changes.
 
         :param handler: callback function that receives the new path as its argument
+            (percent-encoded as in the URL, e.g. "/user/John%20Doe")
         """
         self._path_changed_handlers.append(handler)
 
