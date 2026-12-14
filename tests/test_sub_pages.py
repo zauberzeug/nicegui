@@ -952,6 +952,37 @@ async def test_string_annotations(user: User):
     await user.should_see('tag:x')
 
 
+@pytest.mark.parametrize('open_with', ['url', 'link', 'navigate_to', 'prefixed_url'])
+@pytest.mark.parametrize('path, name, query', [
+    ('/user/John%20Doe', 'John Doe', ''),
+    ('/user/J%C3%BCrgen', 'Jürgen', ''),
+    ('/user/a%3Fb%23c?x=1', 'a?b#c', 'x=1'),
+    ('/user/100%2520', '100%20', ''),
+    ('/user/a:b@c+d', 'a:b@c+d', ''),
+])
+async def test_percent_encoded_path_parameters(user: User, open_with: str, path: str, name: str, query: str):
+    def user_page(args: PageArguments):
+        current_path = ui.context.client.sub_pages_router.current_path
+        ui.label(f'name={args.path_parameters["name"]}, query={args.query_parameters}, current_path={current_path}')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.link('Link', path)
+        ui.button('Button', on_click=lambda: ui.navigate.to(path))
+        ui.sub_pages({'/': lambda: None, '/user/{name}': user_page})
+
+    if open_with == 'url':
+        await user.open(path)
+    elif open_with == 'prefixed_url':
+        user.http_client.headers['X-Forwarded-Prefix'] = '/my app'
+        await user.open('/my%20app' + path)
+    else:
+        await user.open('/')
+        user.find('Link' if open_with == 'link' else 'Button').click()
+    await user.should_see(f'name={name}, query={query}, current_path={path}')
+
+
 def test_sub_pages_with_url_fragments(screen: Screen):
     calls = {'index': 0, 'main': 0, 'targets': 0}
 
