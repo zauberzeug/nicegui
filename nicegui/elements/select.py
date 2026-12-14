@@ -119,7 +119,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                 for arg in e.args:
                     if isinstance(arg, dict):
                         args.append(self._values[arg['value']])
-                    elif arg in self._typed_keys and self._typed_keys[arg] not in selected_keys:
+                    elif (arg in self._typed_keys and self._typed_keys[arg] in self._values
+                          and self._typed_keys[arg] not in selected_keys):
                         # the client still shows the text it typed, because the server's answer is on its way
                         typed_keys[arg] = self._typed_keys[arg]
                         args.append(typed_keys[arg])

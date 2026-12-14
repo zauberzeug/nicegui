@@ -225,6 +225,12 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
             enter('B' if option_dict else 'b')  # toggles by label
             screen.should_contain("value = ['a']" if multiple else 'value = None')
             screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
+            b = 'B' if option_dict else 'b'
+            enter(b)  # typing a removed option again adds and selects it
+            screen.should_contain(f"value = ['a', '{b}']" if multiple else f'value = {b}')
+            enter(b)
+            screen.should_contain("value = ['a']" if multiple else 'value = None')
+            screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
             enter('a')  # toggles by key, too
             screen.should_contain('value = []' if multiple else 'value = None')
             screen.should_contain("options = {'c': 'C'}" if option_dict else "options = ['c']")
