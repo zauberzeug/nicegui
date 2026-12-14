@@ -185,7 +185,7 @@ class ValueElement(Element, Generic[ValueT]):
 
     def _to_dict(self) -> dict[str, Any]:
         dict_ = super()._to_dict()
-        if self._props.get(self.VALUE_PROP) == self._client_value:
+        if self._props.get(self.VALUE_PROP) == self._client_value and not self.is_ignoring_events:
             dict_['preserved_props'] = [self.VALUE_PROP]
         else:
             self._client_value = _NO_CLIENT_VALUE  # the client is about to show the new value

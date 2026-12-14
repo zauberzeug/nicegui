@@ -104,6 +104,21 @@ def test_multi_select(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
+def test_click_while_disabling(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Alice', 'Bob'], multiple=True, on_change=lambda e: e.sender.disable()).props('use-chips')
+        ui.label().bind_text_from(s, 'value', backward=str)
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.click('Alice')
+    screen.click('Bob')  # ignored by the server, which has already disabled the select
+    screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 1)
+    screen.should_contain("['Alice']")
+
+
+@pytest.mark.usefixtures('slow_updates')
 def test_click_on_renamed_option(screen: Screen):
     @ui.page('/')
     def page():
