@@ -12,6 +12,7 @@ from . import core, json
 from .context import context
 from .elements.sub_pages import SubPages
 from .functions.on import on
+from .page_arguments import PATH_SAFE_CHARACTERS
 
 if TYPE_CHECKING:
     from .client import Client
@@ -32,7 +33,8 @@ class SubPagesRouter:
                 if p and (path == p or path.startswith(p + '/')):
                     path = path[len(p):] or '/'
                     break
-            path = quote(path)  # stays percent-encoded like a link and is decoded when matched
+            # stays percent-encoded like the browser's location.pathname and is decoded when matched
+            path = quote(path, safe=PATH_SAFE_CHARACTERS)
             # not request.url.query, which Starlette < 1.9 gets wrong for a path containing "?" or "#"
             query = request.scope.get('query_string', b'').decode()
             if query:
@@ -49,7 +51,7 @@ class SubPagesRouter:
         """Register a callback to be invoked when the path changes.
 
         :param handler: callback function that receives the new path as its argument
-            (percent-encoded as in the URL, e.g. "/user/John%20Doe")
+            (as written in the URL or link, so it can contain percent-encoded characters like "/user/John%20Doe")
         """
         self._path_changed_handlers.append(handler)
 

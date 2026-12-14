@@ -962,7 +962,8 @@ async def test_string_annotations(user: User):
 ])
 async def test_percent_encoded_path_parameters(user: User, open_with: str, path: str, name: str, query: str):
     def user_page(args: PageArguments):
-        ui.label(f'name={args.path_parameters["name"]}, query={args.query_parameters}')
+        current_path = ui.context.client.sub_pages_router.current_path
+        ui.label(f'name={args.path_parameters["name"]}, query={args.query_parameters}, current_path={current_path}')
 
     @ui.page('/')
     @ui.page('/{_:path}')
@@ -979,7 +980,7 @@ async def test_percent_encoded_path_parameters(user: User, open_with: str, path:
     else:
         await user.open('/')
         user.find('Link' if open_with == 'link' else 'Button').click()
-    await user.should_see(f'name={name}, query={query}')
+    await user.should_see(f'name={name}, query={query}, current_path={path}')
 
 
 def test_sub_pages_with_url_fragments(screen: Screen):

@@ -6,11 +6,15 @@ import types
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Union, get_args, get_origin
+from urllib.parse import quote
 
 from starlette.datastructures import QueryParams
 
 if TYPE_CHECKING:
     from .elements.sub_pages import SubPages
+
+PATH_SAFE_CHARACTERS = "/:@!$&'()*+,;="
+'''Characters a browser leaves unencoded in a URL path, to be passed as ``safe`` to ``urllib.parse.quote``.'''
 
 
 @dataclass(kw_only=True, slots=True)
@@ -37,7 +41,7 @@ class RouteMatch:
 
         Fragments should not trigger page rebuilds, only scrolling behavior.
         """
-        url = self.path
+        url = quote(self.path, safe=PATH_SAFE_CHARACTERS)  # the matched path is percent-decoded
         if self.query_params:
             url += '?' + str(self.query_params)
         return url
