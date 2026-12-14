@@ -81,7 +81,7 @@ def test_html_columns(screen: Screen):
     screen.open('/')
     screen.should_contain('Alice')
     screen.should_not_contain('<span')
-    assert 'text-bold' in screen.find('Alice').get_attribute('class')
+    assert 'text-bold' in (screen.find('Alice').get_attribute('class') or '')
 
 
 def test_dynamic_method(screen: Screen):
@@ -96,7 +96,7 @@ def test_dynamic_method(screen: Screen):
     screen.open('/')
     trs = screen.find_all_by_class('ag-row')
     assert len(trs) == 3
-    heights = [int(tr.get_attribute('clientHeight')) for tr in trs]
+    heights = [int(tr.get_attribute('clientHeight') or 0) for tr in trs]
     assert 23 <= heights[0] <= 25
     assert 23 <= heights[1] <= 25
     assert 48 <= heights[2] <= 50
@@ -175,12 +175,14 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer'})
-            ui.aggrid.from_pandas(df)
+            pandas_df = pd.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], 42: 'answer', True: 'yes'})
+            ui.aggrid.from_pandas(pandas_df)
             ui.aggrid.from_pandas(pd.DataFrame([['Foo', 'Bar', 'Baz']], columns=['sameName', 'sameName', 'sameName_0']))
+            ui.aggrid.from_pandas(pd.DataFrame([['Corge', 'Grault']],
+                                  columns=pd.to_datetime(['2024-01-01', '2024-01-02'])))
         else:
-            df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
-            ui.aggrid.from_polars(df)
+            polars_df = pl.DataFrame({'name': ['Alice', 'Bob'], 'age': [18, 21], '42': 'answer'})
+            ui.aggrid.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Alice')
@@ -190,11 +192,16 @@ def test_create_from_dataframe(screen: Screen, df_type: str):
     screen.should_contain('42')
     screen.should_contain('answer')
     if df_type == 'pandas':
+        screen.should_contain('yes')
         screen.should_contain('Foo')
         screen.should_contain('Bar')
         screen.should_contain('Baz')
         screen.should_contain('Same Name_0')
         screen.should_not_contain('Same Name_1')
+        screen.should_contain('2024-01-02')
+        screen.should_not_contain('00:00:00')
+        screen.should_contain('Corge')
+        screen.should_contain('Grault')
 
 
 def test_create_dynamically(screen: Screen):
@@ -216,7 +223,7 @@ def test_api_method_after_creation(screen: Screen):
 
     screen.open('/')
     screen.click('Create')
-    assert screen.find_by_class('ag-row-selected')
+    screen.find_by_class('ag-row-selected')
 
 
 def test_set_module_source(screen: Screen):
@@ -252,22 +259,22 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
     @ui.page('/')
     def page():
         if df_type == 'pandas':
-            df = pd.DataFrame({
+            pandas_df = pd.DataFrame({
                 'datetime_col': [datetime(2020, 1, 1)],
                 'datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'timedelta_col': [timedelta(days=5)],
                 'complex_col': [1 + 2j],
                 'period_col': pd.Series([pd.Period('2021-01')]),
             })
-            ui.aggrid.from_pandas(df)
+            ui.aggrid.from_pandas(pandas_df)
         else:
-            df = pl.DataFrame({
+            polars_df = pl.DataFrame({
                 'datetime_col': [datetime(2020, 1, 1)],
                 'datetime_col_tz': [datetime(2020, 1, 2, tzinfo=UTC)],
                 'timedelta_col': [timedelta(days=5)],
                 'binary_col': ['hällo'.encode()],
             })
-            ui.aggrid.from_polars(df)
+            ui.aggrid.from_polars(polars_df)
 
     screen.open('/')
     screen.should_contain('Datetime_col')

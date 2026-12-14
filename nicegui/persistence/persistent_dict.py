@@ -1,9 +1,10 @@
 import abc
+from typing import Any
 
 from .. import observables
 
 
-class PersistentDict(observables.ObservableDict, abc.ABC):
+class PersistentDict(observables.ObservableDict[str, Any], abc.ABC):
 
     @abc.abstractmethod
     async def initialize(self) -> None:

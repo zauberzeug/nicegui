@@ -1,10 +1,12 @@
+from typing import Any
+
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Range(ValueElement[dict[str, float] | None], DisableableElement):
+class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElement):
 
     @resolve_defaults
     def __init__(self, *,
@@ -18,6 +20,10 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
 
         This element is based on Quasar's `QRange <https://quasar.dev/vue-components/range>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        Endpoints outside ``min`` and ``max`` are clamped to the nearest bound,
+        whether they come from the constructor, an assignment, a binding or a change of the bounds.*
+
         :param min: lower bound of the range
         :param max: upper bound of the range
         :param step: step size
@@ -25,33 +31,15 @@ class Range(ValueElement[dict[str, float] | None], DisableableElement):
         :param on_change: callback to execute when the value changes, including while dragging
             (to react only when the range is released, use ``.on('change', ...)`` instead)
         """
-        super().__init__(tag='q-range', value=value or {'min': min, 'max': max},
+        super().__init__(tag='q-range', min=min, max=max, value=value or {'min': min, 'max': max},
                          on_value_change=on_change, throttle=0.05)
-        self._props['min'] = min
-        self._props['max'] = max
         self._props['step'] = step
 
-    @property
-    def min(self) -> float:
-        """The minimum value allowed."""
-        return self._props['min']
-
-    @min.setter
-    def min(self, value: float) -> None:
-        if self._props['min'] == value:
-            return
-        self._props['min'] = value
-
-    @property
-    def max(self) -> float:
-        """The maximum value allowed."""
-        return self._props['max']
-
-    @max.setter
-    def max(self, value: float) -> None:
-        if self._props['max'] == value:
-            return
-        self._props['max'] = value
+    def _clamp(self, value: Any, lower: float, upper: float) -> Any:
+        if value is None:
+            return None
+        clamp = super()._clamp  # super() has no class cell inside a comprehension before Python 3.12
+        return {endpoint: clamp(position, lower, upper) for endpoint, position in value.items()}
 
     @property
     def step(self) -> float:

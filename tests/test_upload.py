@@ -133,12 +133,16 @@ def test_reset_upload(screen: Screen):
     screen.should_not_contain(test_path1.name)
 
 
-async def test_multi_upload_event(screen: Screen):
+@pytest.mark.parametrize('register_via_method', [False, True])
+async def test_multi_upload_event(screen: Screen, register_via_method: bool):
     results: list[events.MultiUploadEventArguments] = []
 
     @ui.page('/')
     def page():
-        ui.upload(on_multi_upload=results.append, multiple=True)
+        if register_via_method:
+            ui.upload(multiple=True).on_multi_upload(results.append)
+        else:
+            ui.upload(on_multi_upload=results.append, multiple=True)
 
     screen.open('/')
     screen.find_by_class('q-uploader__input').send_keys(f'{test_path1}\n{test_path2}')

@@ -3,7 +3,7 @@ from nicegui.testing import Screen
 
 
 def test_log(screen: Screen):
-    log = None
+    log: ui.log
 
     @ui.page('/')
     def page():
@@ -22,7 +22,7 @@ def test_log(screen: Screen):
 
 
 def test_log_with_newlines(screen: Screen):
-    log = None
+    log: ui.log
 
     @ui.page('/')
     def page():

@@ -64,12 +64,11 @@ class Upload(LabelElement, DisableableElement, component='upload.js'):
         self._props.set_optional('max-total-size', max_total_size)
         self._props.set_optional('max-files', max_files)
 
-        if multiple and on_multi_upload:
-            self._props['batch'] = True
-
         self._begin_upload_handlers = [on_begin_upload] if on_begin_upload else []
         self._upload_handlers = [on_upload] if on_upload else []
-        self._multi_upload_handlers = [on_multi_upload] if on_multi_upload else []
+        self._multi_upload_handlers: list[Handler[MultiUploadEventArguments]] = []
+        if on_multi_upload:
+            self.on_multi_upload(on_multi_upload)
 
         if on_rejected:
             self.on_rejected(on_rejected)
@@ -101,6 +100,7 @@ class Upload(LabelElement, DisableableElement, component='upload.js'):
     def on_multi_upload(self, callback: Handler[MultiUploadEventArguments]) -> Self:
         """Add a callback to be invoked when multiple files have been uploaded."""
         self._multi_upload_handlers.append(callback)
+        self._props['batch'] = True
         return self
 
     def on_rejected(self, callback: Handler[UiEventArguments]) -> Self:
@@ -126,6 +126,6 @@ async def _upload_route(client_id: str, element_id: int, request: Request) -> di
     for begin_upload_handler in upload._begin_upload_handlers:  # pylint: disable=protected-access
         handle_event(begin_upload_handler, UiEventArguments(sender=upload, client=upload.client))
     async with request.form() as form:
-        files = [await create_file_upload(cast(UploadFile, data)) for data in form.values()]
+        files = [await create_file_upload(cast(UploadFile, data)) for _, data in form.multi_items()]
     await upload.handle_uploads(files)
     return {'upload': 'success'}

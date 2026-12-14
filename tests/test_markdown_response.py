@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+import pandas as pd
 import pytest
 
 from nicegui import core, ui
@@ -110,8 +111,11 @@ async def test_table(user: User):
             {'name': 'Alice', 'age': 30},
             {'name': 'Bob', 'age': 25},
             {'name': 'a | b', 'age': 99},
+            {'name': 'two\nlines', 'age': 1},
         ],
-    ), '| Name | Age |\n| --- | --- |\n| Alice | 30 |\n| Bob | 25 |\n| a \\| b | 99 |')
+    ), '| Name | Age |\n| --- | --- |\n| Alice | 30 |\n| Bob | 25 |\n| a \\| b | 99 |\n| two<br>lines | 1 |')
+    await _assert_markdown(user, lambda: ui.table.from_pandas(pd.DataFrame([['x', 'y']])),
+                           '| 0 | 1 |\n| --- | --- |\n| x | y |')
 
 
 async def test_checkbox(user: User):

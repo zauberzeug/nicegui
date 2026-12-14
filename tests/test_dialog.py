@@ -99,7 +99,7 @@ def test_dialog_in_menu(screen: Screen):
 
 async def test_awaited_dialog_resolves_when_client_is_deleted(user: User):
     """The task awaiting a dialog must not wait forever when the client is deleted, e.g. after a disconnect."""
-    dialog = None
+    dialog: ui.dialog
     results = []
 
     @ui.page('/')
@@ -118,7 +118,6 @@ async def test_awaited_dialog_resolves_when_client_is_deleted(user: User):
     await asyncio.sleep(0.1)  # let the button handler start awaiting the dialog
     assert not results
 
-    assert isinstance(dialog, ui.dialog)
     dialog.client.delete()
     await asyncio.sleep(0.1)  # let the handler resume
     assert results == [None]  # the handler resumed with None instead of waiting forever

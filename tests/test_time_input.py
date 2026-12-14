@@ -22,7 +22,7 @@ def test_time_input(screen: Screen):
 
 
 async def test_deselecting_time(user: User):
-    time_input = None
+    time_input: ui.time_input
 
     @ui.page('/')
     def page():
@@ -30,6 +30,5 @@ async def test_deselecting_time(user: User):
         time_input = ui.time_input('Time', value='12:00')
 
     await user.open('/')
-    assert isinstance(time_input, ui.time_input)
     time_input.picker.value = None
     assert time_input.value == ''

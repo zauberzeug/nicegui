@@ -12,7 +12,9 @@ LOGO_FAVICON_PATH = Path(__file__).parent.parent / 'website' / 'static' / 'logo_
 
 
 def get_favicon_url(screen: Screen) -> str:
-    return screen.find_by_css('link[rel="shortcut icon"]').get_attribute('href')
+    href = screen.find_by_css('link[rel="shortcut icon"]').get_attribute('href')
+    assert href is not None
+    return href
 
 
 def assert_favicon(content: Path | str | bytes, url_path: str = '/favicon.ico'):

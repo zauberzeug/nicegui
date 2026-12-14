@@ -18,13 +18,13 @@ export default {
           const fromId = parseHtmlId(evt.from.id);
           const toId = parseHtmlId(evt.to.id);
           if (isNaN(fromId) || isNaN(toId)) return;
-          const fromSlot = mounted_app?.elements?.[fromId]?.slots?.default;
-          const toSlot = mounted_app?.elements?.[toId]?.slots?.default;
-          if (fromSlot && fromSlot.ids) {
+          const fromSlot = mounted_app.elements[fromId]?.slots.default;
+          const toSlot = mounted_app.elements[toId]?.slots.default;
+          if (fromSlot) {
             const itemId = fromSlot.ids.splice(evt.oldIndex, 1)[0];
             if (fromId === toId) {
               fromSlot.ids.splice(evt.newIndex, 0, itemId);
-            } else if (toSlot && toSlot.ids) {
+            } else if (toSlot) {
               toSlot.ids.splice(evt.newIndex, 0, itemId);
             }
           }

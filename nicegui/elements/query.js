@@ -1,3 +1,5 @@
+const IMPORTANT = /\s*!important$/;
+
 export default {
   mounted() {
     this.add_classes(this.classes);
@@ -12,9 +14,12 @@ export default {
       document.querySelectorAll(this.selector).forEach((e) => e.classList.remove(...classes));
     },
     add_style(style) {
-      Object.entries(style).forEach(([key, val]) =>
-        document.querySelectorAll(this.selector).forEach((e) => e.style.setProperty(key, val)),
-      );
+      Object.entries(style).forEach(([key, val]) => {
+        // setProperty ignores a value with "!important", so it is passed as the priority instead, like Vue does
+        const priority = IMPORTANT.test(val) ? "important" : "";
+        const value = val.replace(IMPORTANT, "");
+        document.querySelectorAll(this.selector).forEach((e) => e.style.setProperty(key, value, priority));
+      });
     },
     remove_style(keys) {
       keys.forEach((key) => document.querySelectorAll(this.selector).forEach((e) => e.style.removeProperty(key)));

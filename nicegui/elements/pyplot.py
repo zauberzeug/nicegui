@@ -67,7 +67,6 @@ class Pyplot(Element, default_classes='nicegui-pyplot'):
         self._convert_to_html()
         if self.close:
             plt.close(self.fig)
-        self.update()
 
     def _handle_delete(self) -> None:
         plt.close(self.fig)

@@ -54,7 +54,7 @@ def test_supported_values(screen: Screen):
     ('Ha 🙂\nha 🙂', [3, -1, 2, 0, 4, -1, 2, 0], [[], [''], [], ['']], 'Ha \nha '),
 ])
 def test_change_set(screen: Screen, doc: str, sections: list[int], inserted: list[list[str]], expected: str):
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():
@@ -66,7 +66,7 @@ def test_change_set(screen: Screen, doc: str, sections: list[int], inserted: lis
 
 
 def test_set_value_preserves_cursor(screen: Screen):
-    editor = None
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():
@@ -147,7 +147,7 @@ def test_line_tooltip_stick_to_text(screen: Screen):
 
 
 def test_line_tooltip_declared_for_a_value_sent_in_the_same_update(screen: Screen):
-    editor: ui.codemirror = None  # type: ignore[assignment]
+    editor: ui.codemirror
 
     @ui.page('/')
     def page():

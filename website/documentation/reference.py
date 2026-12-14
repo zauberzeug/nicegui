@@ -88,7 +88,7 @@ def _render_attribute(item: Attribute, *, method_section: bool) -> None:
         ui.markdown(f'**`{item.name}`**`{_generate_property_signature_description(item.obj)}`')
     docstring = inspect.getdoc(item.obj) or ''
     if item.obj is not None and docstring:
-        _render_docstring(docstring).classes('ml-8')
+        custom_restructured_text(docstring).classes('rst-param-tables ml-8')
 
 
 def _is_method_or_property(cls: type, attribute_name: str) -> bool:
@@ -142,18 +142,3 @@ def _generate_method_signature_description(method: Callable) -> str:
         return_type = inspect.formatannotation(return_annotation)
         description += f''' -> {return_type.strip("'").replace("typing.", "")}'''
     return description
-
-
-def _render_docstring(doc: str) -> custom_restructured_text:
-    doc = _remove_indentation_from_docstring(doc)
-    return custom_restructured_text(doc).classes('rst-param-tables')
-
-
-def _remove_indentation_from_docstring(text: str) -> str:
-    lines = text.splitlines()
-    if not lines:
-        return ''
-    if len(lines) == 1:
-        return lines[0]
-    indentation = min(len(line) - len(line.lstrip()) for line in lines[1:] if line.strip())
-    return lines[0] + '\n' + '\n'.join(line[indentation:] for line in lines[1:])

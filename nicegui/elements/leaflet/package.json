@@ -20,6 +20,7 @@
     "rollup-plugin-copy": "^3.5.0"
   },
   "overrides": {
+    "glob": "^14.0.6",
     "minimatch": "^11.0.1"
   }
 }

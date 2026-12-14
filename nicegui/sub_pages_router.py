@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import Request
 from starlette.routing import Match
@@ -12,6 +12,7 @@ from . import core, json
 from .context import context
 from .elements.sub_pages import SubPages
 from .functions.on import on
+from .page_arguments import PATH_SAFE_CHARACTERS
 
 if TYPE_CHECKING:
     from .client import Client
@@ -26,14 +27,18 @@ class SubPagesRouter:
         if request is not None:
             forwarded_prefix = request.headers.get('X-Forwarded-Prefix', '')
             root = _normalize(request.scope.get('root_path', ''))
-            combined = _normalize(forwarded_prefix or '') + _normalize(root or '')
-            path = request.url.path
+            combined = _normalize(forwarded_prefix) + _normalize(root or '')
+            path = request.scope['path']
             for p in (combined, root):
                 if p and (path == p or path.startswith(p + '/')):
                     path = path[len(p):] or '/'
                     break
-            if request.url.query:
-                path += '?' + request.url.query
+            # stays percent-encoded like the browser's location.pathname and is decoded when matched
+            path = quote(path, safe=PATH_SAFE_CHARACTERS)
+            # not request.url.query, which Starlette < 1.9 gets wrong for a path containing "?" or "#"
+            query = request.scope.get('query_string', b'').decode()
+            if query:
+                path += '?' + query
             # we do not use request.url.fragment because browsers do not send it to the server
             self.current_path = path
         else:
@@ -46,6 +51,7 @@ class SubPagesRouter:
         """Register a callback to be invoked when the path changes.
 
         :param handler: callback function that receives the new path as its argument
+            (as written in the URL or link, so it can contain percent-encoded characters like "/user/John%20Doe")
         """
         self._path_changed_handlers.append(handler)
 
@@ -62,7 +68,7 @@ class SubPagesRouter:
                 el._reset_match()  # pylint: disable=protected-access
         await self._handle_open(self.current_path)
 
-    async def _handle_open(self, path: str) -> bool:
+    async def _handle_open(self, path: str) -> None:
         # keep a reference to the client because _show clears the slots so that context.client does not work anymore
         client = context.client
         self.current_path = path
@@ -72,7 +78,7 @@ class SubPagesRouter:
         for child in client.layout.descendants():
             if isinstance(child, SubPages):
                 child._show()  # pylint: disable=protected-access
-        return await self._can_resolve_full_path(client)
+        await self._can_resolve_full_path(client)  # turns a remaining path of the deepest sub pages into a 404
 
     async def _handle_navigate(self, path: str) -> None:
         # keep a reference to the client because _handle_open clears the slots so that context.client does not work anymore

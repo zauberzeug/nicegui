@@ -43,7 +43,7 @@ def test_set_source_in_tab(screen: Screen):
     screen.click('B')
     screen.wait(0.5)
     screen.click('A')
-    assert screen.find_by_tag('img').get_attribute('src').endswith(URL_PATH1)
+    assert (screen.find_by_tag('img').get_attribute('src') or '').endswith(URL_PATH1)
 
 
 @pytest.mark.parametrize('cross', [True, False])
@@ -79,7 +79,7 @@ def test_replace_interactive_image(screen: Screen):
 @pytest.mark.parametrize('cross', [True, False])
 def test_mousemove_event(screen: Screen, cross: bool):
     counter = {'value': 0}
-    ii = None
+    ii: ui.interactive_image
 
     @ui.page('/')
     def page():

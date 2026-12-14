@@ -110,8 +110,8 @@ Although we liked the approach, it is too "low-level HTML" for our daily usage.
 But it inspired us to use [Vue](https://vuejs.org/) and [Quasar](https://quasar.dev/) for the frontend.
 
 We have built on top of [FastAPI](https://fastapi.tiangolo.com/),
-which itself is based on the ASGI framework [Starlette](https://www.starlette.io/)
-and the ASGI webserver [Uvicorn](https://www.uvicorn.org/)
+which itself is based on the ASGI framework [Starlette](https://starlette.dev/)
+and the ASGI webserver [Uvicorn](https://uvicorn.dev/)
 because of their great performance and ease of use.
 
 ## Sponsors

@@ -93,6 +93,8 @@ jobs:
     uses: $/.github/workflows/_docker.yml
     with:
       version: ${{ needs.extract-version.outputs.version }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}  # the value comes from the environment `docker`
 
   verify:
     needs: [extract-version, docker]

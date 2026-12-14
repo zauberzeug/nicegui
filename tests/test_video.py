@@ -23,10 +23,10 @@ def test_replace_video(screen: Screen):
         ui.button('Replace', on_click=replace)
 
     screen.open('/')
-    assert screen.find_by_tag('video').get_attribute('src').endswith(VIDEO1)
+    assert (screen.find_by_tag('video').get_attribute('src') or '').endswith(VIDEO1)
 
     screen.click('Replace')
-    screen.wait_for(lambda: screen.find_by_tag('video').get_attribute('src').endswith(VIDEO2))
+    screen.wait_for(lambda: (screen.find_by_tag('video').get_attribute('src') or '').endswith(VIDEO2))
 
 
 def test_change_source(screen: Screen):
@@ -39,7 +39,7 @@ def test_change_source(screen: Screen):
         ui.button('Change source', on_click=lambda: video.set_source(VIDEO2))
 
     screen.open('/')
-    assert screen.find_by_tag('video').get_attribute('src').endswith(VIDEO1)
+    assert (screen.find_by_tag('video').get_attribute('src') or '').endswith(VIDEO1)
 
     screen.click('Change source')
-    screen.wait_for(lambda: screen.find_by_tag('video').get_attribute('src').endswith(VIDEO2))
+    screen.wait_for(lambda: (screen.find_by_tag('video').get_attribute('src') or '').endswith(VIDEO2))

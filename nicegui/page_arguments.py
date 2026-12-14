@@ -6,30 +6,34 @@ import types
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Union, get_args, get_origin
+from urllib.parse import quote
 
 from starlette.datastructures import QueryParams
 
 if TYPE_CHECKING:
     from .elements.sub_pages import SubPages
 
+PATH_SAFE_CHARACTERS = "/:@!$&'()*+,;="
+'''Characters a browser leaves unencoded in a URL path, to be passed as ``safe`` to ``urllib.parse.quote``.'''
+
 
 @dataclass(kw_only=True, slots=True)
 class RouteMatch:
     """Contains details about a matched route including path parameters and query data."""
     path: str
-    '''The sub-path that actually matched (e.g., "/user/123").'''
+    '''The sub-path that actually matched, percent-decoded (e.g., "/user/John Doe").'''
     pattern: str
     '''The original route pattern (e.g., "/user/{id}").'''
     builder: Callable
     '''The function to call to build the page.'''
     parameters: dict[str, str]
-    '''The extracted parameters (name -> value) from the path (e.g., ``{'id': '123'}``).'''
+    '''The extracted, percent-decoded parameters (name -> value) from the path (e.g., ``{'id': '123'}``).'''
     query_params: QueryParams
     '''The query parameters from the URL.'''
     fragment: str
     '''The URL fragment (e.g., "section" from "#section").'''
     remaining_path: str = ''
-    '''The remaining path after the matched path.'''
+    '''The remaining path after the matched path, percent-decoded.'''
 
     @property
     def full_url(self) -> str:
@@ -37,7 +41,7 @@ class RouteMatch:
 
         Fragments should not trigger page rebuilds, only scrolling behavior.
         """
-        url = self.path
+        url = quote(self.path, safe=PATH_SAFE_CHARACTERS)  # the matched path is percent-decoded
         if self.query_params:
             url += '?' + str(self.query_params)
         return url
@@ -54,11 +58,11 @@ class PageArguments:
     Automatically injected into sub-page builder functions when the parameter is annotated with ``PageArguments``.
     """
     path: str
-    '''Matched sub-path, relative to this ``ui.sub_pages`` element (e.g., "/user/123").'''
+    '''Matched sub-path, relative to this ``ui.sub_pages`` element and percent-decoded (e.g., "/user/John Doe").'''
     frame: SubPages
     '''Reference to the ``ui.sub_pages`` element currently executing this page.'''
     path_parameters: dict[str, str]
-    '''Path parameters extracted from the route pattern.'''
+    '''Path parameters extracted from the route pattern, percent-decoded (e.g., ``{'name': 'John Doe'}``).'''
     query_parameters: QueryParams
     '''Query parameters from the request URL.'''
     data: dict[str, Any]
@@ -69,6 +73,7 @@ class PageArguments:
     ``path`` and ``remaining_path`` always add up to the path handled by this ``ui.sub_pages`` element,
     so the root route ``/`` leaves no leading slash while any other route keeps it
     (e.g. ``'/' + 'x/2/a'`` and ``'/sub' + '/x/2/a'``).
+    Both are percent-decoded, so pass them through ``urllib.parse.quote`` before using them in a link.
     '''
 
     @classmethod

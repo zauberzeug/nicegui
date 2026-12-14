@@ -32,8 +32,8 @@ def create() -> None:
 
         ui.markdown(t('''
             Built with [Vue](https://vuejs.org/) and [Quasar](https://quasar.dev/) on the frontend,
-            [FastAPI](https://fastapi.tiangolo.com/), [Starlette](https://www.starlette.io/),
-            and [Uvicorn](https://www.uvicorn.org/) under the hood.
+            [FastAPI](https://fastapi.tiangolo.com/), [Starlette](https://starlette.dev/),
+            and [Uvicorn](https://uvicorn.dev/) under the hood.
             [Learn more →](/documentation/section_foundations)
         ''')).classes(f'reveal self-center text-center {d.TEXT_15PX} leading-relaxed mt-10 {d.TEXT_SECONDARY}')
 

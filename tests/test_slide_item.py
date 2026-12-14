@@ -5,7 +5,7 @@ from nicegui.testing import Screen
 
 
 def test_slide_item(screen: Screen):
-    slide_item = None
+    slide_item: ui.slide_item
 
     @ui.page('/')
     def page():
@@ -30,7 +30,7 @@ def test_slide_item(screen: Screen):
 
 
 def test_slide_side(screen: Screen):
-    slide_item = None
+    slide_item: ui.slide_item
 
     @ui.page('/')
     def page():

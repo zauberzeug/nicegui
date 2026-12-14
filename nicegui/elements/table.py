@@ -134,16 +134,19 @@ class Table(FilterElement, component='table.js'):
         return super()._to_dict()
 
     def _render_markdown(self) -> str:
+        def to_cell(value: Any) -> str:
+            return '<br>'.join(str(value).splitlines()).replace('|', '\\|')
+
         lines = []
         if title := self._props.get('title'):
             lines.append(f'**{title}**')
             lines.append('')
         if columns := self._props.get('columns', []):
-            headers = [col.get('label', col.get('name', '')).replace('|', '\\|') for col in columns]
+            headers = [to_cell(col.get('label', col.get('name', ''))) for col in columns]
             lines.append('| ' + ' | '.join(headers) + ' |')
             lines.append('| ' + ' | '.join('---' for _ in columns) + ' |')
             for row in self._props.get('rows', []):
-                cells = [str(row.get(col.get('field', col.get('name', '')), '')).replace('|', '\\|') for col in columns]
+                cells = [to_cell(row.get(col.get('field', col.get('name', '')), '')) for col in columns]
                 lines.append('| ' + ' | '.join(cells) + ' |')
         return '\n'.join(lines)
 
@@ -178,6 +181,8 @@ class Table(FilterElement, component='table.js'):
         Note:
         If the DataFrame contains non-serializable columns of type ``datetime64[ns]``, ``timedelta64[ns]``, ``complex128`` or ``period[M]``,
         they will be converted to strings.
+        Column labels other than strings and numbers (e.g. timestamps from a pivot table) are converted to strings as well
+        and become the field names of the columns.
         To use a different conversion, convert the DataFrame manually before passing it to this method.
         See `issue 1698 <https://github.com/zauberzeug/nicegui/issues/1698>`_ for more information.
 
@@ -329,7 +334,12 @@ class Table(FilterElement, component='table.js'):
 
     @property
     def rows(self) -> list[dict]:
-        """List of rows."""
+        """List of rows.
+
+        Replacing or editing this list leaves the selection untouched,
+        because the rows may only be one page or a filtered part of the data.
+        Use ``update_rows`` to replace the rows and clear or keep the selection explicitly.
+        """
         return self._props['rows']
 
     @rows.setter
@@ -368,7 +378,13 @@ class Table(FilterElement, component='table.js'):
 
     @property
     def selected(self) -> list[dict]:
-        """List of selected rows."""
+        """List of selected rows.
+
+        The selection can hold rows that are not part of ``rows`` right now,
+        for example after switching to another page of a server-side paginated table
+        or after assigning a filtered subset of the rows.
+        Use ``update_rows`` if replacing the rows should clear the selection.
+        """
         return self._props['selected']
 
     @selected.setter
@@ -456,9 +472,9 @@ class Table(FilterElement, component='table.js'):
         self.remove_rows([row])
 
     def update_rows(self, rows: list[dict], *, clear_selection: bool = True) -> None:
-        """Update rows in the table.
+        """Replace the rows of the table.
 
-        :param rows: list of rows to update
+        :param rows: new list of rows
         :param clear_selection: whether to clear the selection (default: True)
         """
         self.rows[:] = rows

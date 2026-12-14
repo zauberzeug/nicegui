@@ -85,11 +85,14 @@ def test_query_remove_foreign_style_and_classes(screen: Screen):
     screen.wait_for(lambda: '255, 0, 0' not in screen.find('Banner').value_of_css_property('color'))
 
 
-def test_query_with_css_variables(screen: Screen):
+def test_query_with_special_style_values(screen: Screen):
     @ui.page('/')
     def page():
-        ui.add_body_html('<div id="element">Test</div>')
-        ui.query('#element').style('--color: red; color: var(--color)')
+        ui.add_css('#important { color: blue !important }')
+        ui.add_body_html('<div id="variable">Variable</div><div id="important">Important</div>')
+        ui.query('#variable').style('--color: red; color: var(--color)')
+        ui.query('#important').style('color: red !important')
 
     screen.open('/')
-    assert screen.find('Test').value_of_css_property('color') == 'rgba(255, 0, 0, 1)'
+    assert screen.find('Variable').value_of_css_property('color') == 'rgba(255, 0, 0, 1)'
+    assert screen.find('Important').value_of_css_property('color') == 'rgba(255, 0, 0, 1)'

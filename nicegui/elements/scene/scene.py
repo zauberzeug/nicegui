@@ -141,6 +141,45 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         self.on('dragend', self._handle_drag)
         self._props['drag-constraints'] = drag_constraints
         self._props['control-type'] = control_type
+        self._props.setdefault('zoom-enabled', True)
+        self._props.setdefault('rotate-enabled', True)
+        self._props.setdefault('pan-enabled', True)
+
+    @property
+    def zoom_enabled(self) -> bool:
+        """Whether the user can zoom the camera.
+
+        *Added in version 4.2.0*
+        """
+        return self._props['zoom-enabled']
+
+    @zoom_enabled.setter
+    def zoom_enabled(self, value: bool) -> None:
+        self._props['zoom-enabled'] = value
+
+    @property
+    def rotate_enabled(self) -> bool:
+        """Whether the user can rotate the camera.
+
+        *Added in version 4.2.0*
+        """
+        return self._props['rotate-enabled']
+
+    @rotate_enabled.setter
+    def rotate_enabled(self, value: bool) -> None:
+        self._props['rotate-enabled'] = value
+
+    @property
+    def pan_enabled(self) -> bool:
+        """Whether the user can pan the camera.
+
+        *Added in version 4.2.0*
+        """
+        return self._props['pan-enabled']
+
+    @pan_enabled.setter
+    def pan_enabled(self, value: bool) -> None:
+        self._props['pan-enabled'] = value
 
     def _handles_event_while_ignoring(self, event_type: str) -> bool:
         return event_type == 'init'
@@ -184,14 +223,14 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         return SceneCamera(type='orthographic', params={'size': size, 'near': near, 'far': far})
 
     def __enter__(self) -> Self:
-        Object3D._current_scene.set(weakref.ref(self))  # pylint: disable=protected-access
+        Object3D._current_scene.set(weakref.ref(self))
         super().__enter__()
         return self
 
     def __getattribute__(self, name: str) -> Any:
         attribute = super().__getattribute__(name)
         if isinstance(attribute, type) and issubclass(attribute, Object3D):
-            Object3D._current_scene.set(weakref.ref(self))  # pylint: disable=protected-access
+            Object3D._current_scene.set(weakref.ref(self))
         return attribute
 
     def _handle_init(self) -> None:

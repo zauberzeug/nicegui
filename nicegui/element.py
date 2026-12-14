@@ -96,32 +96,33 @@ class Element(Visibility):
         super().__init_subclass__()
         base = Path(inspect.getfile(cls)).parent
 
-        def glob_absolute_paths(file: str | Path) -> list[Path]:
+        def absolute_path(file: str | Path) -> Path:
             path = Path(file)
-            if not path.is_absolute():
-                path = base / path
+            return path if path.is_absolute() else base / path
+
+        def glob_absolute_paths(file: str | Path) -> list[Path]:
+            path = absolute_path(file)
             return sorted(path.parent.glob(path.name), key=lambda p: p.stem)
+
+        def max_mtime(paths: list[Path]) -> float | None:
+            return max((path.stat().st_mtime for path in paths), default=None)
 
         cls.component = copy(cls.component)
         cls.exposed_libraries = copy(cls.exposed_libraries)
         if component:
-            max_time = max((path.stat().st_mtime for path in glob_absolute_paths(component)), default=None)
-            for path in glob_absolute_paths(component):
+            paths = glob_absolute_paths(component)
+            max_time = max_mtime(paths)
+            for path in paths:
                 cls.component = register_vue_component(path, max_time=max_time)
         for library in dependencies:
-            max_time = max((path.stat().st_mtime for path in glob_absolute_paths(library)), default=None)
-            for path in glob_absolute_paths(library):
+            paths = glob_absolute_paths(library)
+            max_time = max_mtime(paths)
+            for path in paths:
                 cls.exposed_libraries.append(register_library(path, max_time=max_time))
         for key, esm_path in (esm or {}).items():
-            path = Path(esm_path)
-            if not path.is_absolute():
-                path = base / path
-            max_time = max((path.stat().st_mtime for path in glob_absolute_paths(path)), default=None)
-            register_esm(key, path, max_time=max_time)
+            path = absolute_path(esm_path)
+            register_esm(key, path, max_time=max_mtime(glob_absolute_paths(path)))
 
-        cls._default_props = copy(cls._default_props)
-        cls._default_classes = copy(cls._default_classes)
-        cls._default_style = copy(cls._default_style)
         cls.default_classes(default_classes)
         cls.default_style(default_style)
         cls.default_props(default_props)
@@ -355,11 +356,9 @@ class Element(Visibility):
         :param add: whitespace-delimited list of either boolean values or key=value pair to add
         :param remove: whitespace-delimited list of property keys to remove
         """
-        for key in Props.parse(remove):
-            if key in cls._default_props:
-                del cls._default_props[key]
-        for key, value in Props.parse(add).items():
-            cls._default_props[key] = value
+        removed = Props.parse(remove)
+        kept = {key: value for key, value in cls._default_props.items() if key not in removed}
+        cls._default_props = kept | Props.parse(add)
         return cls
 
     def mark(self, *markers: str) -> Self:

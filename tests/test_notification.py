@@ -13,7 +13,7 @@ def test_notification(screen: Screen):
 
 
 def test_close_button(screen: Screen):
-    b = None
+    b: ui.button
 
     @ui.page('/')
     def page():
@@ -33,8 +33,8 @@ def test_close_button(screen: Screen):
 
 
 def test_dismiss(screen: Screen):
-    n = None
-    b = None
+    n: ui.notification
+    b: ui.button
 
     @ui.page('/')
     def page():

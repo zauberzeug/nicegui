@@ -24,6 +24,7 @@ Work as a pair programmer, not a silent code generator:
   Assert observable behavior, not internals: no private attributes, no patched machinery, no fake objects mirroring the code under test.
   If you catch yourself building scaffolding to observe an internal mechanism, stop — find the user-visible effect to assert on, or skip the test and give the reason in the pull request.
   Before writing a test, read a recent one in the same file and copy its shape.
+  If an existing test already covers the element, extend it (a parametrization case or an assertion) instead of adding a new one.
   (Details in [CONTRIBUTING.md](CONTRIBUTING.md#coding-conventions).)
 
 ## Before Claiming a Task Complete
@@ -32,7 +33,7 @@ Run the project's tests and linters and review your own diff for unintended scop
 
 ```bash
 uv run pre-commit run --all-files
-uv run --isolated --python 3.11 mypy ./nicegui ./_nicegui_worker.py
+uv run --isolated --python 3.11 mypy ./nicegui ./_nicegui_worker.py ./tests
 uv run --isolated --python 3.11 pylint ./nicegui ./_nicegui_worker.py
 uv run pytest
 ```

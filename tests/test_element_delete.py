@@ -9,7 +9,8 @@ from nicegui.testing import Screen, User
 
 def test_remove_element_by_reference(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -34,7 +35,8 @@ def test_remove_element_by_reference(screen: Screen):
 
 def test_remove_element_by_index(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -59,7 +61,10 @@ def test_remove_element_by_index(screen: Screen):
 
 def test_clear(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    a = b = c = row = None
+    a: ui.label
+    b: ui.label
+    c: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -86,7 +91,11 @@ def test_clear(screen: Screen):
 
 def test_remove_parent(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    a = b = c = row = container = None
+    a: ui.label
+    b: ui.label
+    c: ui.label
+    row: ui.row
+    container: ui.element
 
     @ui.page('/')
     def page():
@@ -117,7 +126,8 @@ def test_remove_parent(screen: Screen):
 
 def test_delete_element(screen: Screen):
     texts = {'a': 'Label A', 'b': 'Label B', 'c': 'Label C'}
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -152,7 +162,8 @@ def test_on_delete(screen: Screen):
             deleted_labels.append(self.text)
             super()._handle_delete()
 
-    b = row = None
+    b: ui.label
+    row: ui.row
 
     @ui.page('/')
     def page():
@@ -199,7 +210,7 @@ def test_slot_children_cleared_on_delete(screen: Screen):
 async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, deletion_method: str):
     """Using an element or head functions after deletion is silent when the client is gone (benign reload race)
     but warns once when only the element was deleted (a user bug). See issue #6058."""
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -207,7 +218,6 @@ async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, 
         label = ui.label('hi')
 
     await user.open('/')
-    assert isinstance(label, ui.label)
     (label.client if deletion_method == 'client_delete' else label).delete()
     assert label.client.is_deleted == (deletion_method == 'client_delete')
     assert label.is_deleted
@@ -226,15 +236,16 @@ async def test_usage_after_delete(user: User, caplog: pytest.LogCaptureFixture, 
 
 
 async def test_parent_slot_error(user: User):
-    label = card = None
+    label: ui.label
 
     @ui.page('/')
     def page():
-        nonlocal label, card
-        with ui.card() as card:
+        nonlocal label
+        with ui.card():
             label = ui.label('hi').mark('my_label')
 
     await user.open('/')
+    card = next(iter(user.find(ui.card).elements))
     card.delete()
     del card  # drop the last strong reference to the card and its slots
     with pytest.raises(RuntimeError, match=r'The parent slot of Label\(id=5, markers=my_label\) has been deleted\.'):

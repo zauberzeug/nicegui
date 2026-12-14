@@ -15,11 +15,7 @@ export default {
   computed: {
     convertedOptions() {
       convertDynamicProperties(this.options, true);
-      const options = {
-        ...this.options,
-        onDismiss: () => this.$emit("dismiss"),
-      };
-      return options;
+      return { ...this.options, onDismiss: () => this.$emit("dismiss") };
     },
   },
   props: {

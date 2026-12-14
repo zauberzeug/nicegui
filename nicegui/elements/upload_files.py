@@ -86,7 +86,7 @@ class LargeFileUpload(FileUpload):
     _path: Path
 
     def __post_init__(self) -> None:
-        self._finalizer = weakref.finalize(self, _cleanup_path, self._path)
+        weakref.finalize(self, _cleanup_path, self._path)
 
     def size(self) -> int:
         return self._path.stat().st_size

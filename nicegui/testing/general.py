@@ -2,7 +2,10 @@ import contextlib
 import gc
 import sys
 import weakref
+from collections.abc import Iterator
 from copy import copy
+from os import PathLike
+from pathlib import Path
 from typing import cast
 
 from fastapi.dependencies import models as fastapi_dependency_models
@@ -14,8 +17,24 @@ from ..helpers import warnings
 from ..slot import Slot
 
 
+@contextlib.contextmanager
+def script_directory_on_sys_path(main_file: str | PathLike[str]) -> Iterator[None]:
+    """Put the script's directory at the front of ``sys.path``, as ``python main.py`` does.
+
+    ``runpy.run_path`` does not add it, so a main file importing a module next to it
+    would fail although it works from the command line.
+    """
+    directory = str(Path(main_file).resolve().parent)
+    sys.path.insert(0, directory)
+    try:
+        yield
+    finally:
+        with contextlib.suppress(ValueError):
+            sys.path.remove(directory)
+
+
 def prepare_simulation() -> None:
-    """Prepare the simulation by adding the run config and setting the storage secret."""
+    """Prepare the simulation by adding the run config."""
     core.app.config.add_run_config(
         reload=False,
         title='Test App',
@@ -66,7 +85,7 @@ def nicegui_reset_globals():
         t: (copy(t._default_classes), copy(t._default_style), copy(t._default_props))
         for t in cast(list[type[ui.element]], [ui.element, *_find_all_subclasses(ui.element)])
     })
-    default_markdown_extras = ui.markdown.default_extras[:]
+    default_markdown_extras = copy(ui.markdown.default_extras)
     exception_handlers = dict(app.exception_handlers)
 
     dependencies.importmap_overrides.clear()
@@ -100,6 +119,8 @@ def nicegui_reset_globals():
         app.exception_handlers = exception_handlers
 
         for func in Client.page_routes:
+            if func.__module__ == '__main__':
+                continue  # pages of a main file; runpy has already restored the interpreter's own `__main__`
             if not func.__module__.startswith('tests.'):
                 parts = func.__module__.split('.')
                 for i in range(len(parts)):

@@ -77,19 +77,17 @@ class Leaflet(CancelableWaitElement, component='leaflet.js', esm={'nicegui-leafl
             options={'attribution': '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'},
         )
 
-        self._send_update_on_value_change = True
-
     def _handles_event_while_ignoring(self, event_type: str) -> bool:
         return event_type == 'init'
 
     def __enter__(self) -> Self:
-        Layer._current_leaflet.set(weakref.ref(self))  # pylint: disable=protected-access
+        Layer._current_leaflet.set(weakref.ref(self))
         return super().__enter__()
 
     def __getattribute__(self, name: str) -> Any:
         attribute = super().__getattribute__(name)
         if isinstance(attribute, type) and issubclass(attribute, Layer):
-            Layer._current_leaflet.set(weakref.ref(self))  # pylint: disable=protected-access
+            Layer._current_leaflet.set(weakref.ref(self))
         return attribute
 
     def _handle_init(self) -> None:
@@ -107,10 +105,8 @@ class Leaflet(CancelableWaitElement, component='leaflet.js', esm={'nicegui-leafl
         await self._wait_for(self._initialized_event)
 
     def _handle_move_or_zoom_end(self, e: GenericEventArguments) -> None:
-        self._send_update_on_value_change = False
         self.center = self._client_center = e.args['center']
         self.zoom = self._client_zoom = e.args['zoom']
-        self._send_update_on_value_change = True
 
     def run_method(self, name: str, *args: Any, timeout: float = 1) -> AwaitableResponse:
         if not self.is_initialized:
@@ -175,9 +171,6 @@ class Leaflet(CancelableWaitElement, component='leaflet.js', esm={'nicegui-leafl
         super()._handle_delete()
 
     def _to_dict(self):
-        if self._send_update_on_value_change and (
-            self._props['center'] != self._client_center or
-            self._props['zoom'] != self._client_zoom
-        ):
+        if self._props['center'] != self._client_center or self._props['zoom'] != self._client_zoom:
             self.run_map_method('setView', self._props['center'], self._props['zoom'])
         return super()._to_dict()

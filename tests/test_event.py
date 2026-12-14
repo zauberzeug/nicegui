@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import Callable
+from typing import Any
 
 import httpx2
 import pytest
@@ -8,7 +10,7 @@ from nicegui.testing import Screen, User
 
 
 async def test_event(user: User):
-    event = Event()
+    event: Event[Any] = Event()
 
     @ui.page('/')
     def page():
@@ -36,7 +38,7 @@ async def test_event_with_args(user: User):
 
 
 async def test_event_with_async_handler(user: User):
-    event = Event()
+    event: Event[Any] = Event()
 
     @ui.page('/')
     def page():
@@ -53,8 +55,8 @@ async def test_event_with_async_handler(user: User):
 
 
 async def test_event_handler_in_correct_slot(user: User):
-    event = Event()
-    card = None
+    event: Event[Any] = Event()
+    card: ui.card
 
     @ui.page('/')
     def page():
@@ -69,10 +71,10 @@ async def test_event_handler_in_correct_slot(user: User):
 
 
 async def test_exception_during_emit(user: User, caplog: pytest.LogCaptureFixture):
-    event = Event()
+    event: Event[Any] = Event()
     event.subscribe(lambda: print(1 / 0))
 
-    exceptions = []
+    exceptions: list[Exception] = []
     app.on_exception(exceptions.append)
 
     @ui.page('/')
@@ -87,7 +89,7 @@ async def test_exception_during_emit(user: User, caplog: pytest.LogCaptureFixtur
 
 
 async def test_await_emitted(user: User):
-    event = Event()
+    event: Event[Any] = Event()
     app.timer(0.1, lambda: event.emit(42))
 
     @ui.page('/')
@@ -101,7 +103,7 @@ async def test_await_emitted(user: User):
 
 
 async def test_emitted_timeout(user: User):
-    event = Event()
+    event: Event[Any] = Event()
 
     @ui.page('/')
     async def page():
@@ -118,7 +120,7 @@ async def test_emitted_timeout(user: User):
 async def test_emitted_is_cancelled_when_client_is_deleted(user: User, deleted_before_awaiting: bool):
     """The task awaiting an event must be cancelled when the client is deleted, e.g. after a disconnect,
     no matter whether the deletion happens during the await or before the handler even reaches it."""
-    event = Event()
+    event: Event[Any] = Event()
     results = []
 
     @ui.page('/')
@@ -142,9 +144,28 @@ async def test_emitted_is_cancelled_when_client_is_deleted(user: User, deleted_b
         'the awaiting task should be cancelled, not leaked'
 
 
+async def test_deleting_a_client_keeps_the_same_callback_for_other_clients(create_user: Callable[[], User]):
+    """Closing one tab must not unsubscribe other tabs that subscribed the same callable."""
+    event: Event[Any] = Event()
+    calls = []
+
+    def callback() -> None:
+        calls.append('called')
+
+    @ui.page('/')
+    def page():
+        event.subscribe(callback)
+
+    client = await create_user().open('/')
+    await create_user().open('/')
+    client.delete()
+    event.emit()
+    assert calls == ['called']
+
+
 def test_unsubscribe_during_emit():
     """A callback that unsubscribes during an emit must not cause the remaining callbacks to be skipped."""
-    event = Event()
+    event: Event[Any] = Event()
     results = []
 
     def one_shot() -> None:
@@ -159,7 +180,7 @@ def test_unsubscribe_during_emit():
 
 
 async def test_exception_during_call(user: User):
-    event = Event()
+    event: Event[Any] = Event()
     event.subscribe(lambda: print(1 / 0))
 
     @ui.page('/')
@@ -192,7 +213,7 @@ async def test_chaining_events(user: User):
 
 
 def test_reconnect(screen: Screen):
-    event = Event()
+    event: Event[Any] = Event()
 
     @ui.page('/')
     def page():
@@ -214,7 +235,7 @@ def test_reconnect(screen: Screen):
 
 
 async def test_event_memory_leak(screen: Screen):
-    event = Event()
+    event: Event[Any] = Event()
 
     @ui.page('/memory_leak')
     def memory_leak():

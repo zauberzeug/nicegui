@@ -8,7 +8,7 @@ def test_clipboard(screen: Screen):
         ui.button('Copy to clipboard', on_click=lambda: ui.clipboard.write('Hello, World!'))
 
         async def read_clipboard():
-            ui.notify('Clipboard: ' + await ui.clipboard.read())
+            ui.notify(f'Clipboard: {await ui.clipboard.read()}')
         ui.button('Read from clipboard', on_click=read_clipboard)
 
     screen.open('/')

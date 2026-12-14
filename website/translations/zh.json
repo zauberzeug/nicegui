@@ -7,7 +7,7 @@
     "Become a sponsor": "成为赞助者",
     "Browse through plenty of live demos.": "浏览大量在线演示。",
     "Built with NiceGUI.": "用 NiceGUI 构建。",
-    "Built with [Vue](https://vuejs.org/) and [Quasar](https://quasar.dev/) on the frontend,\n[FastAPI](https://fastapi.tiangolo.com/), [Starlette](https://www.starlette.io/),\nand [Uvicorn](https://www.uvicorn.org/) under the hood.\n[Learn more →](/documentation/section_foundations)\n": "前端基于 [Vue](https://vuejs.org/) 和 [Quasar](https://quasar.dev/)，底层由 [FastAPI](https://fastapi.tiangolo.com/)、[Starlette](https://www.starlette.io/) 和 [Uvicorn](https://www.uvicorn.org/) 驱动。[了解更多 →](/documentation/section_foundations)\n",
+    "Built with [Vue](https://vuejs.org/) and [Quasar](https://quasar.dev/) on the frontend,\n[FastAPI](https://fastapi.tiangolo.com/), [Starlette](https://starlette.dev/),\nand [Uvicorn](https://uvicorn.dev/) under the hood.\n[Learn more →](/documentation/section_foundations)\n": "前端基于 [Vue](https://vuejs.org/) 和 [Quasar](https://quasar.dev/)，底层由 [FastAPI](https://fastapi.tiangolo.com/)、[Starlette](https://starlette.dev/) 和 [Uvicorn](https://uvicorn.dev/) 驱动。[了解更多 →](/documentation/section_foundations)\n",
     "Built-in [timer](/documentation/timer) for data refresh": "内置[定时器](/documentation/timer)，轻松刷新数据",
     "Check me": "选中我",
     "Checked": "已选中",

@@ -13,7 +13,7 @@ from nicegui.testing import Screen, User
 
 
 def test_classes(screen: Screen):
-    label = None
+    label: ui.label
 
     @ui.page('/')
     def page():
@@ -21,8 +21,7 @@ def test_classes(screen: Screen):
         label = ui.label('Some label')
 
     def assert_classes(classes: str) -> None:
-        assert screen.selenium.find_element(By.XPATH,
-                                            f'//*[normalize-space(@class)="{classes}" and text()="Some label"]')
+        screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@class)="{classes}" and text()="Some label"]')
 
     screen.open('/')
     assert_classes('')
@@ -58,6 +57,11 @@ def test_classes(screen: Screen):
     ('width:12em;height:34.5em', {'width': '12em', 'height': '34.5em'}),
     ('transform: translate(120.0px, 50%)', {'transform': 'translate(120.0px, 50%)'}),
     ('box-shadow: 0 0 0.5em #1976d2', {'box-shadow': '0 0 0.5em #1976d2'}),
+    ('background-image: url(data:image/png;base64,iVBORw0KGgo=); color: red',
+     {'background-image': 'url(data:image/png;base64,iVBORw0KGgo=)', 'color': 'red'}),
+    ("font-family: 'a;b', serif", {'font-family': "'a;b', serif"}),
+    ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
+     {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected
@@ -99,21 +103,53 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     # #6493: Vue bindings keep raw text that is not a Python literal
     (':options=[true,false]', {':options': '[true,false]'}),
     (':x={"a":null}', {':x': '{"a":null}'}),
+    ('options=[[1, 2], [3, 4]]', {'options': [[1, 2], [3, 4]]}),
+    ('x={"a": {"b": 1}} dense', {'x': {'a': {'b': 1}}, 'dense': True}),
+    ('''x=["a]", "b"] y={'c': '}'}''', {'x': ['a]', 'b'], 'y': {'c': '}'}}),
+    (':x=["a] b"] dense', {':x': ['a] b'], 'dense': True}),
+    (':x={"a": {"b": null}}', {':x': '{"a": {"b": null}}'}),
+    (':rules=[v => [1, 2].includes(v) || "no"] dense', {':rules': '[v => [1, 2].includes(v) || "no"]', 'dense': True}),
+    (r':rules=[v => /[a-z\]]+/.test(v)] dense', {':rules': r'[v => /[a-z\]]+/.test(v)]', 'dense': True}),
+    (":hint=[`it's`] :options=['a', 'b'] dense", {':hint': "[`it's`]", ':options': ['a', 'b'], 'dense': True}),
+    (''':rules=[v => /"/.test(v) || 'no'] label="x" dense''',
+     {':rules': '''[v => /"/.test(v) || 'no']''', 'label': 'x', 'dense': True}),
+    # values that only start with a bracket or never close it stay raw
+    ('mask=[0-9]+', {'mask': '[0-9]+'}),
+    ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),
+    (':x=[[1, 2]', {':x': '[[1, 2]'}),
+    (':x=[a } b] dense', {':x': '[a } b]', 'dense': True}),
+    ('label={{name}} a=[[x]]', {'label': '{{name}}', 'a': '[[x]]'}),
+    ('label={{1}} :x={{}}', {'label': '{{1}}', ':x': '{{}}'}),
+    ('x=[f("]")] dense', {'x': '[f("]")]', 'dense': True}),
+    ('''pattern=[^"]+ label="x" options=["a"]''', {'pattern': '[^"]+', 'label': 'x', 'options': ['a']}),
 ])
 def test_props_parsing(value: str | None, expected: dict[str, str]):
     assert Props.parse(value) == expected
 
 
+@pytest.mark.parametrize('value', [
+    'x={"a": null}',
+    'x={"a": {"b": null}} dense',
+    'x=[[1, a], 2]',
+    'x={[1]: 2}',
+])
+def test_props_parsing_rejects_non_literals(value: str):
+    with pytest.raises(ValueError, match="Value of prop 'x' is not a Python literal"):
+        Props.parse(value)
+
+
 def test_style(screen: Screen):
-    label = None
+    label: ui.label
+    button: ui.button
 
     @ui.page('/')
     def page():
-        nonlocal label
+        nonlocal label, button
         label = ui.label('Some label')
+        button = ui.button('Some button')
 
     def assert_style(style: str) -> None:
-        assert screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
+        screen.selenium.find_element(By.XPATH, f'//*[normalize-space(@style)="{style}" and text()="Some label"]')
 
     screen.open('/')
     assert_style('')
@@ -142,9 +178,13 @@ def test_style(screen: Screen):
     label.style.update({'color': 'red'})
     assert_style('text-decoration: underline; color: red;')
 
+    # Quasar components merge the style with their own, so a semicolon in quotes must survive this as well
+    button.style("font-family: 'a;b', serif")
+    screen.selenium.find_element(By.XPATH, '//button[normalize-space(@style)=\'font-family: "a;b", serif;\']')
+
 
 def test_props(screen: Screen):
-    input_ = None
+    input_: ui.input
 
     @ui.page('/')
     def page():
@@ -153,7 +193,7 @@ def test_props(screen: Screen):
 
     def assert_props(*props: str) -> None:
         class_conditions = [f'contains(@class, "q-field--{prop}")' for prop in props]
-        assert screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]')
+        screen.selenium.find_element(By.XPATH, f'//label[{" and ".join(class_conditions)}]')
 
     screen.open('/')
     assert_props('standard')
@@ -231,7 +271,9 @@ def test_move_slots(screen: Screen):
 
 
 async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
-    card = label = other = None
+    card: ui.card
+    label: ui.label
+    other: ui.card
 
     @ui.page('/')
     def page():
@@ -254,7 +296,10 @@ async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
 
 
 async def test_move_into_descendant_is_rejected(user: User):
-    outer = inner = label = other = None
+    outer: ui.card
+    inner: ui.card
+    label: ui.label
+    other: ui.card
 
     @ui.page('/')
     def page():
@@ -270,6 +315,7 @@ async def test_move_into_descendant_is_rejected(user: User):
         outer.move(inner)
     with pytest.raises(ValueError, match='itself or one of its descendants'):
         outer.move(outer)
+    assert root is not None
     assert outer in root.children, 'a rejected move must keep the element in its original slot'
     assert list(outer.descendants()) == [inner, label]
     await user.should_see('X')
@@ -501,7 +547,7 @@ def test_no_cyclic_references_when_deleting_elements(screen: Screen):
 
 @pytest.mark.skipif(platform.python_implementation() == 'PyPy', reason='PyPy has no reference counting')
 def test_no_cyclic_references_when_deleting_clients(screen: Screen):
-    labels = weakref.WeakSet()
+    labels: weakref.WeakSet[ui.label] = weakref.WeakSet()
 
     @ui.page('/', reconnect_timeout=1.0)
     def main():

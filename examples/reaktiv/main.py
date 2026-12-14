@@ -15,7 +15,7 @@ with ui.row():
         tax = Computed(lambda: subtotal() * tax_rate() / 100)
         total = Computed(lambda: subtotal() + tax())
 
-        ui.number('Price ($)', value=price(), min=0, format='%.2f', on_change=lambda e: price.set(e.value))
+        ui.number('Price ($)', value=price(), min=0, format='%.2f', precision=2, on_change=lambda e: price.set(e.value))
         ui.number('Quantity', value=quantity(), min=1, step=1, on_change=lambda e: quantity.set(e.value))
         ui.number('Tax (%)', value=tax_rate(), min=0, max=100, on_change=lambda e: tax_rate.set(e.value))
 
@@ -54,7 +54,7 @@ with ui.row():
                 binding.bind_to(self, 'subtotal', self, 'total', lambda subtotal: self.tax + subtotal)
 
         order = Order()
-        ui.number('Price ($)', value=order.price, min=0, format='%.2f').bind_value_to(order, 'price')
+        ui.number('Price ($)', value=order.price, min=0, format='%.2f', precision=2).bind_value_to(order, 'price')
         ui.number('Quantity', value=order.quantity, min=1, step=1).bind_value_to(order, 'quantity')
         ui.number('Tax (%)', value=order.tax_rate, min=0, max=100).bind_value_to(order, 'tax_rate')
 

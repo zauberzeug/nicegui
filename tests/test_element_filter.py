@@ -27,11 +27,11 @@ async def test_find_all(user: User) -> None:
         assert elements[0].tag == 'q-page-container'
         assert elements[1].tag == 'q-page'
         assert elements[2].classes == ['nicegui-content']
-        assert elements[3].text == 'button A'  # type: ignore
-        assert elements[4].text == 'label A'  # type: ignore
+        assert elements[3].text == 'button A'  # type: ignore[attr-defined]
+        assert elements[4].text == 'label A'  # type: ignore[attr-defined]
         assert elements[5].__class__ == ui.row
-        assert elements[6].text == 'button B'  # type: ignore
-        assert elements[7].text == 'label B'  # type: ignore
+        assert elements[6].text == 'button B'  # type: ignore[attr-defined]
+        assert elements[7].text == 'label B'  # type: ignore[attr-defined]
 
     await user.open('/')
 

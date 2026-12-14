@@ -19,7 +19,7 @@ def test_fullscreen_creation(screen: Screen, require_escape_hold: bool):
 
 def test_fullscreen_methods(screen: Screen):
     values = []
-    fullscreen = None
+    fullscreen: ui.fullscreen
 
     @ui.page('/')
     def page():

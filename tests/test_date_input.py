@@ -24,7 +24,7 @@ def test_date_input(screen: Screen):
 
 @pytest.mark.parametrize('range_input', [False, True])
 async def test_date_conversion(user: User, range_input: bool):
-    date_input = None
+    date_input: ui.date_input
 
     @ui.page('/')
     def page():
@@ -42,7 +42,6 @@ async def test_date_conversion(user: User, range_input: bool):
     if range_input:
         pairs.append(('2025-01-01 - 2025-01-02', {'from': '2025-01-01', 'to': '2025-01-02'}))
 
-    assert isinstance(date_input, ui.date_input)
     for input_value, picker_value in pairs:
         date_input.value = input_value
         assert date_input.picker.value == picker_value

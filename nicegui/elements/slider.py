@@ -1,10 +1,10 @@
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Slider(ValueElement[float | None], DisableableElement):
+class Slider(BoundedValueElement[float | None, float], DisableableElement):
 
     @resolve_defaults
     def __init__(self, *,
@@ -18,6 +18,11 @@ class Slider(ValueElement[float | None], DisableableElement):
 
         This element is based on Quasar's `QSlider <https://quasar.dev/vue-components/slider>`_ component.
 
+        *Updated in version 4.2.0: The value is kept between ``min`` and ``max``.
+        A value outside the bounds is clamped,
+        whether it comes from the constructor, an assignment, a binding or a change of the bounds.
+        The bounds are available as properties ``min`` and ``max``.*
+
         :param min: lower bound of the slider
         :param max: upper bound of the slider
         :param step: step size
@@ -25,7 +30,5 @@ class Slider(ValueElement[float | None], DisableableElement):
         :param on_change: callback to execute when the value changes, including while dragging
             (to react only when the slider is released, use ``.on('change', ...)`` instead)
         """
-        super().__init__(tag='q-slider', value=value, on_value_change=on_change, throttle=0.05)
-        self._props['min'] = min
-        self._props['max'] = max
+        super().__init__(tag='q-slider', min=min, max=max, value=value, on_value_change=on_change, throttle=0.05)
         self._props['step'] = step

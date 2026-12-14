@@ -4,26 +4,57 @@ import time
 import webbrowser
 from pathlib import Path
 
-from nicegui import helpers
+import pytest
+
+from nicegui import helpers, native
 
 TEST_DIR = Path(__file__).parent
 
 
-def test_is_port_open():
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        sock.bind(('127.0.0.1', 0))  # port = 0 => the OS chooses a port for us
+@pytest.mark.parametrize('family, address', [(socket.AF_INET, '127.0.0.1'), (socket.AF_INET6, '::1')])
+def test_is_port_open(family: socket.AddressFamily, address: str):
+    with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
+        try:
+            sock.bind((address, 0))  # port = 0 => the OS chooses a port for us
+        except OSError:
+            pytest.skip(f'{address} is not available on this platform')
         sock.listen(1)
-        host, port = sock.getsockname()
+        host, port = sock.getsockname()[:2]
     assert not helpers.is_port_open(host, port), 'after closing the socket, the port should be free'
 
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        sock.bind(('127.0.0.1', port))
+    with contextlib.closing(socket.socket(family, socket.SOCK_STREAM)) as sock:
+        sock.bind((address, port))
         sock.listen(1)
         assert helpers.is_port_open(host, port), 'after opening the socket, the port should be detected'
 
 
+def test_find_open_port_binds_the_given_host():
+    with contextlib.closing(socket.socket(socket.AF_INET6, socket.SOCK_STREAM)) as sock:
+        try:
+            sock.bind(('::1', 0))
+        except OSError:
+            pytest.skip('::1 is not available on this platform')
+        sock.listen(1)
+        port = sock.getsockname()[1]
+        assert native.find_open_port(port, port, host='127.0.0.1') == port, 'the port is free on IPv4'
+        with pytest.raises(OSError):
+            native.find_open_port(port, port, host='::1')
+
+
 def test_is_port_open_on_bad_ip():
     assert not helpers.is_port_open('256.0.0.1', 0), 'should not be able to connect to a bad IP'
+
+
+@pytest.mark.parametrize('host, expected', [
+    ('0.0.0.0', '127.0.0.1'),
+    ('::', '::1'),
+    ('::0', '::1'),
+    ('127.0.0.1', '127.0.0.1'),
+    ('::1', '::1'),
+    ('localhost', 'localhost'),
+])
+def test_loopback_host(host: str, expected: str):
+    assert helpers.loopback_host(host) == expected
 
 
 def test_format_url():
@@ -107,3 +138,16 @@ def test_event_type_to_camel_case():
     assert helpers.event_type_to_camel_case('keydown.-') == 'keydown.-'
     assert helpers.event_type_to_camel_case('keydown.page-down') == 'keydown.page-down'
     assert helpers.event_type_to_camel_case('keydown.arrow-left') == 'keydown.arrow-left'
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('', ''),
+    ('\n    \n', ''),
+    ('\n    a\n      b\n\n    c\n', 'a\n  b\n\nc'),
+    ('a\n    b', 'a\n    b'),
+    ('    a\nb', '    a\nb'),
+    ('\n    1. Install it\n  Then restart', '  1. Install it\nThen restart'),
+    ('\n        return result\n    print(result)\n', '    return result\nprint(result)'),
+])
+def test_remove_indentation(text: str, expected: str):
+    assert helpers.remove_indentation(text) == expected

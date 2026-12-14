@@ -86,7 +86,7 @@ class page:
         if self._resolved_path is None and self._endpoint is not None:
             # the prefix of an included route never changes, so the path is looked up only until it is found
             self._resolved_path = next((route.path for route in core.app._iter_http_routes()  # pylint: disable=protected-access
-                                        if getattr(route, 'endpoint', None) is self._endpoint), None)
+                                        if route.endpoint is self._endpoint), None)
         return self._resolved_path or self.api_router.prefix + self._path
 
     def resolve_title(self) -> str:
@@ -128,7 +128,8 @@ class page:
         return func
 
     def _wrap(self, func: Callable[..., Any]) -> Callable[..., Any]:
-        parameters_of_decorated_func = list(inspect.signature(func).parameters.keys())
+        signature = inspect.signature(func)
+        parameters_of_decorated_func = list(signature.parameters)
 
         def check_for_late_return_value(task: asyncio.Task) -> None:
             try:
@@ -180,7 +181,7 @@ class page:
             # cleaning up the keyword args so the signature is consistent with "func" again
             dec_kwargs = {k: v for k, v in dec_kwargs.items() if k in parameters_of_decorated_func}
             with Client(self, request=request) as client:
-                if any(p.name == 'client' for p in inspect.signature(func).parameters.values()):
+                if 'client' in parameters_of_decorated_func:
                     dec_kwargs['client'] = client
                 try:
                     result = func(*dec_args, **dec_kwargs)
@@ -214,8 +215,7 @@ class page:
                         f'The page took longer than the response_timeout of {self.response_timeout} seconds to build. '
                         'Await ui.context.client.connected() before long-running setup or increase response_timeout.',
                         request)
-                if not task_wait_for_connection.done():
-                    task_wait_for_connection.cancel()
+                task_wait_for_connection.cancel()
                 if task.done():
                     if task.cancelled():
                         reason = ' because the client was deleted' if client.is_deleted \
@@ -240,9 +240,9 @@ class page:
             binding._refresh_step()  # pylint: disable=protected-access
             return client.build_response(request, client.status_code)
 
-        parameters = [p for p in inspect.signature(func).parameters.values() if p.name != 'client']
+        parameters = [p for p in signature.parameters.values() if p.name != 'client']
         # adding request as a parameter so we can pass it to the client in the decorated function
-        if 'request' not in {p.name for p in parameters}:
+        if 'request' not in parameters_of_decorated_func:
             request = inspect.Parameter('request', inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=Request)
             parameters.insert(0, request)
         decorated.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]

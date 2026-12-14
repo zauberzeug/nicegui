@@ -3,7 +3,7 @@ import os
 import ifaddr
 
 from . import core, run
-from .helpers import format_url
+from .helpers import format_url, loopback_host
 
 
 def _get_all_ips() -> list[str]:
@@ -22,7 +22,7 @@ async def collect_urls() -> None:
         return
     ips = set(await run.io_bound(_get_all_ips) if host == '0.0.0.0' else [])
     ips.discard('127.0.0.1')
-    sorted_ips = ['localhost' if host == '0.0.0.0' else host, *sorted(ips)]
+    sorted_ips = ['localhost' if loopback_host(host) != host else host, *sorted(ips)]
     urls = [format_url(protocol, ip, int(port)) for ip in sorted_ips]
     core.app.urls.update(urls)
     if len(urls) >= 2:

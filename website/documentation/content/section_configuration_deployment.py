@@ -54,7 +54,8 @@ doc.intro(run_documentation)
     This is handled by `native.find_open_port()` which scans ports 8000-8999 by default.
     This is particularly useful when packaging your app with PyInstaller, allowing multiple copies of the same executable to run simultaneously.
     In browser mode, the port defaults to 8080 and is not scanned automatically —
-    pass `port=native.find_open_port()` yourself if multiple instances should run side by side.
+    pass `port=native.find_open_port(host='0.0.0.0')` yourself if multiple instances should run side by side.
+    The `host` argument makes the probe bind the same address as the server; by default it probes `127.0.0.1`.
 
     **Storage in Native Mode:** All [storage types](/documentation/storage) work the same in native mode as in web mode.
     The storage files are saved to the path specified by the `NICEGUI_STORAGE_PATH` environment variable (defaults to ".nicegui" in the working directory).
@@ -285,8 +286,8 @@ doc.text('', '''
     For more details we recommend having a look at our [Docker example](https://github.com/zauberzeug/nicegui/tree/main/examples/docker_image).
 
     To serve your application with [HTTPS](https://fastapi.tiangolo.com/deployment/https/) encryption, you can provide SSL certificates in multiple ways.
-    For instance, you can directly provide your certificates to [Uvicorn](https://www.uvicorn.org/), which NiceGUI is based on, by passing the
-    relevant [options](https://www.uvicorn.org/#command-line-options) to `ui.run()`.
+    For instance, you can directly provide your certificates to [Uvicorn](https://uvicorn.dev/), which NiceGUI is based on, by passing the
+    relevant [options](https://uvicorn.dev/#command-line-options) to `ui.run()`.
     If both a certificate and key file are provided, the application will automatically be served over HTTPS:
 ''')
 
@@ -337,7 +338,7 @@ def pyinstaller():
             def root():
                 ui.label('Hello from PyInstaller')
 
-            ui.run(root, reload=False, port=native.find_open_port())
+            ui.run(root, reload=False, port=native.find_open_port(host='0.0.0.0'))
         ''')
         bash_window('''
             nicegui-pack --onefile --name "myapp" main.py
@@ -438,7 +439,7 @@ def nuitka():
             def root():
                 ui.label('Hello from Nuitka')
 
-            ui.run(root, reload=False, port=native.find_open_port())
+            ui.run(root, reload=False, port=native.find_open_port(host='0.0.0.0'))
         ''')
         bash_window('''
             python -m nuitka \\

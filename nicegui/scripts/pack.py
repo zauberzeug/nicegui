@@ -18,7 +18,7 @@ Use this script as a starting point to create a package for your app.
 
 Important: Make sure to run your main script with
 
-    ui.run(reload=False, port=native.find_open_port(), ...)
+    ui.run(reload=False, port=native.find_open_port(host='0.0.0.0'), ...)
 
 to disable the reload server and to automatically find an open port.
 

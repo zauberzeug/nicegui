@@ -4,15 +4,9 @@ export default {
   },
   mounted() {
     document.addEventListener("fullscreenchange", this.handleFullscreenChange);
-    document.addEventListener("mozfullscreenchange", this.handleFullscreenChange);
-    document.addEventListener("webkitfullscreenchange", this.handleFullscreenChange);
-    document.addEventListener("msfullscreenchange", this.handleFullscreenChange);
   },
   unmounted() {
     document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
-    document.removeEventListener("mozfullscreenchange", this.handleFullscreenChange);
-    document.removeEventListener("webkitfullscreenchange", this.handleFullscreenChange);
-    document.removeEventListener("msfullscreenchange", this.handleFullscreenChange);
   },
   methods: {
     handleFullscreenChange() {

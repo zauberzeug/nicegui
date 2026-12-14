@@ -1,10 +1,10 @@
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
+from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
-from .mixins.value_element import ValueElement
 
 
-class Pagination(ValueElement[int | None], DisableableElement):
+class Pagination(BoundedValueElement[int | None, int], DisableableElement):
 
     @resolve_defaults
     def __init__(self,
@@ -16,6 +16,10 @@ class Pagination(ValueElement[int | None], DisableableElement):
 
         A pagination element wrapping Quasar's `QPagination <https://quasar.dev/vue-components/pagination>`_ component.
 
+        *Updated in version 4.2.0: The value is kept inside the bounds.
+        A page outside ``min`` and ``max`` is clamped to the nearest bound,
+        whether it comes from the constructor, an assignment, a binding or a change of the bounds.*
+
         :param min: minimum page number
         :param max: maximum page number
         :param direction_links: whether to show direction links (previous/next); use ``.props('boundary-links')`` for first/last links
@@ -24,28 +28,8 @@ class Pagination(ValueElement[int | None], DisableableElement):
         """
         if value is ...:
             value = min
-        super().__init__(tag='q-pagination', value=value, on_value_change=on_change)
-        self._props['min'] = min
-        self._props['max'] = max
+        super().__init__(tag='q-pagination', min=min, max=max, value=value, on_value_change=on_change)
         self._props['direction-links'] = direction_links
-
-    @property
-    def min(self) -> int:
-        """Minimum page number"""
-        return self._props['min']
-
-    @min.setter
-    def min(self, value: int) -> None:
-        self._props['min'] = value
-
-    @property
-    def max(self) -> int:
-        """Maximum page number"""
-        return self._props['max']
-
-    @max.setter
-    def max(self, value: int) -> None:
-        self._props['max'] = value
 
     @property
     def direction_links(self) -> bool:

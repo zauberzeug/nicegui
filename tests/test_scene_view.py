@@ -1,13 +1,15 @@
 import numpy as np
 
 from nicegui import app, ui
+from nicegui.elements.scene.scene_object3d import Object3D
 from nicegui.testing import Screen
 
 from .test_helpers import TEST_DIR
 
 
 def test_create_dynamically(screen: Screen):
-    scene = scene_view = None
+    scene: ui.scene
+    scene_view: ui.scene_view | None = None
 
     @ui.page('/')
     def page():
@@ -22,11 +24,13 @@ def test_create_dynamically(screen: Screen):
     screen.open('/')
     screen.click('Create')
     screen.wait_for(lambda: scene_view is not None)
+    assert scene_view is not None
     screen.wait_for_js(f'getElement({scene_view.id}).scene == getElement({scene.id}).scene', True)
 
 
 def test_object_creation_via_context(screen: Screen):
-    scene = scene_view = None
+    scene: ui.scene
+    scene_view: ui.scene_view
 
     @ui.page('/')
     def page():
@@ -41,7 +45,8 @@ def test_object_creation_via_context(screen: Screen):
 
 
 def test_camera_move(screen: Screen):
-    scene = scene_view = None
+    scene: ui.scene
+    scene_view: ui.scene_view
 
     @ui.page('/')
     def page():
@@ -63,7 +68,8 @@ def test_camera_move(screen: Screen):
 
 def test_click_on_stl_with_untagged_children(screen: Screen):
     hits: list[str] = []
-    scene = obj = None
+    scene: ui.scene
+    obj: Object3D
 
     @ui.page('/')
     def page():

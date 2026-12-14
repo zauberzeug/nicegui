@@ -8,7 +8,7 @@ from nicegui.testing import Screen, User
 
 
 def test_refreshable(screen: Screen) -> None:
-    numbers = []
+    numbers: list[int] = []
 
     @ui.refreshable
     def number_ui() -> None:
@@ -36,7 +36,7 @@ def test_refreshable(screen: Screen) -> None:
 
 
 def test_async_refreshable(screen: Screen) -> None:
-    numbers = []
+    numbers: list[int] = []
 
     @ui.refreshable
     async def number_ui() -> None:

@@ -1,6 +1,7 @@
 import ast
 import re
 import weakref
+from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
@@ -52,10 +53,42 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
+CLOSERS = {'[': ']', '{': '}'}
+BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"|`(\\.|[^`\\])*`''')
+
+
+def _find_closing_bracket(text: str, start: int) -> int | None:
+    """Return the index behind the bracket that closes the one at ``start``, ignoring escaped brackets and those in quoted strings.
+
+    Only a value that ends there counts;
+    a value like ``[A-Z][0-9]`` or ``[0-9]+`` merely starts with a bracket and stays a string.
+    """
+    closers: list[str] = []
+    for match in BRACKET_OR_STRING.finditer(text, start):
+        if match[0] in CLOSERS:
+            closers.append(CLOSERS[match[0]])
+        elif match[0] in CLOSERS.values() and closers.pop() != match[0]:
+            return None  # a "]" closing a "{" or vice versa
+        if not closers:
+            end = match.end()
+            return end if end == len(text) or text[end].isspace() else None
+    return None
+
+
+def _literal(key: str, value: str) -> Any:
+    """Evaluate a prop value as a Python literal."""
+    try:
+        return ast.literal_eval(value)
+    except (ValueError, SyntaxError, TypeError) as e:
+        if key.startswith(':'):
+            return value  # Vue bindings may be JS rather than Python literals (#6493)
+        raise ValueError(f'Value of prop {key!r} is not a Python literal: {value}') from e
+
+
 T = TypeVar('T', bound='Element')
 
 
-class Props(ObservableDict, Generic[T]):
+class Props(ObservableDict[str, Any], Generic[T]):
     __slots__ = ('_element', '_suspend_count', '_warnings')
 
     def __init__(self, *args, element: T, **kwargs) -> None:
@@ -149,23 +182,31 @@ class Props(ObservableDict, Generic[T]):
         if not text:
             return {}
         props: dict[str, Any] = {}
-        for match in PROPS_PATTERN.finditer(text):
+        position = 0
+        while match := PROPS_PATTERN.search(text, position):
+            position = match.end()
             match_groups = match.groupdict()
             key = match_groups['key']
 
+            start = match.end('key') + 1  # the value starts behind the "="
+            if text.startswith(('=[', '={'), start - 1) and (end := _find_closing_bracket(text, start)):
+                try:  # the pattern would end a list or dict at its first closing bracket
+                    props[key], position = ast.literal_eval(text[start:end]), end
+                    continue
+                except (ValueError, SyntaxError, TypeError):
+                    token = match_groups['square'] or match_groups['curly'] or match_groups['unquoted'] or ''
+                    counts = Counter(m[0] for m in BRACKET_OR_STRING.finditer(token))  # brackets in strings don't count
+                    if counts['['] + counts['{'] != counts[']'] + counts['}']:
+                        props[key], position = _literal(key, text[start:end]), end
+                        continue
+                    # not a literal, but the pattern finds a self-contained value like `label={{name}}` or `pattern=[^"]+`:
+                    # keep it, because a stray quote may have paired with one in a later prop
+
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
-                    try:
-                        props[key] = ast.literal_eval(match_groups[group])
-                    except (ValueError, SyntaxError):
-                        if not key.startswith(':'):
-                            raise
-                        props[key] = match_groups[group]  # Vue bindings may be JS rather than Python literals (#6493)
+                    props[key] = _literal(key, match_groups[group])
                     break
             else:
-                if match_groups['unquoted'] is not None:
-                    props[key] = match_groups['unquoted']
-                else:
-                    props[key] = True
+                props[key] = match_groups['unquoted'] or True
 
         return props

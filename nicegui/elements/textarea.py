@@ -4,7 +4,7 @@ from .input import Input
 from .mixins.validation_element import ValidationDict, ValidationFunction
 
 
-class Textarea(Input, component='input.js'):
+class Textarea(Input):
 
     @resolve_defaults
     def __init__(self,

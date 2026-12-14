@@ -51,9 +51,8 @@ def create(awaitable: Awaitable[Any], *,
         if handle_exceptions:
             task.add_done_callback(_retrieve_exception)  # the exception has already been handled in-context
         if asyncio.iscoroutine(awaitable):
-            inner = awaitable
             # the task may have been cancelled before awaiting the coroutine
-            task.add_done_callback(lambda _: inner.close())
+            task.add_done_callback(lambda _: awaitable.close())
     running_tasks.add(task)
     task.add_done_callback(running_tasks.discard)
     if isinstance(awaitable, _AwaitOnShutdown):
@@ -196,9 +195,8 @@ async def teardown() -> None:
         if not tasks:
             break
         for task in tasks:
-            if task.done() or task.cancelled() or task in _await_tasks_on_shutdown:
-                continue
-            task.cancel()
+            if task not in _await_tasks_on_shutdown:
+                task.cancel()
         await asyncio.sleep(0)  # ensure the loop can cancel the tasks before it shuts down
         try:
             await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), timeout=2.0)

@@ -294,60 +294,12 @@ class Object3D:
     def _move_into_parent(self, parent: Object3D | SceneObject) -> None:
         if not isinstance(parent, Object3D):
             return
-        if isinstance(parent.parent, Object3D):
-            self._move_into_parent(parent.parent)
-        M1: list[list[float]] = [
-            [self.R[0][0], self.R[0][1], self.R[0][2], self.x],
-            [self.R[1][0], self.R[1][1], self.R[1][2], self.y],
-            [self.R[2][0], self.R[2][1], self.R[2][2], self.z],
-            [0, 0, 0, 1],
-        ]
-        M2_inv: list[list[float]] = [
-            [parent.R[0][0], parent.R[1][0], parent.R[2][0],
-             - parent.R[0][0] * parent.x
-             - parent.R[1][0] * parent.y
-             - parent.R[2][0] * parent.z],
-            [parent.R[0][1], parent.R[1][1], parent.R[2][1],
-             - parent.R[0][1] * parent.x
-             - parent.R[1][1] * parent.y
-             - parent.R[2][1] * parent.z],
-            [parent.R[0][2], parent.R[1][2], parent.R[2][2],
-             - parent.R[0][2] * parent.x
-             - parent.R[1][2] * parent.y
-             - parent.R[2][2] * parent.z],
-            [0, 0, 0, 1],
-        ]
-        M: list[list[float]] = [
-            [
-                M2_inv[0][0] * M1[0][0] + M2_inv[0][1] * M1[1][0] + M2_inv[0][2] * M1[2][0],
-                M2_inv[0][0] * M1[0][1] + M2_inv[0][1] * M1[1][1] + M2_inv[0][2] * M1[2][1],
-                M2_inv[0][0] * M1[0][2] + M2_inv[0][1] * M1[1][2] + M2_inv[0][2] * M1[2][2],
-                M2_inv[0][0] * M1[0][3] + M2_inv[0][1] * M1[1][3] + M2_inv[0][2] * M1[2][3] + M2_inv[0][3],
-            ],
-            [
-                M2_inv[1][0] * M1[0][0] + M2_inv[1][1] * M1[1][0] + M2_inv[1][2] * M1[2][0],
-                M2_inv[1][0] * M1[0][1] + M2_inv[1][1] * M1[1][1] + M2_inv[1][2] * M1[2][1],
-                M2_inv[1][0] * M1[0][2] + M2_inv[1][1] * M1[1][2] + M2_inv[1][2] * M1[2][2],
-                M2_inv[1][0] * M1[0][3] + M2_inv[1][1] * M1[1][3] + M2_inv[1][2] * M1[2][3] + M2_inv[1][3],
-            ],
-            [
-                M2_inv[2][0] * M1[0][0] + M2_inv[2][1] * M1[1][0] + M2_inv[2][2] * M1[2][0],
-                M2_inv[2][0] * M1[0][1] + M2_inv[2][1] * M1[1][1] + M2_inv[2][2] * M1[2][1],
-                M2_inv[2][0] * M1[0][2] + M2_inv[2][1] * M1[1][2] + M2_inv[2][2] * M1[2][2],
-                M2_inv[2][0] * M1[0][3] + M2_inv[2][1] * M1[1][3] + M2_inv[2][2] * M1[2][3] + M2_inv[2][3],
-            ],
-            [
-                0, 0, 0, 1,
-            ],
-        ]
-        self.x = M[0][3]
-        self.y = M[1][3]
-        self.z = M[2][3]
-        self.R = [
-            [M[0][0], M[0][1], M[0][2]],
-            [M[1][0], M[1][1], M[1][2]],
-            [M[2][0], M[2][1], M[2][2]],
-        ]
+        self._move_into_parent(parent.parent)
+        R_inv = [list(row) for row in zip(*parent.R, strict=True)]
+        t_inv = [-R_inv[i][0] * parent.x - R_inv[i][1] * parent.y - R_inv[i][2] * parent.z for i in range(3)]
+        self.x, self.y, self.z = [R_inv[i][0] * self.x + R_inv[i][1] * self.y + R_inv[i][2] * self.z + t_inv[i]
+                                  for i in range(3)]
+        self.R = self._matmul3(R_inv, self.R)
 
     def detach(self) -> None:
         """Remove the object from its parent group object.
@@ -366,51 +318,11 @@ class Object3D:
     def _move_out_of_parent(self, parent: Object3D | SceneObject) -> None:
         if not isinstance(parent, Object3D):
             return
-        M1: list[list[float]] = [
-            [self.R[0][0], self.R[0][1], self.R[0][2], self.x],
-            [self.R[1][0], self.R[1][1], self.R[1][2], self.y],
-            [self.R[2][0], self.R[2][1], self.R[2][2], self.z],
-            [0, 0, 0, 1],
-        ]
-        M2: list[list[float]] = [
-            [parent.R[0][0], parent.R[0][1], parent.R[0][2], parent.x],
-            [parent.R[1][0], parent.R[1][1], parent.R[1][2], parent.y],
-            [parent.R[2][0], parent.R[2][1], parent.R[2][2], parent.z],
-            [0, 0, 0, 1],
-        ]
-        M: list[list[float]] = [
-            [
-                M2[0][0] * M1[0][0] + M2[0][1] * M1[1][0] + M2[0][2] * M1[2][0],
-                M2[0][0] * M1[0][1] + M2[0][1] * M1[1][1] + M2[0][2] * M1[2][1],
-                M2[0][0] * M1[0][2] + M2[0][1] * M1[1][2] + M2[0][2] * M1[2][2],
-                M2[0][0] * M1[0][3] + M2[0][1] * M1[1][3] + M2[0][2] * M1[2][3] + M2[0][3],
-            ],
-            [
-                M2[1][0] * M1[0][0] + M2[1][1] * M1[1][0] + M2[1][2] * M1[2][0],
-                M2[1][0] * M1[0][1] + M2[1][1] * M1[1][1] + M2[1][2] * M1[2][1],
-                M2[1][0] * M1[0][2] + M2[1][1] * M1[1][2] + M2[1][2] * M1[2][2],
-                M2[1][0] * M1[0][3] + M2[1][1] * M1[1][3] + M2[1][2] * M1[2][3] + M2[1][3],
-            ],
-            [
-                M2[2][0] * M1[0][0] + M2[2][1] * M1[1][0] + M2[2][2] * M1[2][0],
-                M2[2][0] * M1[0][1] + M2[2][1] * M1[1][1] + M2[2][2] * M1[2][1],
-                M2[2][0] * M1[0][2] + M2[2][1] * M1[1][2] + M2[2][2] * M1[2][2],
-                M2[2][0] * M1[0][3] + M2[2][1] * M1[1][3] + M2[2][2] * M1[2][3] + M2[2][3],
-            ],
-            [
-                0, 0, 0, 1,
-            ],
-        ]
-        self.x = M[0][3]
-        self.y = M[1][3]
-        self.z = M[2][3]
-        self.R = [
-            [M[0][0], M[0][1], M[0][2]],
-            [M[1][0], M[1][1], M[1][2]],
-            [M[2][0], M[2][1], M[2][2]],
-        ]
-        if isinstance(parent.parent, Object3D):
-            self._move_out_of_parent(parent.parent)
+        R = parent.R
+        self.x, self.y, self.z = [R[i][0] * self.x + R[i][1] * self.y + R[i][2] * self.z + t
+                                  for i, t in enumerate((parent.x, parent.y, parent.z))]
+        self.R = self._matmul3(R, self.R)
+        self._move_out_of_parent(parent.parent)
 
     @property
     def children(self) -> list[Object3D]:

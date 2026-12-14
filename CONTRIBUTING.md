@@ -214,6 +214,8 @@ The conventions below cover both general Python style and NiceGUI-specific patte
     They break when the implementation changes (so they get rewritten along with it, guarding nothing) and they are hard to read for anyone who doesn't know the internals.
   - Before writing a test, read a recent one in the same file.
     The existing suite is almost entirely behavior tests, and copying a neighbouring test's shape is faster and safer than inventing a new one.
+  - Extend the nearest existing test instead of adding a new one: if it already covers the same element or contract, add a parametrization case or an assertion.
+    Write a separate test only when the setup genuinely differs.
   - Prefer the `User` fixture (fast, runs in the same async context as NiceGUI, no browser); use the `Screen` fixture only when testing browser/JavaScript interactions.
   - A regression test must fail when the fix is reverted — verify that once before trusting it.
     A test that has only ever been seen green proves nothing.
@@ -239,9 +241,9 @@ Run these from the project root:
    > [!TIP]
    > If pre-commit fails with `RuntimeError: failed to find interpreter for Builtin discover of python_spec='python3.11'`, install Python 3.11 and make sure it's available in your `PATH`.
 
-   CI additionally runs `uv run mypy ./nicegui ./_nicegui_worker.py` and `uv run pylint ./nicegui ./_nicegui_worker.py` on Python 3.11.
+   CI additionally runs `uv run mypy ./nicegui ./_nicegui_worker.py ./tests` and `uv run pylint ./nicegui ./_nicegui_worker.py` on Python 3.11.
    mypy checks against the Python version it runs on,
-   so run `uv run --isolated --python 3.11 mypy ./nicegui ./_nicegui_worker.py` to reproduce the CI result locally without touching your `.venv`.
+   so run `uv run --isolated --python 3.11 mypy ./nicegui ./_nicegui_worker.py ./tests` to reproduce the CI result locally without touching your `.venv`.
 
 2. **Run tests** with pytest:
 

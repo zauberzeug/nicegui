@@ -207,3 +207,34 @@ def bindable_dataclass():
     ui.slider(min=1, max=3).bind_value(demo, 'number')
     ui.toggle({1: 'A', 2: 'B', 3: 'C'}).bind_value(demo, 'number')
     ui.number(min=1, max=3).bind_value(demo, 'number')
+
+
+@doc.demo('Form with a file upload', '''
+    `ui.upload` has no value to bind.
+    Instead, the `on_upload` handler stores the file in the same model as the name, and `submit` reads both together.
+    With `auto_upload=True`, the upload starts as soon as a file is selected.
+''')
+def form_demo():
+    from nicegui import binding, events
+
+    @binding.bindable_dataclass
+    class FormData:
+        name: str = ''
+        attachment: ui.upload.FileUpload | None = None
+
+    data = FormData()
+    ui.input('Name').bind_value(data, 'name')
+
+    def save_attachment(e: events.UploadEventArguments) -> None:
+        data.attachment = e.file
+
+    ui.upload(label='Attachment', auto_upload=True, on_upload=save_attachment) \
+        .classes('max-w-full')
+
+    def submit() -> None:
+        if not data.name or data.attachment is None:
+            ui.notify('Enter a name and upload an attachment.')
+            return
+        ui.notify(f'Submitted for {data.name}: {data.attachment.name} ({data.attachment.size()} bytes)')
+
+    ui.button('Submit', on_click=submit)

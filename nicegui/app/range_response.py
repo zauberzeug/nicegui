@@ -20,8 +20,9 @@ MAX_CHUNK_SIZE = 8192
 def get_range_response(file: Path, request: Request, chunk_size: int) -> Response:
     """Get a Response for the given file, supporting range-requests, ETag and Last-Modified."""
     chunk_size = max(MIN_CHUNK_SIZE, min(chunk_size, MAX_CHUNK_SIZE))
-    file_size = file.stat().st_size
-    last_modified_time = datetime.fromtimestamp(file.stat().st_mtime, UTC)
+    stat = file.stat()
+    file_size = stat.st_size
+    last_modified_time = datetime.fromtimestamp(stat.st_mtime, UTC)
     start = 0
     end = file_size - 1
     status_code = 200

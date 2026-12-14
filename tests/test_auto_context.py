@@ -27,8 +27,8 @@ def test_adding_element_to_private_page(screen: Screen):
 
 
 def test_adding_elements_with_async_await(screen: Screen):
-    cardA = None
-    cardB = None
+    cardA: ui.card
+    cardB: ui.card
 
     @ui.page('/')
     def page():
@@ -119,8 +119,8 @@ def test_autoupdate_on_async_timer_callback(screen: Screen):
 
 
 def test_adding_elements_from_different_tasks(screen: Screen):
-    card1 = None
-    card2 = None
+    card1: ui.card
+    card2: ui.card
 
     @ui.page('/')
     def page():

@@ -1,5 +1,5 @@
 """
-Test our two JSON serializers (orjson, and Python's built-in json module).
+Test our two JSON serializers (meteorjson, a fork of orjson, and Python's built-in json module).
 
 Need to ensure that we get the same output regardless of the serializer used.
 """
@@ -12,15 +12,15 @@ import pytest
 
 try:
     # try to import module, only run test if succeeded
-    import orjson  # noqa: F401
+    import meteorjson  # noqa: F401
 except ImportError:
     pass
 
 
-@pytest.mark.skipif('orjson' not in sys.modules, reason='requires the orjson library.')
+@pytest.mark.skipif('meteorjson' not in sys.modules, reason='requires the meteorjson library.')
 def test_json():
-    # only run test if orjson is available to not break it on 32 bit systems
-    # or architectures where orjson is not supported.
+    # only run test if meteorjson is available to not break it on 32 bit systems
+    # or architectures where meteorjson is not supported.
 
     # pylint: disable=import-outside-toplevel
     from nicegui.json import register_type

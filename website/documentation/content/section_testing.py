@@ -34,6 +34,7 @@ doc.text('Set main file', '''
     3. Mark your test functions with the `@pytest.mark.nicegui_main_file` decorator (if you maintain multiple apps in the same codebase).
 
     The main file will automatically be used as an entry point for each integration test (`user` fixture or `screen` fixture).
+    Its directory is on `sys.path` while the test runs, as with `python main.py`, so the main file can import modules next to it.
     To load no main file, leave the option empty:
     `main_file =` in `pytest.ini` or `main_file = ""` under `[tool.pytest.ini_options]` in `pyproject.toml`.
     Then each test registers the pages it needs, for example with `@ui.page` inside the test function.
@@ -44,6 +45,7 @@ doc.text('Set main file', '''
 
     *Added in version 3.0.0*
     *Updated in version 3.1.0: Added the "nicegui_main_file" marker.*
+    *Updated in version 4.2.0: The main file's directory is on `sys.path` while the test runs.*
 ''')
 
 

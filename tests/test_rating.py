@@ -1,5 +1,7 @@
+import pytest
+
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_rating_click(screen: Screen):
@@ -18,3 +20,65 @@ def test_rating_click(screen: Screen):
 
     rating_icons[3].click()  # already selected, should unselect
     screen.should_contain('Value: 0')
+
+
+@pytest.mark.parametrize('entry_point', ['constructor', 'assignment', 'binding'])
+@pytest.mark.parametrize('value, expected', [
+    (-1, 0),  # below the lowest rating
+    (10, 5),  # above the number of icons
+    (3, 3),  # inside the range
+    (2.5, 2.5),  # half ratings are allowed
+    (None, None),  # QRating allows no rating at all
+])
+async def test_value_is_clamped(user: User, entry_point: str, value: float | None, expected: float | None):
+    rating: ui.rating
+
+    @ui.page('/')
+    def page():
+        nonlocal rating
+        rating = ui.rating(value=value if entry_point == 'constructor' else None, max=5)
+
+    await user.open('/')
+    if entry_point == 'assignment':
+        rating.value = value
+    elif entry_point == 'binding':
+        rating.bind_value_from({'value': value}, 'value')
+    assert rating.value == expected
+    assert type(rating.value) is type(expected), 'clamping to an integer bound keeps the value an integer'
+
+
+async def test_change_events_report_only_clamped_values(user: User):
+    rating: ui.rating
+    changes: list[tuple[float | None, float | None]] = []
+
+    @ui.page('/')
+    def page():
+        nonlocal rating
+        rating = ui.rating(value=10, max=5, on_change=lambda e: changes.append((e.previous_value, e.value)))
+
+    await user.open('/')
+    assert changes == [], 'clamping the initial rating is not a change'
+    rating.value = 2
+    assert changes == [(5, 2)]
+    rating.max = 1
+    assert changes == [(5, 2), (2, 1)], 'shrinking the maximum clamps the rating and reports the previous one'
+    assert rating.min == 0, 'a rating has no lower bound other than 0'
+    with pytest.raises(AttributeError):
+        rating.min = 1  # type: ignore[misc]
+
+
+@pytest.mark.parametrize('default_props, kwargs, expected', [
+    ('max=3', {'value': 10}, 3),  # a string bound
+    ('model-value=10', {'max': 5}, 5),  # a string value
+])
+async def test_strings_from_default_props_are_converted(user: User, default_props: str, kwargs: dict, expected: int):
+    rating: ui.rating
+
+    @ui.page('/')
+    def page():
+        nonlocal rating
+        ui.rating.default_props(default_props)  # unquoted numbers in props arrive as strings
+        rating = ui.rating(**kwargs)
+
+    await user.open('/')
+    assert rating.value == expected

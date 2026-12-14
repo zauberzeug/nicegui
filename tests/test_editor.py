@@ -5,7 +5,7 @@ from nicegui.testing import Screen
 
 
 def test_editor(screen: Screen):
-    editor = None
+    editor: ui.editor
 
     @ui.page('/')
     def page():
@@ -21,7 +21,7 @@ def test_editor(screen: Screen):
 
 def test_setting_value_twice(screen: Screen):
     # https://github.com/zauberzeug/nicegui/issues/3217
-    editor = None
+    editor: ui.editor
 
     @ui.page('/')
     def page():

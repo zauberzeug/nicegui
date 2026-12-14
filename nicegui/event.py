@@ -99,8 +99,11 @@ class Event(Generic[P]):
             raise RuntimeError('Calling `subscribe` with `unsubscribe_on_delete=True` outside of a UI context '
                                'is not supported.')
         if client is not None and unsubscribe_on_delete is not False and not core.is_script_mode_preflight():
-            client.on_delete(lambda: self.unsubscribe(callback))
+            client.on_delete(lambda: self._unsubscribe_callback(callback_))
         self.callbacks.append(callback_)
+
+    def _unsubscribe_callback(self, callback: Callback[P]) -> None:
+        self.callbacks[:] = [c for c in self.callbacks if c is not callback]
 
     def unsubscribe(self, callback: Callable[P, Any] | Callable[[], Any]) -> None:
         """Unsubscribe a callback from the event.

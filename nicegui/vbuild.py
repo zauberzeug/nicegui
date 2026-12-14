@@ -23,7 +23,7 @@ class VBuild:
         self.script = parser.script or ''
 
 
-class VueParser(HTMLParser):  # pylint: disable=abstract-method  # pylint assumes there is an abstract ``error`` method
+class VueParser(HTMLParser):
 
     def __init__(self, filepath: Path):
         HTMLParser.__init__(self)

@@ -166,11 +166,8 @@
   margin: 0.5rem 0;
 }
 .nicegui-editor .q-editor__content th,
-.nicegui-markdown th {
-  padding: 0.5rem;
-  border: 1px solid #8884;
-}
 .nicegui-editor .q-editor__content td,
+.nicegui-markdown th,
 .nicegui-markdown td {
   padding: 0.5rem;
   border: 1px solid #8884;
@@ -188,7 +185,6 @@
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
   clip-path: inset(50%);
   white-space: nowrap;
 }
@@ -199,7 +195,6 @@
   width: auto;
   height: auto;
   overflow: visible;
-  clip: auto;
   clip-path: none;
   white-space: normal;
   padding: 0.5rem 1rem;
@@ -266,10 +261,6 @@
 }
 .nicegui-log .q-scrollarea__content > :last-child {
   scroll-snap-align: end;
-}
-h6.q-timeline__title {
-  font-size: 1.25rem;
-  font-weight: 500;
 }
 .nicegui-code {
   position: relative;
