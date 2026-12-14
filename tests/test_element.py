@@ -111,6 +111,8 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     (':rules=[v => [1, 2].includes(v) || "no"] dense', {':rules': '[v => [1, 2].includes(v) || "no"]', 'dense': True}),
     (r':rules=[v => /[a-z\]]+/.test(v)] dense', {':rules': r'[v => /[a-z\]]+/.test(v)]', 'dense': True}),
     (":hint=[`it's`] :options=['a', 'b'] dense", {':hint': "[`it's`]", ':options': ['a', 'b'], 'dense': True}),
+    (''':rules=[v => /"/.test(v) || 'no'] label="x" dense''',
+     {':rules': '''[v => /"/.test(v) || 'no']''', 'label': 'x', 'dense': True}),
     # values that only start with a bracket or never close it stay raw
     ('mask=[0-9]+', {'mask': '[0-9]+'}),
     ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),

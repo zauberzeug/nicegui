@@ -190,13 +190,15 @@ class Props(ObservableDict[str, Any], Generic[T]):
             start = match.end('key') + 1  # the value starts behind the "="
             if text.startswith(('=[', '={'), start - 1) and (end := _find_closing_bracket(text, start)):
                 try:  # the pattern would end a list or dict at its first closing bracket
-                    props[key], position = _literal(key, text[start:end]), end
+                    props[key], position = ast.literal_eval(text[start:end]), end
                     continue
-                except ValueError:
-                    token = match_groups['unquoted'] or ''
-                    if not token or sum(map(token.count, '[{')) != sum(map(token.count, ']}')):
-                        raise
-                    # not a literal, but a single token like `label={{name}}` or `pattern=[^"]+`: keep it as a string
+                except (ValueError, SyntaxError, TypeError):
+                    token = match_groups['square'] or match_groups['curly'] or match_groups['unquoted'] or ''
+                    if sum(map(token.count, '[{')) != sum(map(token.count, ']}')):
+                        props[key], position = _literal(key, text[start:end]), end
+                        continue
+                    # not a literal, but the pattern finds a self-contained value like `label={{name}}` or `pattern=[^"]+`:
+                    # keep it, because a stray quote may have paired with one in a later prop
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
