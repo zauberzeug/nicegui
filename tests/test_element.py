@@ -120,6 +120,7 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     (':x=[a } b] dense', {':x': '[a } b]', 'dense': True}),
     ('label={{name}} a=[[x]]', {'label': '{{name}}', 'a': '[[x]]'}),
     ('label={{1}} :x={{}}', {'label': '{{1}}', ':x': '{{}}'}),
+    ('x=[f("]")] dense', {'x': '[f("]")]', 'dense': True}),
     ('''pattern=[^"]+ label="x" options=["a"]''', {'pattern': '[^"]+', 'label': 'x', 'options': ['a']}),
 ])
 def test_props_parsing(value: str | None, expected: dict[str, str]):

@@ -1,6 +1,7 @@
 import ast
 import re
 import weakref
+from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
@@ -194,7 +195,8 @@ class Props(ObservableDict[str, Any], Generic[T]):
                     continue
                 except (ValueError, SyntaxError, TypeError):
                     token = match_groups['square'] or match_groups['curly'] or match_groups['unquoted'] or ''
-                    if sum(map(token.count, '[{')) != sum(map(token.count, ']}')):
+                    counts = Counter(m[0] for m in BRACKET_OR_STRING.finditer(token))  # brackets in strings don't count
+                    if counts['['] + counts['{'] != counts[']'] + counts['}']:
                         props[key], position = _literal(key, text[start:end]), end
                         continue
                     # not a literal, but the pattern finds a self-contained value like `label={{name}}` or `pattern=[^"]+`:
