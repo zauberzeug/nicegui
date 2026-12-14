@@ -89,18 +89,18 @@ def test_replace_select(screen: Screen):
 def test_multi_select(screen: Screen):
     @ui.page('/')
     def page():
-        s = ui.select(['Alice', 'Bob', 'Carol'], multiple=True).props('use-chips')
+        s = ui.select(['Alice', 'Bob', 'Carol'], value='Carol', multiple=True).props('use-chips')
         ui.label().bind_text_from(s, 'value', backward=str)
 
     screen.open('/')
-    screen.should_contain('[]')
-    screen.find_by_class('q-select').click()
+    screen.should_contain("['Carol']")
+    screen.click('Carol')  # open the dropdown
     screen.click('Alice')
     screen.click('Bob')
-    screen.should_contain("['Alice', 'Bob']")
+    screen.should_contain("['Carol', 'Alice', 'Bob']")
 
     screen.click('cancel')  # remove icon
-    screen.should_contain("['Bob']")
+    screen.should_contain("['Alice', 'Bob']")
 
 
 @pytest.mark.usefixtures('slow_updates')
@@ -131,23 +131,6 @@ def test_click_on_renamed_option(screen: Screen):
     screen.click('Apple')  # the renamed options are still on their way
     screen.should_contain('value = Apricot')
     screen.wait_for(lambda: screen.find_by_class('q-field__native').text == 'Apricot')
-
-
-@pytest.mark.usefixtures('slow_updates')
-@pytest.mark.parametrize('mode', ['add', 'toggle'])
-def test_new_value_and_quick_click(screen: Screen, mode: Literal['add', 'toggle']):
-    @ui.page('/')
-    def page():
-        s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode=mode)
-        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
-        ui.label().bind_text_from(s, 'options', lambda v: f'xx options: {v.count("xx")}')
-
-    screen.open('/')
-    screen.find_by_class('q-select').click()
-    screen.find_by_tag('input').send_keys('xx' + Keys.ENTER)
-    screen.click('Alice')  # before the server has answered the new value
-    screen.should_contain("value = ['xx', 'Alice']")
-    screen.should_contain('xx options: 1')
 
 
 def test_changing_options(screen: Screen):
@@ -188,9 +171,7 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'} if option_dict else ['a', 'b', 'c']
-        with ui.row():  # the open popup covers what is below the select, so the button goes next to it
-            s = ui.select(options=options, multiple=multiple, new_value_mode=new_value_mode)
-            ui.button('reset', on_click=lambda: s.set_options(['a'], value=[]))
+        s = ui.select(options=options, multiple=multiple, new_value_mode=new_value_mode)
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(s, 'options', lambda v: f'options = {v}')
 
@@ -240,25 +221,12 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
             enter('B' if option_dict else 'b')  # toggles by label
             screen.should_contain("value = ['a']" if multiple else 'value = None')
             screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
-            b = 'B' if option_dict else 'b'
-            enter(b)  # typing a removed option again adds and selects it
-            screen.should_contain(f"value = ['a', '{b}']" if multiple else f'value = {b}')
-            enter(b)
-            screen.should_contain("value = ['a']" if multiple else 'value = None')
-            screen.should_contain("options = {'a': 'A', 'c': 'C'}" if option_dict else "options = ['a', 'c']")
             enter('a')  # toggles by key, too
             screen.should_contain('value = []' if multiple else 'value = None')
             screen.should_contain("options = {'c': 'C'}" if option_dict else "options = ['c']")
             if multiple:  # the popup is still open and must offer the remaining options with their current indices
                 screen.find_all('C' if option_dict else 'c')[-1].click()
                 screen.should_contain("value = ['c']")
-        if multiple:  # a text the server has removed again is typed anew
-            enter('e')
-            screen.should_contain("'e']")
-            screen.click('reset')
-            screen.should_contain('value = []')
-            enter('e')
-            screen.should_contain("value = ['e']")
 
 
 @pytest.mark.parametrize('multiple', [False, True])

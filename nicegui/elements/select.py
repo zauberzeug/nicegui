@@ -1,6 +1,5 @@
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import suppress
-from copy import copy
 from typing import Any, Literal, Self
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
@@ -77,8 +76,6 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             next(key_generator)  # prime the key generator, prepare it to receive the first value
         super().__init__(label=label, options=options, value=value, on_change=on_change, validation=validation)
         self.key_generator = key_generator
-        self._typed_keys: dict[str, Any] = {}  # keys of the texts the client sent with its last change
-        self._state_after_client_change: tuple[Any, list] = (None, [])  # the value and the option values
         self._is_showing_popup = False
         with self._props.suspend_updates():
             if new_value_mode is not None:
@@ -107,27 +104,13 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
         if self.multiple:
-            if (self.value, self._values) != self._state_after_client_change:
-                self._typed_keys = {}  # the server has changed the value or the options, so a text is typed anew
             if e.args is None:
                 value = []
-                self._typed_keys = {}
             else:
-                selected_keys = [self._values[arg['value']] for arg in e.args if isinstance(arg, dict)]
-                typed_keys: dict[str, Any] = {}
-                args = []
-                for arg in e.args:
-                    if isinstance(arg, dict):
-                        args.append(self._values[arg['value']])
-                    elif (arg in self._typed_keys and self._typed_keys[arg] in self._values
-                          and self._typed_keys[arg] not in selected_keys):
-                        # the client still shows the text it typed, because the server's answer is on its way
-                        typed_keys[arg] = self._typed_keys[arg]
-                        args.append(typed_keys[arg])
-                    else:
-                        typed_keys[arg] = self._handle_new_value(arg)
-                        args.append(typed_keys[arg])
-                self._typed_keys = typed_keys
+                args = [
+                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
+                    for arg in e.args
+                ]
                 if self._props.get('new-value-mode') == 'add-unique':
                     args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
                 value = [arg for arg in args if arg in self._values]
@@ -147,9 +130,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             self._forget_client_value()  # the client shows a value the server did not take over
             self.update()
             raise
-        finally:
-            if self.multiple:
-                self._state_after_client_change = (copy(self.value), self._values[:])
+        if self.is_deleted:
+            return  # a change handler has deleted the element
         if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
             self._forget_client_value()  # the client shows the typed text and the old options
             self.update()
