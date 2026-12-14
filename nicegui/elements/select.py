@@ -148,7 +148,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             self.update()
             raise
         finally:
-            self._state_after_client_change = (copy(self.value), self._values[:])
+            if self.multiple:
+                self._state_after_client_change = (copy(self.value), self._values[:])
         if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
             self._forget_client_value()  # the client shows the typed text and the old options
             self.update()
