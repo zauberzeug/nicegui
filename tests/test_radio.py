@@ -76,7 +76,7 @@ def test_radio_set_options(screen: Screen):
 async def test_radio_click_with_user(user: User):
     @ui.page('/')
     def page():
-        radio = ui.radio(['A', 'B', 'C']).mark('letters')
+        radio = ui.radio(['A', 'B', 'C'])
         ui.label().bind_text_from(radio, 'value', lambda x: f'Value: {x}')
 
     await user.open('/')
@@ -89,5 +89,5 @@ async def test_radio_click_with_user(user: User):
     user.find('B').click()  # already selected, should not change
     await user.should_see('Value: B')
 
-    user.find(marker='letters').click()  # not on an option, should not change
+    user.find(ui.radio).click()  # on the radio itself, not on an option: should not change
     await user.should_see('Value: B')
