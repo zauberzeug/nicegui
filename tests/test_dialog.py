@@ -199,12 +199,14 @@ async def test_dialog_awaited_twice(user: User):
         ui.button('Open', on_click=show)
 
     await user.open('/')
+    await user.should_not_see(kind=ui.button, content='Yes')
     user.find('Open').click()
     user.find('Open').click()
     await asyncio.sleep(0.1)  # let both handlers start awaiting the dialog
     user.find('Yes').click()
     await asyncio.sleep(0.1)  # let both handlers resume
     assert results == ['Yes', 'Yes']
+    await user.should_not_see(kind=ui.button, content='Yes')
 
     user.find('Open').click()
     await asyncio.sleep(0.1)
