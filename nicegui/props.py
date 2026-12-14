@@ -52,6 +52,7 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
+CLOSERS = {'[': ']', '{': '}'}
 BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"|`(\\.|[^`\\])*`''')
 
 
@@ -61,10 +62,13 @@ def _find_closing_bracket(text: str, start: int) -> int | None:
     Only a value that ends there counts;
     a value like ``[A-Z][0-9]`` or ``[0-9]+`` merely starts with a bracket and stays a string.
     """
-    depth = 0
+    closers: list[str] = []
     for match in BRACKET_OR_STRING.finditer(text, start):
-        depth += {'[': 1, '{': 1, ']': -1, '}': -1}.get(match[0], 0)
-        if depth == 0:
+        if match[0] in CLOSERS:
+            closers.append(CLOSERS[match[0]])
+        elif match[0] in CLOSERS.values() and closers.pop() != match[0]:
+            return None  # a "]" closing a "{" or vice versa
+        if not closers:
             end = match.end()
             return end if end == len(text) or text[end].isspace() else None
     return None

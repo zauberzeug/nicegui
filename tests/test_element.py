@@ -115,6 +115,7 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     ('mask=[0-9]+', {'mask': '[0-9]+'}),
     ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),
     (':x=[[1, 2]', {':x': '[[1, 2]'}),
+    (':x=[a } b] dense', {':x': '[a } b]', 'dense': True}),
     ('label={{name}} a=[[x]]', {'label': '{{name}}', 'a': '[[x]]'}),
     ('label={{1}} :x={{}}', {'label': '{{1}}', ':x': '{{}}'}),
     ('''pattern=[^"]+ label="x" options=["a"]''', {'pattern': '[^"]+', 'label': 'x', 'options': ['a']}),
