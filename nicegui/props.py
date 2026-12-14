@@ -52,33 +52,32 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
-BRACKET_END = re.compile(r'[\]}](?=\s|$)')
+BRACKET_OR_STRING = re.compile(r'''[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"''')
 
 
-def _parse_bracketed(text: str, start: int) -> tuple[ast.Expression, int] | None:
-    """Parse the list or dict at ``start`` up to the first closing bracket that ends a valid expression.
+def _find_closing_bracket(text: str, start: int) -> int | None:
+    """Return the index behind the bracket that closes the one at ``start``, ignoring brackets in quoted strings.
 
-    Only a list, dict or set that spans the whole value counts;
+    Only a value that ends there counts;
     a value like ``[A-Z][0-9]`` or ``[0-9]+`` merely starts with a bracket and stays a string.
     """
-    for match in BRACKET_END.finditer(text, start):
-        try:
-            tree = ast.parse(text[start:match.end()], mode='eval')
-        except SyntaxError:
-            continue
-        if isinstance(tree.body, (ast.List, ast.Dict, ast.Set)):
-            return tree, match.end()
+    depth = 0
+    for match in BRACKET_OR_STRING.finditer(text, start):
+        depth += {'[': 1, '{': 1, ']': -1, '}': -1}.get(match[0], 0)
+        if depth == 0:
+            end = match.end()
+            return end if end == len(text) or text[end].isspace() else None
     return None
 
 
-def _literal(key: str, value: str | ast.Expression, raw: str) -> Any:
+def _literal(key: str, value: str) -> Any:
     """Evaluate a prop value as a Python literal."""
     try:
         return ast.literal_eval(value)
     except (ValueError, SyntaxError, TypeError) as e:
         if key.startswith(':'):
-            return raw  # Vue bindings may be JS rather than Python literals (#6493)
-        raise ValueError(f'Value of prop {key!r} is not a Python literal: {raw}') from e
+            return value  # Vue bindings may be JS rather than Python literals (#6493)
+        raise ValueError(f'Value of prop {key!r} is not a Python literal: {value}') from e
 
 
 T = TypeVar('T', bound='Element')
@@ -185,19 +184,18 @@ class Props(ObservableDict[str, Any], Generic[T]):
             key = match_groups['key']
 
             start = match.end('key') + 1  # the value starts behind the "="
-            if text.startswith(('=[', '={'), start - 1) and (bracketed := _parse_bracketed(text, start)):
-                tree, end = bracketed  # the pattern ends a list or dict at its first closing bracket
-                try:
-                    props[key], position = _literal(key, tree, text[start:end]), end
+            if text.startswith(('=[', '={'), start - 1) and (end := _find_closing_bracket(text, start)):
+                try:  # the pattern would end a list or dict at its first closing bracket
+                    props[key], position = _literal(key, text[start:end]), end
                     continue
                 except ValueError:
                     if match_groups['unquoted'] != text[start:end]:
-                        raise  # the pattern would cut the value at its first closing bracket
+                        raise
                     # not a literal, but a single token like `label={{name}}`: keep it as a string
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
-                    props[key] = _literal(key, match_groups[group], match_groups[group])
+                    props[key] = _literal(key, match_groups[group])
                     break
             else:
                 props[key] = match_groups['unquoted'] or True

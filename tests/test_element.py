@@ -108,6 +108,7 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     ('''x=["a]", "b"] y={'c': '}'}''', {'x': ['a]', 'b'], 'y': {'c': '}'}}),
     (':x=["a] b"] dense', {':x': ['a] b'], 'dense': True}),
     (':x={"a": {"b": null}}', {':x': '{"a": {"b": null}}'}),
+    (':rules=[v => [1, 2].includes(v) || "no"] dense', {':rules': '[v => [1, 2].includes(v) || "no"]', 'dense': True}),
     # values that only start with a bracket or never close it stay raw
     ('mask=[0-9]+', {'mask': '[0-9]+'}),
     ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),
