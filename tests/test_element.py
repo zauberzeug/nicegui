@@ -118,6 +118,16 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
     assert Props.parse(value) == expected
 
 
+@pytest.mark.parametrize('value', [
+    'x={"a": null}',
+    'x={"a": {"b": null}} dense',
+    'x=[[1, a], 2]',
+])
+def test_props_parsing_rejects_non_literals(value: str):
+    with pytest.raises(ValueError, match="Value of prop 'x' is not a Python literal"):
+        Props.parse(value)
+
+
 def test_style(screen: Screen):
     label: ui.label
     button: ui.button

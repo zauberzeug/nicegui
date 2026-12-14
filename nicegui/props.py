@@ -191,7 +191,9 @@ class Props(ObservableDict[str, Any], Generic[T]):
                     props[key], position = _literal(key, tree, text[start:end]), end
                     continue
                 except ValueError:
-                    pass  # not a literal, like `label={{name}}`: keep the value the pattern found
+                    if match_groups['unquoted'] != text[start:end]:
+                        raise  # the pattern would cut the value at its first closing bracket
+                    # not a literal, but a single token like `label={{name}}`: keep it as a string
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
