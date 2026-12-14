@@ -242,6 +242,10 @@ class Element(Visibility):
             if child.visible and (markdown := child._render_markdown())  # pylint: disable=protected-access
         )
 
+    def _is_visible_for_filter(self) -> bool:
+        """Return whether this element is displayed when its ancestors are visible."""
+        return self.visible
+
     def _displayed_contents(self, *, only_visible: bool) -> list:  # pylint: disable=unused-argument
         """Collect the contents this element displays as text.
 

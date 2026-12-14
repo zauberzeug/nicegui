@@ -5,7 +5,6 @@ from typing import Generic, Self, TypeVar, overload
 
 from .context import context
 from .element import Element
-from .elements.dialog import Dialog
 
 T = TypeVar('T', bound=Element)
 
@@ -114,10 +113,7 @@ class ElementFilter(Generic[T]):
                     continue
 
             ancestors = set(element.ancestors())
-            if self._only_visible and not all(
-                e.visible and (not isinstance(e, Dialog) or e.value)
-                for e in (element, *ancestors)
-            ):
+            if self._only_visible and not all(e._is_visible_for_filter() for e in (element, *ancestors)):
                 continue
             if self._within_instances and not ancestors.issuperset(self._within_instances):
                 continue

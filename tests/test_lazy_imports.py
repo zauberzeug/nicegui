@@ -32,7 +32,7 @@ def test_module_access_does_not_import_others():
         import sys
         from nicegui import ui
         ui.label
-        sys.exit('nicegui.elements.button' in sys.modules or 'nicegui.elements.number' in sys.modules)
+        sys.exit(any(f'nicegui.elements.{name}' in sys.modules for name in ('button', 'number', 'dialog')))
     ''')], capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, 'accessing ui.label should not import other elements'
 
