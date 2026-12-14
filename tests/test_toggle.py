@@ -1,3 +1,5 @@
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen, User
 
@@ -59,23 +61,16 @@ def test_clearable_toggle(screen: Screen):
     screen.should_contain('value = None')
 
 
-async def test_toggle_click_with_user(user: User):
+@pytest.mark.parametrize('clearable', [False, True])
+async def test_toggle_click_with_user(user: User, clearable: bool):
     @ui.page('/')
     def page():
-        toggle = ui.toggle(['A', 'B', 'C'])
+        toggle = ui.toggle(['A', 'B', 'C'], clearable=clearable)
         ui.label().bind_text_from(toggle, 'value', lambda v: f'value = {v}')
-        clearable = ui.toggle(['X', 'Y', 'Z'], clearable=True)
-        ui.label().bind_text_from(clearable, 'value', lambda v: f'clearable = {v}')
 
     await user.open('/')
     user.find('A').click()
     await user.should_see('value = A')
 
-    user.find('A').click()  # already selected, should not change
-    await user.should_see('value = A')
-
-    user.find('X').click()
-    await user.should_see('clearable = X')
-
-    user.find('X').click()
-    await user.should_see('clearable = None')
+    user.find('A').click()  # already selected, should only change if clearable
+    await user.should_see('value = None' if clearable else 'value = A')
