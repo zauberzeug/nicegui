@@ -112,6 +112,7 @@ class _AsyncioWithShortSleeps:
 
     @staticmethod
     async def sleep(delay: float, result: Any = None) -> Any:
+        """Sleep for at most 10 ms."""
         return await asyncio.sleep(min(delay, 0.01), result)
 
 
