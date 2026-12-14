@@ -157,8 +157,10 @@ class ValueElement(Element, Generic[ValueT]):
         new_value = self._event_args_to_value(e)
         self._client_value = self._value_to_model_value(new_value) if self.LOOPBACK is False else _NO_CLIENT_VALUE
         self._send_update_on_value_change = self.LOOPBACK is True
-        self.set_value(new_value)
-        self._send_update_on_value_change = True
+        try:
+            self.set_value(new_value)
+        finally:
+            self._send_update_on_value_change = True
 
     def _handle_value_change(self, value: Any) -> None:
         previous_value = self._previous_values[-1] if self._previous_values else self._props.get(self.VALUE_PROP)
