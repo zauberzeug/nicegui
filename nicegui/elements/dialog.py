@@ -88,9 +88,6 @@ class Dialog(OpenableElement, NoImplicitAwait, component='dialog.js'):
         if not self.value:
             self._resolve(None)
 
-    def _is_visible_for_filter(self) -> bool:
-        return self.value and super()._is_visible_for_filter()
-
     def _handle_delete(self) -> None:
         # resolve pending awaits so their tasks don't wait forever, e.g. when the client is deleted after a disconnect
         # (a result submitted just before deletion has already resolved them, so it still reaches the awaiting tasks)
