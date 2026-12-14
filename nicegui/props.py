@@ -189,9 +189,10 @@ class Props(ObservableDict[str, Any], Generic[T]):
                     props[key], position = _literal(key, text[start:end]), end
                     continue
                 except ValueError:
-                    if match_groups['unquoted'] != text[start:end]:
+                    token = match_groups['unquoted'] or ''
+                    if not token or sum(map(token.count, '[{')) != sum(map(token.count, ']}')):
                         raise
-                    # not a literal, but a single token like `label={{name}}`: keep it as a string
+                    # not a literal, but a single token like `label={{name}}` or `pattern=[^"]+`: keep it as a string
 
             for group in ['single', 'double', 'square', 'curly']:
                 if match_groups[group] is not None:
