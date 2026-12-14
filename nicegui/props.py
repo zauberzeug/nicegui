@@ -52,11 +52,11 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
-BRACKET_OR_STRING = re.compile(r'''[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"''')
+BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"''')
 
 
 def _find_closing_bracket(text: str, start: int) -> int | None:
-    """Return the index behind the bracket that closes the one at ``start``, ignoring brackets in quoted strings.
+    """Return the index behind the bracket that closes the one at ``start``, ignoring escaped brackets and those in quoted strings.
 
     Only a value that ends there counts;
     a value like ``[A-Z][0-9]`` or ``[0-9]+`` merely starts with a bracket and stays a string.
