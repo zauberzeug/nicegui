@@ -173,7 +173,9 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'} if option_dict else ['a', 'b', 'c']
-        s = ui.select(options=options, multiple=multiple, new_value_mode=new_value_mode)
+        with ui.row():  # the open popup covers what is below the select, so the button goes next to it
+            s = ui.select(options=options, multiple=multiple, new_value_mode=new_value_mode)
+            ui.button('reset', on_click=lambda: s.set_options(['a'], value=[]))
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(s, 'options', lambda v: f'options = {v}')
 
@@ -229,6 +231,13 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
             if multiple:  # the popup is still open and must offer the remaining options with their current indices
                 screen.find_all('C' if option_dict else 'c')[-1].click()
                 screen.should_contain("value = ['c']")
+        if multiple:  # a text the server has removed again is typed anew
+            enter('e')
+            screen.should_contain("'e']")
+            screen.click('reset')
+            screen.should_contain('value = []')
+            enter('e')
+            screen.should_contain("value = ['e']")
 
 
 @pytest.mark.parametrize('multiple', [False, True])

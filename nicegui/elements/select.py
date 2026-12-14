@@ -1,5 +1,6 @@
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import suppress
+from copy import copy
 from typing import Any, Literal, Self
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
@@ -77,6 +78,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         super().__init__(label=label, options=options, value=value, on_change=on_change, validation=validation)
         self.key_generator = key_generator
         self._typed_keys: dict[str, Any] = {}  # keys of the texts the client sent with its last change
+        self._state_after_client_change: tuple[Any, list] = (None, [])  # the value and the option values
         self._is_showing_popup = False
         with self._props.suspend_updates():
             if new_value_mode is not None:
@@ -105,6 +107,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
         if self.multiple:
+            if (self.value, self._values) != self._state_after_client_change:
+                self._typed_keys = {}  # the server has changed the value or the options, so a text is typed anew
             if e.args is None:
                 value = []
                 self._typed_keys = {}
@@ -136,7 +140,14 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         return value
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
-        super()._handle_client_change(e)
+        try:
+            super()._handle_client_change(e)
+        except Exception:
+            self._forget_client_value()  # the client shows a value the server did not take over
+            self.update()
+            raise
+        finally:
+            self._state_after_client_change = (copy(self.value), self._values[:])
         if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
             self._forget_client_value()  # the client shows the typed text and the old options
             self.update()
