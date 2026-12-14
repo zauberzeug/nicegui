@@ -2,6 +2,7 @@ import anywidget
 import traitlets
 
 from nicegui import ui
+from nicegui.elements.anywidget import AnyWidget
 from nicegui.testing import Screen
 
 
@@ -189,8 +190,8 @@ def test_custom_message_multiple_elements(screen: Screen):
             export default { render };
         '''
 
-    widget_1 = None
-    widget_2 = None
+    widget_1: AnyWidget
+    widget_2: AnyWidget
 
     @ui.page('/')
     def page():
