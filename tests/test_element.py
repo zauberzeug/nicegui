@@ -103,9 +103,39 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     # #6493: Vue bindings keep raw text that is not a Python literal
     (':options=[true,false]', {':options': '[true,false]'}),
     (':x={"a":null}', {':x': '{"a":null}'}),
+    ('options=[[1, 2], [3, 4]]', {'options': [[1, 2], [3, 4]]}),
+    ('x={"a": {"b": 1}} dense', {'x': {'a': {'b': 1}}, 'dense': True}),
+    ('''x=["a]", "b"] y={'c': '}'}''', {'x': ['a]', 'b'], 'y': {'c': '}'}}),
+    (':x=["a] b"] dense', {':x': ['a] b'], 'dense': True}),
+    (':x={"a": {"b": null}}', {':x': '{"a": {"b": null}}'}),
+    (':rules=[v => [1, 2].includes(v) || "no"] dense', {':rules': '[v => [1, 2].includes(v) || "no"]', 'dense': True}),
+    (r':rules=[v => /[a-z\]]+/.test(v)] dense', {':rules': r'[v => /[a-z\]]+/.test(v)]', 'dense': True}),
+    (":hint=[`it's`] :options=['a', 'b'] dense", {':hint': "[`it's`]", ':options': ['a', 'b'], 'dense': True}),
+    (''':rules=[v => /"/.test(v) || 'no'] label="x" dense''',
+     {':rules': '''[v => /"/.test(v) || 'no']''', 'label': 'x', 'dense': True}),
+    # values that only start with a bracket or never close it stay raw
+    ('mask=[0-9]+', {'mask': '[0-9]+'}),
+    ('pattern=[A-Z][0-9]', {'pattern': '[A-Z][0-9]'}),
+    (':x=[[1, 2]', {':x': '[[1, 2]'}),
+    (':x=[a } b] dense', {':x': '[a } b]', 'dense': True}),
+    ('label={{name}} a=[[x]]', {'label': '{{name}}', 'a': '[[x]]'}),
+    ('label={{1}} :x={{}}', {'label': '{{1}}', ':x': '{{}}'}),
+    ('x=[f("]")] dense', {'x': '[f("]")]', 'dense': True}),
+    ('''pattern=[^"]+ label="x" options=["a"]''', {'pattern': '[^"]+', 'label': 'x', 'options': ['a']}),
 ])
 def test_props_parsing(value: str | None, expected: dict[str, str]):
     assert Props.parse(value) == expected
+
+
+@pytest.mark.parametrize('value', [
+    'x={"a": null}',
+    'x={"a": {"b": null}} dense',
+    'x=[[1, a], 2]',
+    'x={[1]: 2}',
+])
+def test_props_parsing_rejects_non_literals(value: str):
+    with pytest.raises(ValueError, match="Value of prop 'x' is not a Python literal"):
+        Props.parse(value)
 
 
 def test_style(screen: Screen):
