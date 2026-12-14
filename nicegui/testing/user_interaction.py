@@ -14,6 +14,11 @@ T = TypeVar('T', bound=ui.element)
 _NOT_FOUND = object()
 
 
+def _boolean_prop(value: Any) -> bool:
+    """Interpret a Quasar Boolean prop, which is false for ``False`` and the string ``"false"``."""
+    return value is not False and not (isinstance(value, str) and value.strip().lower() == 'false')
+
+
 class UserInteraction(Generic[T]):
 
     def __init__(self, user: User, elements: set[T], target: str | type[T] | None) -> None:
@@ -113,8 +118,39 @@ class UserInteraction(Generic[T]):
                 element.tabs.value = element.props['name']
                 self._dispatch_event(element, 'click')
 
-            elif isinstance(element, (ui.checkbox, ui.switch)):
+            elif isinstance(element, (ui.checkbox, ui.switch, ui.fab)):
                 element.value = not element.value
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.expansion):
+                if not _boolean_prop(element.props.get('expand-icon-toggle', False)):
+                    element.value = not element.value
+                    if element.value and (group := element.props.get('group')) is not None:
+                        for other in list(self.user.client.elements.values()):
+                            if isinstance(other, ui.expansion) and other is not element \
+                                    and other.props.get('group') == group:
+                                other.value = False
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.dropdown_button):
+                if not _boolean_prop(element.props.get('split', False)):
+                    element.value = not element.value
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.chip) and 'selected' in element.props:
+                element.set_selected(not element.selected)
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.fab_action):
+                if element.fab is not None:
+                    element.fab.value = False  # auto_close=False re-opens it in the click handler
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.step):
+                stepper = element.stepper
+                if _boolean_prop(stepper.props.get('header-nav', True)) \
+                        and _boolean_prop(element.props.get('header-nav', True)):
+                    stepper.value = element.props['name']
                 self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.tree) and isinstance(self.target, str):
@@ -149,9 +185,19 @@ class UserInteraction(Generic[T]):
                         self._dispatch_event(element, 'update:expanded', expanded)
 
             else:
+                self._close_auto_closing_dropdown(element)
                 self._dispatch_event(element, 'click')
 
         return self
+
+    def _close_auto_closing_dropdown(self, element: ui.element) -> None:
+        """Close a dropdown button whose item was clicked and that closes on item clicks."""
+        chain = [element, *element.ancestors()]
+        for index, ancestor in enumerate(chain):
+            if isinstance(ancestor, ui.dropdown_button):
+                if any(isinstance(e, ui.item) for e in chain[:index]) and ancestor.props.get('auto-close'):
+                    ancestor.value = False
+                return
 
     def _find_option(self, element: ui.select | ui.radio | ui.toggle) -> Any:
         """Return the value of the option whose label, as ``find`` reads it, is the clicked text."""
