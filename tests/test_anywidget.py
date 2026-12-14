@@ -207,6 +207,7 @@ def test_custom_message_multiple_elements(screen: Screen):
 
     screen.open('/')
     screen.click('Send custom')
+    screen.wait_for('custom: Hi!')
     assert screen.find_element(widget_1).text == 'custom: Hi!'
     assert screen.find_element(widget_2).text == 'custom: Hi!'
 
