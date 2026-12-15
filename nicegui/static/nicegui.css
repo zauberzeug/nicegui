@@ -304,8 +304,14 @@
   visibility: hidden;
 }
 .nicegui-interactive-image-layer {
+  aspect-ratio: auto !important;
   position: absolute !important;
   inset: 0;
+  /* anchor the layer to the image instead of the padded outer element (#6608) */
+  top: anchor(--nicegui-interactive-image top, 0px);
+  left: anchor(--nicegui-interactive-image left, 0px);
+  right: anchor(--nicegui-interactive-image right, 0px);
+  bottom: anchor(--nicegui-interactive-image bottom, 0px);
   pointer-events: none;
 }
 .nicegui-interactive-image-layer img {
