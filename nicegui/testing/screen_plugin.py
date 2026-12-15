@@ -75,12 +75,14 @@ def nicegui_remove_all_screenshots() -> None:
     # a directory another worker has created but not yet locked, breaking that
     # worker before a single test runs (see issue #6609).
     startup_lock = FileLock(Screen.SCREENSHOT_DIR.parent / '.lock')
+    deadline = time.monotonic() + 30
     while not startup_lock.acquire():
+        assert time.monotonic() < deadline, f'should be able to lock {startup_lock.path} within 30 seconds'
         time.sleep(0.01)
     try:
         # The FileLock is intentionally not stored; the kernel fd keeps the flock until process exit.
         assert FileLock(Screen.SCREENSHOT_DIR / '.lock').acquire(), 'should be able to lock own screenshot dir'
-        if Screen.SCREENSHOT_DIR.parent.exists():
+        if Screen.SCREENSHOT_DIR.name == str(os.getpid()):  # siblings of a custom directory are not ours to delete
             for path in Screen.SCREENSHOT_DIR.parent.iterdir():
                 if path.is_dir() and path.name.isdigit() and (probe := FileLock(path / '.lock')).acquire():
                     probe.release()
