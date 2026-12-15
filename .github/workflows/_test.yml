@@ -11,14 +11,20 @@ on:
         description: "JSON array of scopes to run"
         required: true
         type: string
+      shards:
+        description: "JSON array of pytest shards like \"0/4\""
+        required: false
+        type: string
+        default: '["0/1"]'
 
 jobs:
   test:
-    name: ${{ matrix.python }} / ${{ matrix.scope }}
+    name: ${{ matrix.python }} / ${{ matrix.scope }} ${{ matrix.shard }}
     strategy:
       matrix:
         python: ${{ fromJson(inputs.python-versions) }}
         scope: ${{ fromJson(inputs.scope) }}
+        shard: ${{ fromJson(inputs.shards) }}
       fail-fast: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -40,15 +46,17 @@ jobs:
         run: uv sync --locked
       - name: ${{ matrix.python }} / ${{ matrix.scope }}
         if: matrix.scope == 'pytest'
+        env:
+          PYTEST_SHARD: ${{ matrix.shard }}
         run: uv run pytest
       - name: ${{ matrix.python }} / examples/pytests
-        if: matrix.scope == 'pytest'
+        if: matrix.scope == 'pytest' && startsWith(matrix.shard, '0/')
         run: uv run --project ../.. pytest
         working-directory: examples/pytests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: matrix.scope == 'pytest' && failure()
         with:
-          name: screenshots-${{ matrix.python }}
+          name: screenshots-${{ matrix.python }}-${{ strategy.job-index }}
           path: |
             screenshots/**/*.failed.png
             examples/pytests/screenshots/**/*.failed.png

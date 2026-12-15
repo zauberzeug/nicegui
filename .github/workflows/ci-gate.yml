@@ -22,6 +22,7 @@ jobs:
     with:
       python-versions: '["3.11"]'
       scope: '["pytest"]'
+      shards: '["0/4", "1/4", "2/4", "3/4"]'
 
   full-test:
     if: github.event_name != 'pull_request'
