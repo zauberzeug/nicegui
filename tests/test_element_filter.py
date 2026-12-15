@@ -307,7 +307,7 @@ async def test_find_only_visible(user: User):
     await user.open('/')
 
 
-@pytest.mark.parametrize('kind', [ui.menu, ui.popup])
+@pytest.mark.parametrize('kind', [ui.menu, ui.popup, ui.color_picker])
 async def test_openable_content_visibility(user: User, kind: type) -> None:
     @ui.page('/')
     def page():
@@ -319,10 +319,12 @@ async def test_openable_content_visibility(user: User, kind: type) -> None:
 
     await user.open('/')
     await user.should_not_see('Panel content')
+    await user.should_see('Anchor')
     user.find('Open panel').click()
     await user.should_see('Panel content')
     user.find('Close panel').click()
     await user.should_not_see('Panel content')
+    await user.should_see('Anchor')
 
 
 async def test_setting_classes(user: User):
