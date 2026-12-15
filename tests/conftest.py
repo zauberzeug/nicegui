@@ -14,10 +14,11 @@ Screen.SCREENSHOT_PASSED_TESTS = False  # screenshots of failed tests suffice an
 
 
 async def _short_sleep(delay: float, result=None):
-    return await asyncio.sleep(min(delay, 0.01), result)
+    return await asyncio.sleep(min(delay, 0.01), result)  # not 0, which would make uvicorn's polling loops busy-wait
 
 
-# uvicorn waits a fixed 0.1 s on every shutdown; remove once https://github.com/Kludex/uvicorn/issues/3216 is fixed
+# shorten uvicorn's 0.1 s sleeps when polling for exit and shutting down;
+# remove once uvicorn stops promptly even with open connections (https://github.com/Kludex/uvicorn/issues/3216)
 uvicorn.server.asyncio = SimpleNamespace(**{**vars(asyncio), 'sleep': _short_sleep})  # type: ignore[assignment]
 
 
