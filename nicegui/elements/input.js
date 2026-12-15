@@ -29,14 +29,10 @@ export default {
   },
   beforeUnmount() {
     const element = mounted_app.elements[parseHtmlId(this.$props.id)];
-    if (element) element.props.value = this.inputValue;
+    if (element?.client_value !== undefined) element.props.value = element.client_value;
   },
   watch: {
-    value(newValue) {
-      this.emitting = false;
-      this.inputValue = newValue;
-      this.$nextTick(() => (this.emitting = true));
-    },
+    value: "updateValue",
     inputValue(newValue) {
       if (!this.emitting) return;
       this.$emit("update:value", newValue);
@@ -57,7 +53,12 @@ export default {
   },
   methods: {
     updateValue() {
+      this.emitting = false;
       this.inputValue = this.value;
+      this.$nextTick(() => {
+        this.emitting = true;
+        if (this.inputValue !== this.value) this.$emit("update:value", this.inputValue); // changed by the input mask
+      });
     },
     perform_autocomplete(e) {
       if (this.shadowText) {

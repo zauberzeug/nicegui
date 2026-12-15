@@ -373,6 +373,66 @@ def test_keep_value_set_in_change_handler(screen: Screen):
     assert element.get_attribute('value') == 'AB'
 
 
+@pytest.mark.usefixtures('slow_updates')
+@pytest.mark.parametrize('add_listener', [False, True])  # a new listener makes the client remount the input
+def test_typing_while_server_changes_value(screen: Screen, add_listener: bool):
+    @ui.page('/')
+    def page():
+        def reset() -> None:
+            text.set_value('X')
+            if add_listener:
+                text.on('keydown.f9', lambda: None)
+
+        text = ui.input('Text', value='A', on_change=lambda e: e.sender.props(f'hint="server has {e.value}"'))
+        ui.button('Reset', on_click=reset)
+
+    def shown_text() -> str | None:
+        return screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').get_attribute('value')
+
+    screen.open('/')
+    screen.click('Reset')
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('BC')  # "X" is on its way (#6603)
+    screen.should_contain('server has ABC')
+    assert shown_text() == 'ABC'
+
+    screen.click('Reset')
+    screen.should_contain('server has X')
+    assert shown_text() == 'X'
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_typing_while_disabling(screen: Screen):
+    @ui.page('/')
+    def page():
+        text = ui.input('Text', value='A')
+        ui.button('Disable', on_click=text.disable)
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    screen.click('Disable')
+    element.send_keys('BC')  # ignored by the server, which has already disabled the input
+    screen.wait_for(lambda: element.get_attribute('value') == 'A')
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_setting_masked_value_twice(screen: Screen):
+    @ui.page('/')
+    def page():
+        async def fill() -> None:
+            text.set_value('111111')
+            await asyncio.sleep(0.1)
+            text.set_value('222222')
+
+        text = ui.input('Text').props('mask="###-###"')
+        ui.label().bind_text_from(text, 'value', lambda v: f'server has {v}')
+        ui.button('Fill', on_click=fill)
+
+    screen.open('/')
+    screen.click('Fill')  # the mask changes the first value, which must not count as a change by the user
+    screen.should_contain('server has 222-222')
+    assert screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').get_attribute('value') == '222-222'
+
+
 def test_switching_focus(screen: Screen):
     @ui.page('/')
     def page():

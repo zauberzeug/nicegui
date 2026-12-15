@@ -1,26 +1,10 @@
-import asyncio
-import copy
 from typing import Literal
 
 import pytest
 from selenium.webdriver import Keys
 
 from nicegui import ui
-from nicegui.outbox import Message, Outbox
 from nicegui.testing import Screen, User
-
-
-@pytest.fixture
-def slow_updates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Deliver element updates one second late, so the user can act before the server's answer arrives."""
-    emit = Outbox._emit  # pylint: disable=protected-access
-
-    async def emit_updates_late(self: Outbox, message: Message) -> None:
-        if message[1] == 'update':
-            message = copy.deepcopy(message)  # freeze the props as they were when the update was sent
-            await asyncio.sleep(1.0)
-        await emit(self, message)
-    monkeypatch.setattr(Outbox, '_emit', emit_updates_late)
 
 
 def test_select(screen: Screen):
@@ -104,16 +88,23 @@ def test_multi_select(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
-def test_click_while_disabling(screen: Screen):
+@pytest.mark.parametrize('enable_again', [False, True])
+def test_click_while_disabling(screen: Screen, enable_again: bool):
     @ui.page('/')
     def page():
-        s = ui.select(['Alice', 'Bob'], multiple=True, on_change=lambda e: e.sender.disable()).props('use-chips')
+        async def disable() -> None:  # async to disable the select after the change has been handled
+            s.disable()
+
+        ui.button('Enable', on_click=lambda: s.enable())
+        s: ui.select = ui.select(['Alice', 'Bob'], multiple=True, on_change=disable).props('use-chips')
         ui.label().bind_text_from(s, 'value', backward=str)
 
     screen.open('/')
     screen.find_by_class('q-select').click()
     screen.click('Alice')
     screen.click('Bob')  # ignored by the server, which has already disabled the select
+    if enable_again:
+        screen.click('Enable')
     screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 1)
     screen.should_contain("['Alice']")
 
@@ -131,6 +122,58 @@ def test_click_on_renamed_option(screen: Screen):
     screen.click('Apple')  # the renamed options are still on their way
     screen.should_contain('value = Apricot')
     screen.wait_for(lambda: screen.find_by_class('q-field__native').text == 'Apricot')
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_click_while_server_changes_value(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Apple', 'Banana', 'Cherry'], value='Apple')
+        s.on('popup-show', lambda: s.set_value('Banana'))
+        s.on('popup-hide', lambda: s.props('hint=closed'))  # its update arrives after the outdated one
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.click('Cherry')  # the update with "Banana" is still on its way (#6603)
+    screen.should_contain('value = Cherry')
+    screen.should_contain('closed')
+    assert screen.find_by_class('q-field__native').text == 'Cherry'
+
+
+@pytest.mark.usefixtures('slow_updates')
+@pytest.mark.parametrize('mode', ['add', 'toggle'])
+def test_click_after_adding_new_value(screen: Screen, mode: Literal['add', 'toggle']):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode=mode)
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        ui.label().bind_text_from(s, 'options', lambda v: f'{len(v)} options')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)
+    screen.click('Alice')  # the client still shows the typed text and sends it again (#6603)
+    screen.should_contain("value = ['Carol', 'Alice']")
+    screen.should_contain('3 options')
+
+
+def test_typing_same_value_after_clearing(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode='toggle', clearable=True)
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        ui.label().bind_text_from(s, 'options', lambda v: f'{len(v)} options')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)
+    screen.should_contain("value = ['Carol']")
+    screen.click('cancel')
+    screen.should_contain('value = []')
+    screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)  # not shown by the client anymore, but typed again
+    screen.should_contain('2 options')
+    screen.should_contain('value = []')
 
 
 def test_changing_options(screen: Screen):

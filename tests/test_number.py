@@ -26,6 +26,7 @@ def test_apply_format_on_blur(screen: Screen):
         number = ui.number('Number', format='%.4f', value=3.14159)
         ui.label().bind_text_from(number, 'value', lambda value: f'value: {value}')
         ui.button('Button')
+        ui.button('Disable', on_click=number.disable)
 
     screen.open('/')
     screen.should_contain_input('3.1416')
@@ -42,6 +43,11 @@ def test_apply_format_on_blur(screen: Screen):
     screen.click('Button')
     screen.should_contain_input('2.0000')
     screen.should_contain('value: 2.0')
+
+    element.click()
+    element.send_keys(Keys.BACKSPACE * 6 + '7')
+    screen.click('Disable')
+    screen.should_contain_input('7.0000')
 
 
 def test_max_value(screen: Screen):

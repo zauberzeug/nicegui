@@ -20,14 +20,10 @@ export default {
   },
   beforeUnmount() {
     const element = mounted_app.elements[parseHtmlId(this.$attrs.id)];
-    if (element) element.props.value = this.inputValue;
+    if (element?.client_value !== undefined) element.props.value = element.client_value;
   },
   watch: {
-    value() {
-      this.emitting = false;
-      this.inputValue = this.sanitizedValue();
-      this.$nextTick(() => (this.emitting = true));
-    },
+    value: "updateValue",
     inputValue(newValue) {
       if (!this.emitting) return;
       this.$emit("update:value", newValue);
@@ -35,7 +31,9 @@ export default {
   },
   methods: {
     updateValue() {
+      this.emitting = false;
       this.inputValue = this.sanitizedValue();
+      this.$nextTick(() => (this.emitting = true));
     },
     sanitizedValue() {
       return this.sanitize ? DOMPurify.sanitize(this.value ?? "") : this.value;

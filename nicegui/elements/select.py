@@ -76,6 +76,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             next(key_generator)  # prime the key generator, prepare it to receive the first value
         super().__init__(label=label, options=options, value=value, on_change=on_change, validation=validation)
         self.key_generator = key_generator
+        self._typed_texts: list[tuple[str, Any]] = []  # typed in the last change, with their keys
         self._is_showing_popup = False
         with self._props.suspend_updates():
             if new_value_mode is not None:
@@ -104,11 +105,13 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
         if self.multiple:
+            shown_texts = [] if self._is_previous_change_answered else self._typed_texts
+            self._typed_texts = []
             if e.args is None:
                 value = []
             else:
                 args = [
-                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
+                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_typed_text(arg, shown_texts)
                     for arg in e.args
                 ]
                 if self._props.get('new-value-mode') == 'add-unique':
@@ -164,6 +167,20 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         if callable(self.key_generator):
             return self.key_generator(value)
         return value
+
+    def _handle_typed_text(self, text: str, shown_texts: list[tuple[str, Any]]) -> Any:
+        """Return the key of a typed text, handling it as a new value unless it is one of the texts the client still shows.
+
+        The client shows a typed text until it gets the server's answer and sends it again with every change until then.
+        """
+        shown = next((entry for entry in shown_texts if entry[0] == text), None)
+        if shown is None:
+            key = self._handle_new_value(text)
+        else:
+            shown_texts.remove(shown)
+            key = shown[1]
+        self._typed_texts.append((text, key))
+        return key
 
     def _handle_new_value(self, value: str) -> Any:
         mode = self._props['new-value-mode']

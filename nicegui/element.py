@@ -449,6 +449,9 @@ class Element(Visibility):
         """
         return False
 
+    def _handle_ignored_event(self, msg: dict) -> None:
+        """React to an event which is dropped because the element is ignoring events."""
+
     def _handle_event(self, msg: dict) -> None:
         listener = self._event_listeners[msg['listener_id']]
         storage.request_contextvar.set(listener.request)
@@ -627,7 +630,7 @@ class Element(Visibility):
             additions.append(f'text={shorten(self._text)}')
         if hasattr(self, 'content') and self.content:  # pylint: disable=no-member
             additions.append(f'content={shorten(self.content)}')  # pylint: disable=no-member
-        IGNORED_PROPS = {'loopback', 'color', 'view', 'innerHTML', 'dynamic-resource-path'}
+        IGNORED_PROPS = {'color', 'view', 'innerHTML', 'dynamic-resource-path'}
         additions += [
             f'{key}={shorten(value)}'
             for key, value in self._props.items()

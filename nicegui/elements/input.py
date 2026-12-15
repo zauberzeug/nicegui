@@ -1,4 +1,4 @@
-from typing import Any, Self
+from typing import Self
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
@@ -57,6 +57,7 @@ class Input(LabelElement, ValidationElement[str], DisableableElement, component=
         :param validation: dictionary of validation rules or a callable that returns an optional error message (default: None for no validation)
         """
         super().__init__(label=label, value=value, on_value_change=on_change, validation=validation)
+        self._update_method = 'updateValue'
         self._props['for'] = self.html_id
         self._props.set_optional('placeholder', placeholder)
         self._props['type'] = 'password' if password else 'text'
@@ -104,11 +105,6 @@ class Input(LabelElement, ValidationElement[str], DisableableElement, component=
     @suffix.setter
     def suffix(self, value: str | None) -> None:
         self._props.set_optional('suffix', value)
-
-    def _handle_value_change(self, value: Any) -> None:
-        super()._handle_value_change(value)
-        if self._send_update_on_value_change:
-            self.run_method('updateValue')
 
     def _event_args_to_value(self, e: GenericEventArguments) -> str:
         return e.args or ''
