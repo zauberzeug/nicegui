@@ -515,3 +515,27 @@ async def test_nan_two_way_binding(user: User):
     model.x = 1.5
     assert inp.value == 1.5
     assert changes == [math.nan, 1.5]
+
+
+def test_bindable_property_with_custom_attribute_name(nicegui_reset_globals) -> None:
+    class CustomProperty(binding.BindableProperty):
+        def __set_name__(self, owner, name: str) -> None:
+            super().__set_name__(owner, name)
+            self._attribute_name = f'custom_{name}'
+
+    class Model:
+        value = CustomProperty()
+
+        def __init__(self) -> None:
+            self.value = 1
+
+    class Target:
+        value = 0
+
+    model = Model()
+    target = Target()
+    binding.bind_to(model, 'value', target, 'value')
+    assert len(binding.active_links) == 0
+
+    model.value = 2
+    assert target.value == 2
