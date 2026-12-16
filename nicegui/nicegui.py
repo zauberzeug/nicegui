@@ -36,29 +36,23 @@ async def _lifespan(_: App):
 
 
 class SocketIoApp(socketio.ASGIApp):
-    """Custom ASGI app to handle root_path and premature client disconnects.
+    """Custom ASGI app to handle ``root_path`` and premature HTTP disconnects.
 
-    Handles:
+    Works around two upstream issues in ``python-engineio``:
+
     - ``root_path`` stripping: https://github.com/miguelgrinberg/python-engineio/pull/345
-    - Early disconnect events before ``engineio`` reads the first ASGI message:
-      https://github.com/zauberzeug/nicegui/issues/6614
+    - ``KeyError: 'REQUEST_METHOD'`` on early ``http.disconnect``:
+      https://github.com/miguelgrinberg/python-engineio/issues/467
     """
 
     async def __call__(self, scope, receive, send):
         root_path = scope.get('root_path')
         if root_path and scope['path'].startswith(root_path):
             scope['path'] = scope['path'][len(root_path):]
-        path = scope.get('path', '')
-        normalized_path = path if path.endswith('/') else f'{path}/'
-        if scope.get('type') in {'http', 'websocket'} and (
-            self.engineio_path is None or normalized_path.startswith(self.engineio_path)
-        ):
+        if scope.get('type') == 'http':
             first_event = await receive()
-            if first_event.get('type') not in {'http.request', 'websocket.connect'}:
-                if scope['type'] == 'http':
-                    await Response(status_code=400)(scope, receive, send)
-                else:
-                    await send({'type': 'websocket.close'})
+            if first_event.get('type') == 'http.disconnect':
+                await Response(status_code=400)(scope, receive, send)
                 return None
 
             replayed = False
