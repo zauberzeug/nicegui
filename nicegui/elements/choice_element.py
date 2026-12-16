@@ -1,3 +1,4 @@
+from collections import deque
 from typing import Any, Self
 
 from ..events import Handler, ValueChangeEventArguments
@@ -13,8 +14,11 @@ class ChoiceElement(ValueElement[Any]):
                  on_change: Handler[ValueChangeEventArguments[Any]] | None = None,
                  ) -> None:
         self.options = options
-        self._values: list[str] = []
-        self._labels: list[str] = []
+        self._values: list[Any] = []
+        self._labels: list[Any] = []
+        self._option_ids: list[int] = []
+        self._id_to_value: dict[int, Any] = {}
+        self._next_option_id = 0
         self._update_values_and_labels()
         if not isinstance(value, list) and value is not None and value not in self._values:
             raise ValueError(f'Invalid value: {value}')
@@ -43,12 +47,57 @@ class ChoiceElement(ValueElement[Any]):
         return value if value in self._values else None
 
     def _update_values_and_labels(self) -> None:
-        self._values = self.options if isinstance(self.options, list) else list(self.options.keys())
-        self._labels = self.options if isinstance(self.options, list) else list(self.options.values())
+        new_values = list(self.options) if isinstance(self.options, list) else list(self.options.keys())
+        new_labels = list(self.options) if isinstance(self.options, list) else list(self.options.values())
+        hashable_ids: dict[Any, deque[int]] = {}
+        unhashable_entries: list[tuple[Any, int]] = []
+        for old_value, old_id in zip(self._values, self._option_ids, strict=True):
+            try:
+                hashable_ids.setdefault(old_value, deque()).append(old_id)
+            except TypeError:
+                unhashable_entries.append((old_value, old_id))
+
+        new_ids: list[int] = []
+        for new_value in new_values:
+            option_id: int | None = None
+            try:
+                if queue := hashable_ids.get(new_value):
+                    option_id = queue.popleft()
+            except TypeError:
+                pass
+            if option_id is None and unhashable_entries:
+                for index, (old_value, old_id) in enumerate(unhashable_entries):
+                    if old_value == new_value:
+                        option_id = old_id
+                        unhashable_entries.pop(index)
+                        break
+            if option_id is None:
+                option_id = self._next_option_id
+                self._next_option_id += 1
+            new_ids.append(option_id)
+
+        self._values = new_values
+        self._labels = new_labels
+        self._option_ids = new_ids
+        self._id_to_value = dict(zip(new_ids, new_values, strict=True))
+
+    def _value_to_option_id(self, value: Any) -> int | None:
+        try:
+            return self._option_ids[self._values.index(value)]
+        except ValueError:
+            return None
+
+    def _option_id_to_value(self, option_id: Any) -> Any:
+        if isinstance(option_id, int) and not isinstance(option_id, bool):
+            return self._id_to_value.get(option_id)
+        return None
 
     def _update_options(self) -> None:
         before_value = self.value
-        self._props['options'] = [{'value': index, 'label': option} for index, option in enumerate(self._labels)]
+        self._props['options'] = [
+            {'value': option_id, 'label': option}
+            for option_id, option in zip(self._option_ids, self._labels, strict=True)
+        ]
         self._props[self.VALUE_PROP] = self._value_to_model_value(before_value)
         self.value = before_value  # a scalar is re-validated against the current options
 

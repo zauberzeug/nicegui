@@ -31,10 +31,10 @@ class Toggle(ChoiceElement, DisableableElement):
         self._props.set_bool('clearable', clearable)
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
-        return self._values[e.args] if e.args is not None else None
+        return self._option_id_to_value(e.args) if e.args is not None else None
 
     def _value_to_model_value(self, value: Any) -> Any:
-        return self._values.index(value) if value in self._values else None
+        return self._value_to_option_id(value)
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), *self._labels]

@@ -74,3 +74,24 @@ async def test_toggle_click_with_user(user: User, clearable: bool):
 
     user.find('A').click()  # already selected, should only change if clearable
     await user.should_see('value = None' if clearable else 'value = A')
+
+
+async def test_toggle_stale_option_id(user: User):
+    from nicegui.events import GenericEventArguments
+
+    toggle: ui.toggle
+
+    @ui.page('/')
+    def page():
+        nonlocal toggle
+        toggle = ui.toggle(['A', 'B', 'C'])
+
+    await user.open('/')
+    assert user.client is not None
+
+    toggle.set_options(['C', 'B'])
+    assert [opt['value'] for opt in toggle.props['options']] == [2, 1]
+    toggle._handle_client_change(GenericEventArguments(sender=toggle, client=user.client, args=2))
+    assert toggle.value == 'C'
+    toggle._handle_client_change(GenericEventArguments(sender=toggle, client=user.client, args=0))
+    assert toggle.value is None

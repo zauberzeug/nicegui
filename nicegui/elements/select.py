@@ -107,10 +107,14 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             if e.args is None:
                 value = []
             else:
-                args = [
-                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
-                    for arg in e.args
-                ]
+                args = []
+                for arg in e.args:
+                    if isinstance(arg, dict):
+                        opt_id = arg.get('value')
+                        if isinstance(opt_id, int) and not isinstance(opt_id, bool) and opt_id in self._id_to_value:
+                            args.append(self._id_to_value[opt_id])
+                    else:
+                        args.append(self._handle_new_value(arg))
                 if self._props.get('new-value-mode') == 'add-unique':
                     args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
                 value = [arg for arg in args if arg in self._values]
@@ -120,7 +124,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             new_value = self._handle_new_value(e.args)
             value = new_value if new_value in self._values else None
         else:
-            value = self._values[e.args['value']]
+            value = self._option_id_to_value(e.args.get('value'))
         return value
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
@@ -147,12 +151,12 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             for item in value or []:
                 with suppress(ValueError):
                     index = self._values.index(item)
-                    result.append({'value': index, 'label': self._labels[index]})
+                    result.append({'value': self._option_ids[index], 'label': self._labels[index]})
             return result
         else:
             try:
                 index = self._values.index(value)
-                return {'value': index, 'label': self._labels[index]}
+                return {'value': self._option_ids[index], 'label': self._labels[index]}
             except ValueError:
                 return None
 
