@@ -562,11 +562,11 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
 @pytest.mark.parametrize('df,expected_rows', [
     (pd.DataFrame({'id': [1, 2], 'value': [42, 43]}).set_index('id', drop=False),
      [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
-    (pd.DataFrame({'id': [1, 2]}, index=pd.Index([7, 8], name='id')),
-     [{'id_0': 7, 'id_1': 1}, {'id_0': 8, 'id_1': 2}]),
+    (pd.DataFrame({'id': [1, 2]}, index=pd.MultiIndex.from_arrays([[7, 8], ['a', 'b']], names=['id', 0])),
+     [{0: 'a', 'id': 1}, {0: 'b', 'id': 2}]),
     (pd.DataFrame({'value': [42, 43]}, index=pd.Index([1, 2], name='id')).set_flags(allows_duplicate_labels=False),
      [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
-], ids=['repeated_column', 'other_values', 'no_duplicate_labels'])
+], ids=['repeated_column', 'multilevel_index', 'no_duplicate_labels'])
 async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
     tables: list[ui.table] = []
 
@@ -578,3 +578,12 @@ async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_row
     table, = tables
     assert table.rows == expected_rows
     assert [column['field'] for column in table.columns] == list(expected_rows[0])
+
+    updated = df.copy()
+    updated.iloc[1, 0] = 8
+    table.update_from_pandas(updated)
+    assert [column['field'] for column in table.columns] == list(expected_rows[0])
+    assert table.rows == [expected_rows[0], {**expected_rows[1], df.columns[0]: 8}]
+
+    table.remove_rows(table.rows[1:])
+    assert table.rows == expected_rows[:1]
