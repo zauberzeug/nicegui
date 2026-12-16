@@ -42,7 +42,8 @@ class BackgroundColorElement(Element):
         if color_type == 'prop':
             self._props.pop(self.BACKGROUND_COLOR_PROP, None)
         elif color_type == 'class':
-            self._classes.remove(f'bg-{value}')
+            if f'bg-{value}' in self._classes:
+                self._classes.remove(f'bg-{value}')
         elif color_type == 'style':
             self._style.pop('background-color', None)
 
@@ -150,7 +151,8 @@ class TextColorElement(Element):
         if color_type == 'prop':
             self._props.pop(self.TEXT_COLOR_PROP, None)
         elif color_type == 'class':
-            self._classes.remove(f'text-{value}')
+            if f'text-{value}' in self._classes:
+                self._classes.remove(f'text-{value}')
         elif color_type == 'style':
             self._style.pop('color', None)
 
