@@ -1,48 +1,18 @@
 import DOMPurify from "dompurify";
 
-// Notes on the styles below:
-// - Arrays contain fallbacks: Vue picks the last value supported by the browser.
-// - WebKit includes the padding in `height: 100%` of the image when the parent's height comes from its aspect ratio.
-//   The combination of `height`, `minHeight` and `maxHeight` works around this.
-// - `anchorScope` keeps the overlay and the layers from attaching to another interactive image nested inside this one.
 export default {
   template: `
-    <div
-      :style="{
-        position: 'relative',
-        aspectRatio: aspectRatio,
-        anchorScope: '--nicegui-interactive-image',
-      }"
-    >
+    <div :style="{ aspectRatio: aspectRatio }">
       <img
         ref="img"
         :src="computed_src"
-        :style="{
-          width: '100%',
-          height: ['100%', 'stretch'],
-          minHeight: '100%',
-          maxHeight: '100%',
-          opacity: src ? 1 : 0,
-          anchorName: '--nicegui-interactive-image',
-        }"
+        :style="{ opacity: src ? 1 : 0 }"
         @load="onImageLoaded"
         v-on="onCrossEvents"
         v-on="onUserEvents"
         draggable="false"
       />
-      <svg
-        ref="svg"
-        :style="{
-          position: 'absolute',
-          top: ['0', 'anchor(--nicegui-interactive-image top, 0px)'],
-          left: ['0', 'anchor(--nicegui-interactive-image left, 0px)'],
-          width: ['100%', 'anchor-size(--nicegui-interactive-image width, 100%)'],
-          height: ['100%', 'anchor-size(--nicegui-interactive-image height, 100%)'],
-          pointerEvents: 'none',
-        }"
-        :viewBox="viewBox"
-        preserveAspectRatio="none"
-      >
+      <svg ref="svg" :viewBox="viewBox" preserveAspectRatio="none">
         <g :style="{ display: showCross ? 'block' : 'none' }">
           <line v-if="cross" :x1="x" y1="0" :x2="x" y2="100%" :stroke="cross === true ? 'black' : cross" />
           <line v-if="cross" x1="0" :y1="y" x2="100%" :y2="y" :stroke="cross === true ? 'black' : cross" />

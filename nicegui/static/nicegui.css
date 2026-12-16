@@ -303,20 +303,45 @@
 .nicegui-scene-view[data-initializing] {
   visibility: hidden;
 }
+.nicegui-interactive-image {
+  position: relative;
+  anchor-scope: --nicegui-interactive-image; /* ignore interactive images nested inside this one */
+}
+.nicegui-interactive-image > img:first-child {
+  anchor-name: --nicegui-interactive-image;
+  width: 100%;
+  /* WebKit includes the padding in "height: 100%" when the parent's height comes from its aspect ratio (#6608) */
+  height: 100%;
+  height: stretch;
+  min-height: 100%;
+  max-height: 100%;
+}
+.nicegui-interactive-image > img:first-child + svg,
 .nicegui-interactive-image-layer {
-  aspect-ratio: auto !important;
-  anchor-scope: none !important; /* let the layer find the image of its parent */
-  position: absolute !important;
-  inset: 0;
-  /* anchor the layer to the image instead of the padded outer element (#6608) */
+  /* cover the image, not the padding around it (#6608) */
+  position: absolute;
+  top: 0;
   top: anchor(--nicegui-interactive-image top, 0px);
+  left: 0;
   left: anchor(--nicegui-interactive-image left, 0px);
-  right: anchor(--nicegui-interactive-image right, 0px);
-  bottom: anchor(--nicegui-interactive-image bottom, 0px);
+  width: 100%;
+  width: anchor-size(--nicegui-interactive-image width, 100%);
+  height: 100%;
+  height: anchor-size(--nicegui-interactive-image height, 100%);
   pointer-events: none;
 }
-.nicegui-interactive-image-layer img {
+.nicegui-interactive-image-layer {
+  aspect-ratio: auto !important;
+}
+.nicegui-interactive-image-layer > img {
   display: none;
+}
+.nicegui-interactive-image-layer > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .js-plotly-plot {
   box-sizing: content-box; /* HACK: fix overflow when adding borders to the Plotly plot */
