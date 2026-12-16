@@ -1,8 +1,19 @@
 import DOMPurify from "dompurify";
 
+// Notes on the styles below:
+// - Arrays contain fallbacks: Vue picks the last value supported by the browser.
+// - WebKit includes the padding in `height: 100%` of the image when the parent's height comes from its aspect ratio.
+//   The combination of `height`, `minHeight` and `maxHeight` works around this.
+// - `anchorScope` keeps the overlay and the layers from attaching to another interactive image nested inside this one.
 export default {
   template: `
-    <div :style="{ position: 'relative', aspectRatio: aspectRatio }">
+    <div
+      :style="{
+        position: 'relative',
+        aspectRatio: aspectRatio,
+        anchorScope: '--nicegui-interactive-image',
+      }"
+    >
       <img
         ref="img"
         :src="computed_src"

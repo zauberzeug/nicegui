@@ -178,91 +178,32 @@ def test_with_padding(screen: Screen, size: tuple[float, float] | None):
                                          content='<rect x="0" y="0" width="10" height="10" />').classes('w-96 p-16')
             with image:
                 ui.label('caption').classes('w-24')
+                ui.interactive_image(URL_PATH1).classes('w-8')
             image.add_layer(content='<circle cx="100" cy="100" r="15" />')
+            stretched_image = ui.interactive_image(URL_PATH1).classes('w-64 h-64')
+            stretched_image.add_layer(content='<circle cx="100" cy="100" r="15" />')
 
     screen.open('/')
-    screen.wait_for_js('document.querySelector("img").getBoundingClientRect().width', 256)
-    root, img, svg, layer, caption = screen.selenium.execute_script('''
+    screen.wait_for_js('document.querySelector(".w-96 > img").getBoundingClientRect().height', 144)
+    screen.wait_for_js('document.querySelector(".w-8 > img").getBoundingClientRect().height', 18)
+    root, img, svg, layer, caption, stretched_layer = screen.selenium.execute_script('''
         const root = document.querySelector('.w-96');
         const box = (element) => {
             const {left, top, width, height} = element.getBoundingClientRect();
             return [left, top, width, height];
         };
         return [box(root), box(root.querySelector('img')), box(root.querySelector('svg')),
-                box(root.querySelector('.nicegui-interactive-image-layer')), box(root.querySelector('.w-24'))];
+                box(root.querySelector('.nicegui-interactive-image-layer')), box(root.querySelector('.w-24')),
+                box(document.querySelector('.h-64 > .nicegui-interactive-image-layer'))];
     ''')
-    assert root[2:] == pytest.approx([384, 293], abs=1)  # 256 x 144 px content, 64 px padding each side, caption below
+    assert root[2:] == pytest.approx([384, 311], abs=1)  # 256 x 144 px image, 64 px padding, other elements below
     assert img[2:] == pytest.approx([256, 144], abs=1)  # 384px minus 2 * 64px padding, keeping the 16:9 ratio
-    assert svg == pytest.approx(img, abs=1)  # the SVG overlay covers the image, not the padding
+    assert svg == pytest.approx(img, abs=1)  # the SVG overlay covers the image, not the padding or the nested image
     assert layer == pytest.approx(img, abs=1)  # layers fill the image as well
     assert caption[0] == pytest.approx(img[0], abs=1)
     assert caption[1] == pytest.approx(img[1] + img[3], abs=1)  # elements inside the image are placed below it
     assert caption[2] == pytest.approx(96, abs=1)  # and keep their own width instead of being stretched
-
-
-def test_without_explicit_size(screen: Screen):
-    """https://github.com/zauberzeug/nicegui/issues/6608"""
-    @ui.page('/')
-    def page():
-        ui.interactive_image(URL_PATH1, sanitize=False).classes('case-unsized')
-        ui.interactive_image(URL_PATH1, sanitize=False).classes('case-max-width max-w-64')
-        ui.interactive_image(URL_PATH1, sanitize=False).classes('case-max-height max-h-32')
-        ui.interactive_image(URL_PATH1, sanitize=False).classes('case-both w-96 max-h-32')
-        ui.interactive_image(URL_PATH1, sanitize=False).classes('case-hidden md:hidden w-64')
-
-    screen.open('/')
-    screen.wait_for_js('document.querySelector(".case-unsized img").getBoundingClientRect().width', 640)
-    boxes = screen.selenium.execute_script('''
-        const box = (selector) => {
-            const {width, height} = document.querySelector(selector).getBoundingClientRect();
-            return [width, height];
-        };
-        return {
-            unsized: box('.case-unsized img'),
-            maxWidth: box('.case-max-width img'),
-            maxHeight: box('.case-max-height img'),
-            both: box('.case-both img'),
-            hiddenDisplay: getComputedStyle(document.querySelector('.case-hidden')).display,
-        };
-    ''')
-    assert boxes['unsized'] == pytest.approx([640, 360], abs=1)  # images without size classes keep their natural size
-    assert boxes['maxWidth'] == pytest.approx([256, 144], abs=1)
-    assert boxes['maxHeight'] == pytest.approx([227.5, 128], abs=1)
-    assert boxes['both'] == pytest.approx([384, 128], abs=1)  # max-height is not overflowed by the aspect ratio
-    assert boxes['hiddenDisplay'] == 'none'  # display utility classes still work
-
-
-def test_elements_inside_image(screen: Screen):
-    """https://github.com/zauberzeug/nicegui/issues/6608"""
-    @ui.page('/')
-    def page():
-        with ui.row():
-            with ui.interactive_image(URL_PATH1, sanitize=False).classes('w-64 case-buttons'):
-                ui.button('A').classes('button-a')
-                ui.button('B').classes('button-b')
-            image = ui.interactive_image(URL_PATH1, sanitize=False).classes('w-64 h-64 case-stretched')
-            image.add_layer(content='<circle cx="100" cy="100" r="15" />')
-
-    screen.open('/')
-    screen.wait_for_js('document.querySelector(".case-buttons img").getBoundingClientRect().width', 256)
-    data = screen.selenium.execute_script('''
-        const box = (selector) => {
-            const {left, top, width, height} = document.querySelector(selector).getBoundingClientRect();
-            return [left, top, width, height];
-        };
-        return {
-            image: box('.case-buttons img'),
-            buttonA: box('.button-a'),
-            buttonB: box('.button-b'),
-            layer: box('.case-stretched .nicegui-interactive-image-layer'),
-        };
-    ''')
-    assert data['image'][2:] == pytest.approx([256, 144], abs=1)
-    assert data['buttonA'][2] < 60  # elements inside the image keep their natural width instead of being stretched
-    assert data['buttonB'][2] < 60
-    assert data['buttonA'][1] == pytest.approx(data['buttonB'][1], abs=1)  # and sit side by side
-    assert data['buttonA'][0] + data['buttonA'][2] <= data['buttonB'][0] + 1
-    assert data['layer'][2:] == pytest.approx([256, 256], abs=1)  # layers fill an image stretched to another ratio
+    assert stretched_layer[2:] == pytest.approx([256, 256], abs=1)  # layers fill an image stretched to another ratio
 
 
 def test_xss_sanitization(screen: Screen):

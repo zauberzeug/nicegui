@@ -305,6 +305,7 @@
 }
 .nicegui-interactive-image-layer {
   aspect-ratio: auto !important;
+  anchor-scope: none !important; /* let the layer find the image of its parent */
   position: absolute !important;
   inset: 0;
   /* anchor the layer to the image instead of the padded outer element (#6608) */
