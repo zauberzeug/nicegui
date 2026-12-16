@@ -190,6 +190,7 @@ class Table(FilterElement, component='table.js'):
 
         *Since version 3.12.0:*
         Any DataFrame index other than an unnamed ``RangeIndex`` is auto-included as column(s).
+        An index level with the name and the values of a column is left out.
         Pass ``df.reset_index(drop=True)`` to drop the index instead.
 
         :param df: Pandas DataFrame

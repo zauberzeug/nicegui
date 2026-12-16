@@ -8,7 +8,7 @@ import pytest
 from selenium.webdriver.common.by import By
 
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def columns() -> list:
@@ -557,3 +557,24 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
         screen.should_contain(item)
     for item in unexpected:
         screen.should_not_contain(item)
+
+
+@pytest.mark.parametrize('df,expected_rows', [
+    (pd.DataFrame({'id': [1, 2], 'value': [42, 43]}).set_index('id', drop=False),
+     [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
+    (pd.DataFrame({'id': [1, 2]}, index=pd.Index([7, 8], name='id')),
+     [{'id_0': 7, 'id_1': 1}, {'id_0': 8, 'id_1': 2}]),
+    (pd.DataFrame({'value': [42, 43]}, index=pd.Index([1, 2], name='id')).set_flags(allows_duplicate_labels=False),
+     [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
+], ids=['repeated_column', 'other_values', 'no_duplicate_labels'])
+async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
+    tables: list[ui.table] = []
+
+    @ui.page('/')
+    def page():
+        tables.append(ui.table.from_pandas(df))
+
+    await user.open('/')
+    table, = tables
+    assert table.rows == expected_rows
+    assert [column['field'] for column in table.columns] == list(expected_rows[0])

@@ -25,8 +25,13 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                          'You can convert them to strings using something like '
                          '`df.columns = ["_".join(col) for col in df.columns.values]`.')
 
+    # leave out index levels which repeat a column, e.g. after `set_index('id', drop=False)`
+    repeated = [level for level, name in enumerate(df.index.names)
+                if list(df.columns).count(name) == 1 and df.index.get_level_values(level).equals(pd.Index(df[name]))]
+    if repeated:
+        df = df.reset_index(level=repeated, drop=True)
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
-        df = df.reset_index()
+        df = df.set_flags(allows_duplicate_labels=True).reset_index(allow_duplicates=True)  # numbered below
 
     # labels like timestamps cannot be JSON keys and booleans would become "true" instead of the field name "True";
     # formatting them together as an index makes pandas drop midnight times like it does for values,
@@ -54,7 +59,7 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         df = df.set_axis([unique_key(label) if duplicate else label
                           for label, duplicate in zip(labels, is_duplicate, strict=True)], axis=1)
         duplicate_labels = sorted(set(names[is_duplicate]))
-        warn_once(f'The Pandas DataFrame has duplicate column names {duplicate_labels}. '
+        warn_once(f'The Pandas DataFrame has duplicate column or index names {duplicate_labels}. '
                   'Their field names are numbered to keep them unique, while the column labels stay unchanged.')
 
     def is_special_dtype(dtype) -> bool:
