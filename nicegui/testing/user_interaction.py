@@ -47,6 +47,8 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
+                if event_type == 'contextmenu':
+                    self._update_anchored_menu(element, is_context_click=True)
                 self._dispatch_event(element, event_type, args)
         return self
 
@@ -77,6 +79,7 @@ class UserInteraction(Generic[T]):
 
         assert self.user.client
         with self.user.client:
+            self._update_anchored_menu(element, is_context_click=False)
             if isinstance(element, ui.link):
                 self._dispatch_event(element, 'click')
                 self.user.navigate.to(element.props.get('href', '#'))
@@ -182,3 +185,14 @@ class UserInteraction(Generic[T]):
                 element.value = '' if isinstance(
                     element, (ui.input, ui.date_input, ui.time_input, ui.color_input)) else None
         return self
+
+    @staticmethod
+    def _update_anchored_menu(element: ui.element, *, is_context_click: bool) -> None:
+        for child in element:
+            if child.props.get('no-parent-event', False) or child.props.get('target', True) is not True:
+                continue
+            if is_context_click:
+                if isinstance(child, ui.context_menu):
+                    child.open()
+            elif isinstance(child, (ui.menu, ui.popup)):
+                child.toggle()

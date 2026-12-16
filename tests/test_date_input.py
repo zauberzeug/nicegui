@@ -33,6 +33,9 @@ async def test_date_conversion(user: User, range_input: bool):
 
     await user.open('/')
     await user.should_see('Date')
+    await user.should_not_see(ui.date)
+    user.find('edit_calendar').click()
+    await user.should_see(ui.date)
 
     pairs: list[tuple[str, str | dict[str, str]]] = [
         ('2025-01-01', '2025-01-01'),

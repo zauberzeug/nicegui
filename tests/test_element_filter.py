@@ -320,11 +320,84 @@ async def test_openable_content_visibility(user: User, kind: type) -> None:
     await user.open('/')
     await user.should_not_see('Panel content')
     await user.should_see('Anchor')
-    user.find('Open panel').click()
+    user.find('Open panel' if kind is ui.color_picker else 'Anchor').click()
     await user.should_see('Panel content')
     user.find('Close panel').click()
     await user.should_not_see('Panel content')
     await user.should_see('Anchor')
+
+
+@pytest.mark.parametrize('kind', [ui.expansion, ui.dropdown_button, ui.fab])
+async def test_closed_body_preserves_visible_controls(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with kind(icon='settings').mark('panel') as panel:
+            with ui.row():
+                ui.label('Panel content')
+        if kind is ui.expansion:
+            with panel.add_slot('header'):
+                ui.label('Custom panel header')
+        ui.button('Open panel', on_click=panel.open)
+        ui.button('Close panel', on_click=panel.close)
+
+    await user.open('/')
+    await user.should_see(marker='panel')
+    await user.should_not_see('Panel content')
+    if kind is ui.expansion:
+        await user.should_see('Custom panel header')
+    user.find('Open panel').click()
+    await user.should_see('Panel content')
+    user.find('Close panel').click()
+    await user.should_not_see('Panel content')
+
+
+@pytest.mark.parametrize('kind', [ui.left_drawer, ui.right_drawer, ui.header, ui.footer])
+async def test_hidden_layout_visibility(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with kind(value=False).mark('panel') as panel:
+            ui.label('Panel content')
+        ui.button('Show panel', on_click=panel.show)
+
+    await user.open('/')
+    await user.should_not_see(marker='panel')
+    await user.should_not_see('Panel content')
+    user.find('Show panel').click()
+    await user.should_see(marker='panel')
+    await user.should_see('Panel content')
+
+
+@pytest.mark.parametrize('props', ['no-parent-event', 'target="#other"'])
+async def test_menu_parent_click_respects_anchor_props(user: User, props: str) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor'):
+            with ui.menu().props(props) as menu:
+                ui.label('Menu content')
+        ui.button('Open menu', on_click=menu.open)
+
+    await user.open('/')
+    user.find('Anchor').click()
+    await user.should_not_see('Menu content')
+    user.find('Open menu').click()
+    await user.should_see('Menu content')
+
+
+async def test_context_menu_opens_only_on_context_click(user: User) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor'):
+            with ui.context_menu():
+                ui.menu_item('Menu content')
+
+    await user.open('/')
+    await user.should_not_see('Menu content')
+    user.find('Anchor').click()
+    await user.should_not_see('Menu content')
+    user.find('Anchor').trigger('contextmenu')
+    await user.should_see('Menu content')
+    user.find(ui.menu_item).click()
+    await user.should_not_see('Menu content')
 
 
 async def test_setting_classes(user: User):

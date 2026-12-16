@@ -242,8 +242,8 @@ class Element(Visibility):
             if child.visible and (markdown := child._render_markdown())  # pylint: disable=protected-access
         )
 
-    def _is_visible_for_filter(self) -> bool:
-        """Return whether this element is displayed when its ancestors are visible."""
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:  # pylint: disable=unused-argument
+        """Return whether this element or the specified slot is displayed."""
         return self.visible
 
     def _displayed_contents(self, *, only_visible: bool) -> list:  # pylint: disable=unused-argument

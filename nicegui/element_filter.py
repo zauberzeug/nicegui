@@ -112,9 +112,9 @@ class ElementFilter(Generic[T]):
                 if any(needle in str(haystack) for haystack in element_contents for needle in self._exclude_content):
                     continue
 
-            ancestors = set(element.ancestors())
-            if self._only_visible and not all(e._is_visible_for_filter() for e in (element, *ancestors)):
+            if self._only_visible and not self._is_visible(element):
                 continue
+            ancestors = set(element.ancestors())
             if self._within_instances and not ancestors.issuperset(self._within_instances):
                 continue
             if self._not_within_instances and not ancestors.isdisjoint(self._not_within_instances):
@@ -130,6 +130,16 @@ class ElementFilter(Generic[T]):
                 continue
 
             yield element  # type: ignore[misc]
+
+    @staticmethod
+    def _is_visible(element: Element) -> bool:
+        slot_name: str | None = None
+        while element._is_visible_for_filter(slot_name):  # pylint: disable=protected-access
+            slot = element.parent_slot
+            if slot is None:
+                return True
+            element, slot_name = slot.parent, slot.name
+        return False
 
     def within(self, *,
                kind: type[Element] | None = None,
