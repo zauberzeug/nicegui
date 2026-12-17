@@ -25,17 +25,14 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                          'You can convert them to strings using something like '
                          '`df.columns = ["_".join(col) for col in df.columns.values]`.')
 
-    # Keep field names stable when the values of a column change.
-    colliding_levels = [level for level, name in enumerate(df.index.names) if name is not None and name in df.columns]
-    if len(colliding_levels) == df.index.nlevels:
-        df = df.reset_index(drop=True)
-    elif colliding_levels and isinstance(df.index, pd.MultiIndex):
-        retained_names = [name for level, name in enumerate(df.index.names) if level not in colliding_levels]
-        # Pandas resolves integer names before positions. Clear names while dropping by position.
-        index = df.index.set_names([None] * df.index.nlevels).droplevel(colliding_levels).set_names(retained_names)
-        df = df.set_axis(index, axis=0)
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
-        df = df.reset_index()
+        # leave out index levels named like a column, whatever their values are, so that the field names stay stable
+        index_names = list(df.index.names)
+        is_repeated = [name is not None and name in list(df.columns) for name in index_names]
+        df = df.rename_axis([object() if repeated else name
+                             for name, repeated in zip(index_names, is_repeated, strict=True)])
+        df = df.reset_index()  # puts the index levels in front of the columns
+        df = df.loc[:, [not repeated for repeated in is_repeated] + [True] * (len(df.columns) - len(index_names))]
 
     # labels like timestamps cannot be JSON keys and booleans would become "true" instead of the field name "True";
     # formatting them together as an index makes pandas drop midnight times like it does for values,

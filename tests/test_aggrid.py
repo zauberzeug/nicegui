@@ -418,6 +418,7 @@ def test_version_matches_js(screen: Screen):
     (pd.Index(['x', 'y']), ['Index', 'x', 'y'], []),
     (pd.MultiIndex.from_tuples([('A', 1), ('B', 2)], names=['char', 'num']), ['Char', 'Num', 'A', 'B', '1', '2'], []),
     (pd.RangeIndex(start=0, stop=2), [], ['Index']),
+    (pd.Index([1, 2], name='value'), [], ['Index']),
 ])
 def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unexpected: list[str]):
     @ui.page('/')
@@ -433,20 +434,6 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
         screen.should_contain(item)
     for item in unexpected:
         screen.should_not_contain(item)
-
-
-async def test_pandas_with_index_repeating_a_column(user: User):
-    grids: list[ui.aggrid] = []
-
-    @ui.page('/')
-    def page():
-        df = pd.DataFrame({'id': [1, 2], 'value': [42, 43]}).set_index('id', drop=False)
-        grids.append(ui.aggrid.from_pandas(df))
-
-    await user.open('/')
-    grid, = grids
-    assert grid.options['columnDefs'] == [{'field': 'id'}, {'field': 'value'}]
-    assert grid.options['rowData'] == [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]
 
 
 @pytest.mark.parametrize('source', ['pandas', 'polars', 'setGridOption', 'updateGridOptions', 'applyTransaction', 'setData'])

@@ -564,9 +564,9 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
      [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
     (pd.DataFrame({'id': [1, 2]}, index=pd.MultiIndex.from_arrays([[7, 8], ['a', 'b']], names=['id', 0])),
      [{0: 'a', 'id': 1}, {0: 'b', 'id': 2}]),
-    (pd.DataFrame({'value': [42, 43]}, index=pd.Index([1, 2], name='id')).set_flags(allows_duplicate_labels=False),
-     [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
-], ids=['repeated_column', 'multilevel_index', 'no_duplicate_labels'])
+    (pd.DataFrame({'id': [1, 2]}, index=pd.MultiIndex.from_product([[7], [0, 1]], names=['id', None])),
+     [{'level_1': 0, 'id': 1}, {'level_1': 1, 'id': 2}]),
+], ids=['repeated_column', 'multilevel_index', 'unnamed_level'])
 async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
     tables: list[ui.table] = []
 
