@@ -231,3 +231,27 @@ def test_anywidget_closed_widget(screen: Screen):
 
     screen.open('/')
     screen.should_contain('anywidget!')
+
+
+def test_anywidget_slow_render(screen: Screen):
+    class Widget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            async function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = `anywidget!`;
+                el.appendChild(button);
+                await (new Promise(resolve => setTimeout(resolve, 300)));
+                model.on("msg:custom", msg => button.innerHTML = `custom: ${msg}`);
+            }
+            export default { render };
+        '''
+
+    @ui.page('/')
+    def page():
+        w = Widget()
+        w.close()
+        ui.anywidget(w)
+        w.send('Hi!')
+
+    screen.open('/')
+    screen.wait_for('custom: Hi!')

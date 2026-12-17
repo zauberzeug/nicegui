@@ -56,6 +56,9 @@ export default {
       },
     };
 
+    this.setupDone = false;
+    this.pendingMessages = [];
+
     // Dynamically load esm_content as an ECMAScript module
     const mod = await load_widget(this.esm_content, this.traits._anywidget_id);
     if (signal.aborted) return; // the element was deleted while the module was loading
@@ -69,7 +72,11 @@ export default {
       this.controller.abort(); // AFM: a failing hook aborts its signal, which runs the cleanups wired to it
       throw error;
     }
-
+    // Handle any messages that arrived before setup finished.
+    this.setupDone = true;
+    this.pendingMessages.forEach(
+        ([key, data]) => this.model.callbacks[key]?.forEach(cb => cb(data, [])));
+    this.pendingMessages.length = 0;
     load_css(this.css_content, this.traits._anywidget_id);
   },
   unmounted() {
@@ -80,7 +87,11 @@ export default {
       this.model.set(trait, value);
     },
     handle_message(key, data) {
-      this.model.callbacks[key]?.forEach(cb => cb(data, []));
+      if (this.setupDone) {
+        this.model.callbacks[key]?.forEach(cb => cb(data, []));
+      } else {
+        this.pendingMessages.push([key, data])
+      }
     }
   },
   props: {
