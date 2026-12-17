@@ -19,7 +19,8 @@ with suppress(ImportError):
     optional_features.register('pillow')
 
 
-class InteractiveImage(SourceElement, ContentElement, component='interactive_image.js'):
+class InteractiveImage(SourceElement, ContentElement,
+                       component='interactive_image.js', default_classes='nicegui-interactive-image'):
     CONTENT_PROP = 'content'
     PIL_CONVERT_FORMAT = 'PNG'
 
@@ -121,7 +122,7 @@ class InteractiveImage(SourceElement, ContentElement, component='interactive_ima
                 content=content,
                 size=self._props['size'],
                 sanitize=self._sanitize,
-            ).classes('nicegui-interactive-image-layer')
+            )
             self.on('loaded', lambda e: layer.run_method('updateViewbox', e.args['width'], e.args['height']))
             return layer
 
@@ -131,7 +132,8 @@ class InteractiveImage(SourceElement, ContentElement, component='interactive_ima
         return super()._handle_content_change(content)
 
 
-class InteractiveImageLayer(SourceElement, ContentElement, component='interactive_image.js'):
+class InteractiveImageLayer(SourceElement, ContentElement,
+                            component='interactive_image.js', default_classes='nicegui-interactive-image-layer'):
     CONTENT_PROP = 'content'
     PIL_CONVERT_FORMAT = 'PNG'
 

@@ -2,17 +2,17 @@ import DOMPurify from "dompurify";
 
 export default {
   template: `
-    <div :style="{ position: 'relative', aspectRatio: aspectRatio }">
+    <div :style="{ aspectRatio: aspectRatio }">
       <img
         ref="img"
         :src="computed_src"
-        :style="{ width: '100%', height: '100%', opacity: src ? 1 : 0 }"
+        :style="{ opacity: src ? 1 : 0 }"
         @load="onImageLoaded"
         v-on="onCrossEvents"
         v-on="onUserEvents"
         draggable="false"
       />
-      <svg ref="svg" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none" :viewBox="viewBox" preserveAspectRatio="none">
+      <svg ref="svg" :viewBox="viewBox" preserveAspectRatio="none">
         <g :style="{ display: showCross ? 'block' : 'none' }">
           <line v-if="cross" :x1="x" y1="0" :x2="x" y2="100%" :stroke="cross === true ? 'black' : cross" />
           <line v-if="cross" x1="0" :y1="y" x2="100%" :y2="y" :stroke="cross === true ? 'black' : cross" />
@@ -159,9 +159,10 @@ export default {
   },
   computed: {
     aspectRatio() {
-      if (this.size) return this.size[0] / this.size[1];
+      // "auto" makes the ratio refer to the content box, so padding on the outer element is excluded (#6608)
+      if (this.size) return `auto ${this.size[0]} / ${this.size[1]}`;
       if (this.loaded_image_width && this.loaded_image_height) {
-        return this.loaded_image_width / this.loaded_image_height;
+        return `auto ${this.loaded_image_width} / ${this.loaded_image_height}`;
       }
       return undefined;
     },

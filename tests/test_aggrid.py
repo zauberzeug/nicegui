@@ -418,6 +418,7 @@ def test_version_matches_js(screen: Screen):
     (pd.Index(['x', 'y']), ['Index', 'x', 'y'], []),
     (pd.MultiIndex.from_tuples([('A', 1), ('B', 2)], names=['char', 'num']), ['Char', 'Num', 'A', 'B', '1', '2'], []),
     (pd.RangeIndex(start=0, stop=2), [], ['Index']),
+    (pd.Index([1, 2], name='value'), [], ['Index']),
 ])
 def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unexpected: list[str]):
     @ui.page('/')
