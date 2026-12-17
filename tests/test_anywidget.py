@@ -2,6 +2,7 @@ import anywidget
 import traitlets
 
 from nicegui import ui
+from nicegui.elements.anywidget import AnyWidget
 from nicegui.testing import Screen
 
 
@@ -114,3 +115,143 @@ def test_lifecycle(screen: Screen):
     widget.value = 2  # the widget outlives its element, e.g. in a refreshable
     assert not [record for record in screen.caplog.records if 'still being used' in record.message], \
         'a deleted element must not be updated anymore'
+
+
+def test_custom_message_to_frontend(screen: Screen):
+
+    class SendWidget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = "anywidget";
+                model.on("msg:custom", msg => button.innerHTML = `custom: ${msg}`)
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+        value = traitlets.Int(0).tag(sync=True)
+
+    @ui.page('/')
+    def page():
+        sender = SendWidget()
+        ui.anywidget(sender)
+
+        @ui.button('Send custom').on_click
+        def send_custom() -> None:
+            sender.send('Hi!')
+
+    screen.open('/')
+    screen.click('Send custom')
+    screen.should_contain('custom: Hi!')
+
+
+def test_custom_message_from_frontend(screen: Screen):
+
+    class ReceiveWidget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = "Click me!";
+                model.on("change:value", () => (button.innerHTML = model.get("value")));
+                button.addEventListener("click", () => model.send("Hello!"));
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+        value = traitlets.Unicode('').tag(sync=True)
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.on_msg(self._my_handler)
+
+        def _my_handler(self, widget, msg, buffers):
+            self.value = msg
+
+    @ui.page('/')
+    def page():
+        ui.anywidget(ReceiveWidget())
+
+    screen.open('/')
+    screen.should_not_contain('Hello!')
+    screen.click('Click me!')
+    screen.should_contain('Hello!')
+
+
+def test_custom_message_multiple_elements(screen: Screen):
+
+    class SendWidget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = "anywidget";
+                model.on("msg:custom", msg => button.innerHTML = `custom: ${msg}`)
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+
+    widget_1: AnyWidget
+    widget_2: AnyWidget
+
+    @ui.page('/')
+    def page():
+        sender = SendWidget()
+        nonlocal widget_1
+        nonlocal widget_2
+        widget_1 = ui.anywidget(sender)
+        widget_2 = ui.anywidget(sender)
+
+        @ui.button('Send custom').on_click
+        def send_custom() -> None:
+            sender.send('Hi!')
+
+    screen.open('/')
+    screen.click('Send custom')
+    screen.wait_for('custom: Hi!')
+    assert screen.find_element(widget_1).text == 'custom: Hi!'
+    assert screen.find_element(widget_2).text == 'custom: Hi!'
+
+
+def test_anywidget_closed_widget(screen: Screen):
+    class Widget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = `anywidget!`;
+                el.appendChild(button);
+            }
+            export default { render };
+        '''
+
+    @ui.page('/')
+    def page():
+        w = Widget()
+        w.close()
+        ui.anywidget(w)
+
+    screen.open('/')
+    screen.should_contain('anywidget!')
+
+
+def test_anywidget_slow_render(screen: Screen):
+    class Widget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            async function render({ model, el }) {
+                const button = document.createElement("button");
+                button.innerHTML = `anywidget!`;
+                el.appendChild(button);
+                await (new Promise(resolve => setTimeout(resolve, 300)));
+                model.on("msg:custom", msg => button.innerHTML = `custom: ${msg}`);
+            }
+            export default { render };
+        '''
+
+    @ui.page('/')
+    def page():
+        w = Widget()
+        w.close()
+        ui.anywidget(w)
+        w.send('Hi!')
+
+    screen.open('/')
+    screen.wait_for('custom: Hi!')

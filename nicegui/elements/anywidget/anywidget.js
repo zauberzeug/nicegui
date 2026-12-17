@@ -49,9 +49,15 @@ export default {
         this.callbacks[event]?.forEach((cb) => cb(value));
       },
       send: function (content, callbacks, buffers) {
-        console.warn("anywidget.send() is not yet implemented in NiceGUI", content);
+        if (buffers?.length) {
+          console.warn("anywidget.send() buffers is not yet implemented in NiceGUI");
+        }
+        emit_to_py("msg:custom", content)
       },
     };
+
+    this.setupDone = false;
+    this.pendingMessages = [];
 
     // Dynamically load esm_content as an ECMAScript module
     const mod = await load_widget(this.esm_content, this.traits._anywidget_id);
@@ -66,7 +72,11 @@ export default {
       this.controller.abort(); // AFM: a failing hook aborts its signal, which runs the cleanups wired to it
       throw error;
     }
-
+    // Handle any messages that arrived before setup finished.
+    this.setupDone = true;
+    this.pendingMessages.forEach(
+        ([key, data]) => this.model.callbacks[key]?.forEach(cb => cb(data, [])));
+    this.pendingMessages.length = 0;
     load_css(this.css_content, this.traits._anywidget_id);
   },
   unmounted() {
@@ -76,6 +86,13 @@ export default {
     update_trait(trait, value) {
       this.model.set(trait, value);
     },
+    handle_message(key, data) {
+      if (this.setupDone) {
+        this.model.callbacks[key]?.forEach(cb => cb(data, []));
+      } else {
+        this.pendingMessages.push([key, data])
+      }
+    }
   },
   props: {
     traits: Object,
