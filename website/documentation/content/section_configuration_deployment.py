@@ -543,8 +543,8 @@ doc.text('NiceGUI On Air', '''
 
     Currently On Air is available as a tech preview and can be used free of charge.
     We will gradually improve stability and extend the service with usage statistics, remote terminal access and more.
-    Please let us know your feedback on [GitHub](https://github.com/zauberzeug/nicegui/discussions),
-    [Reddit](https://www.reddit.com/r/nicegui/), or [Discord](https://discord.gg/TEpFeAaF4f).
+    Please let us know your feedback on [GitHub](https://github.com/zauberzeug/nicegui/discussions)
+    or [Reddit](https://www.reddit.com/r/nicegui/).
 
     **Data Privacy:**
     We take your privacy very seriously.
