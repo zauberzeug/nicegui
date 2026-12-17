@@ -18,14 +18,13 @@ with suppress(ImportError):
     from comm import BaseComm
 
     class WidgetComm(BaseComm):
-
         """A minimal Comm object for hooking elements up to an Anywidget"""
 
-        def __init__(self):
+        def __init__(self) -> None:
             super().__init__()
             self._elements: WeakSet[Element] = WeakSet()
 
-        def add_element(self, element: Element):
+        def add_element(self, element: Element) -> None:
             """Add an element to be notified about messages"""
             if self._closed:
                 self.open()
@@ -40,12 +39,12 @@ with suppress(ImportError):
 
         def publish_msg(self, msg_type: str, data: dict[str, Any] | None = None,
                         metadata: dict[str, Any] | None = None,
-                        buffers: list[bytes] | None = None, **keys):
+                        buffers: list[bytes] | None = None, **keys) -> None:
             if msg_type == 'comm_msg' and data and data.get('method') == 'custom':
                 for element in self._elements:
                     element.run_method('handle_message', 'msg:custom', data['content'])
             if buffers:
-                helpers.warn_once("Warning: NiceGUI doesn't support sending buffers to Anywidget.")
+                helpers.warn_once("NiceGUI doesn't support sending buffers to Anywidget.")
 
 if TYPE_CHECKING:
     import anywidget
