@@ -36,36 +36,33 @@ async def _lifespan(_: App):
 
 
 class SocketIoApp(socketio.ASGIApp):
-    """Custom ASGI app to handle ``root_path`` and premature HTTP disconnects.
+    """Custom ASGI app to handle root_path and HTTP requests aborted by the client.
 
-    Works around two upstream issues in ``python-engineio``:
-
-    - ``root_path`` stripping: https://github.com/miguelgrinberg/python-engineio/pull/345
-    - ``KeyError: 'REQUEST_METHOD'`` on early ``http.disconnect``:
-      https://github.com/miguelgrinberg/python-engineio/issues/467
+    - root_path: workaround for https://github.com/miguelgrinberg/python-engineio/pull/345
+    - aborted requests: python-engineio raises a ``KeyError`` or, once
+      https://code.miguelgrinberg.com/miguelgrinberg/python-engineio/issues/10006 is released, doesn't respond at all.
+      But Starlette's ``BaseHTTPMiddleware`` needs a response and raises a ``RuntimeError`` without one.
     """
 
     async def __call__(self, scope, receive, send):
         root_path = scope.get('root_path')
         if root_path and scope['path'].startswith(root_path):
             scope['path'] = scope['path'][len(root_path):]
-        if scope.get('type') == 'http':
-            first_event = await receive()
-            if first_event.get('type') == 'http.disconnect':
-                await Response(status_code=400)(scope, receive, send)
-                return None
+        if scope['type'] != 'http':
+            await super().__call__(scope, receive, send)
+            return
 
-            replayed = False
+        first_message = await receive()
+        if first_message['type'] == 'http.disconnect':
+            await Response(status_code=400)(scope, receive, send)
+            return
 
-            async def wrapped_receive():
-                nonlocal replayed
-                if not replayed:
-                    replayed = True
-                    return first_event
-                return await receive()
+        messages = [first_message]
 
-            return await super().__call__(scope, wrapped_receive, send)
-        return await super().__call__(scope, receive, send)
+        async def replay_receive():
+            return messages.pop() if messages else await receive()
+
+        await super().__call__(scope, replay_receive, send)
 
 
 # NOTE: message types that NiceGUI emits without bytes (see `Client` and `Outbox`); `download` may carry bytes;
