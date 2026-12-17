@@ -16,6 +16,7 @@ from . import (
     section_styling_appearance,
     section_testing,
     section_text_elements,
+    section_troubleshooting,
 )
 from ...design import subheading
 
@@ -144,6 +145,9 @@ tiles = [
      '''),
     (section_security, '''
         Learn about security best practices, common vulnerabilities, and how to write secure NiceGUI applications.
+    '''),
+    (section_troubleshooting, '''
+        Solutions for common problems like a frozen UI, repeated code execution or reloading pages.
     '''),
     (section_foundations, '''
         Why Vue, Quasar, FastAPI, and Tailwind CSS — and how they fit together.
