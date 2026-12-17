@@ -1,5 +1,7 @@
 import socket
 
+import httpx2
+
 from nicegui import ui
 from nicegui.testing import Screen
 
@@ -9,7 +11,7 @@ def test_aborted_polling_request(screen: Screen, capfd) -> None:
     def page():
         ui.label('Hello')
 
-    screen.open('/')
+    screen.start_server()
     with socket.create_connection(('127.0.0.1', Screen.PORT)) as s:
         s.sendall(b'GET /_nicegui_ws/socket.io/?EIO=4&transport=polling HTTP/1.1\r\nHost: localhost\r\n\r\n')
     with socket.create_connection(('127.0.0.1', Screen.PORT)) as s:
@@ -18,5 +20,6 @@ def test_aborted_polling_request(screen: Screen, capfd) -> None:
             b'Host: localhost\r\n'
             b'Content-Length: 10\r\n\r\n'
         )
-    screen.wait(0.5)
+    url = f'http://localhost:{Screen.PORT}/_nicegui_ws/socket.io/?EIO=4&transport=polling'
+    assert httpx2.get(url, timeout=5).status_code == 200, 'the server still answers complete requests'
     assert 'Exception in ASGI application' not in capfd.readouterr().err
