@@ -570,7 +570,10 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
      [{'x_0': 7, 'x_1': 'a', 'id': 1}, {'x_0': 8, 'x_1': 'b', 'id': 2}]),
     (pd.DataFrame([[1, 3], [2, 4]], columns=pd.Index(['id', pd.NA], dtype=object), index=pd.Index([7, 8], name='x')),
      [{'x': 7, 'id': 1, '<NA>': 3}, {'x': 8, 'id': 2, '<NA>': 4}]),
-], ids=['repeated_column', 'multilevel_index', 'unnamed_level', 'repeated_level', 'missing_column_label'])
+    (pd.DataFrame({'id': [1, 2]}, index=pd.Index([7, 8], name='x')).set_flags(allows_duplicate_labels=False),
+     [{'x': 7, 'id': 1}, {'x': 8, 'id': 2}]),
+], ids=['repeated_column', 'multilevel_index', 'unnamed_level', 'repeated_level', 'missing_column_label',
+        'forbidden_duplicates'])
 async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
     tables: list[ui.table] = []
 
