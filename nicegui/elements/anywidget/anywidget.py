@@ -12,6 +12,8 @@ from ...element import Element
 from ...events import GenericEventArguments
 from ..mixins.value_element import ValueElement
 
+optional_features.register('anywidget')
+
 with suppress(ImportError):
     from comm import BaseComm
 
@@ -42,8 +44,6 @@ with suppress(ImportError):
                     element.run_method('handle_message', 'msg:custom', data['content'])
             if buffers:
                 helpers.warn_once("Warning: NiceGUI doesn't support sending buffers to Anywidget.")
-
-    optional_features.register('anywidget')
 
 if TYPE_CHECKING:
     import anywidget
