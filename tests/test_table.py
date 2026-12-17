@@ -566,7 +566,11 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
      [{0: 'a', 'id': 1}, {0: 'b', 'id': 2}]),
     (pd.DataFrame({'id': [1, 2]}, index=pd.MultiIndex.from_product([[7], [0, 1]], names=['id', None])),
      [{'level_1': 0, 'id': 1}, {'level_1': 1, 'id': 2}]),
-], ids=['repeated_column', 'multilevel_index', 'unnamed_level'])
+    (pd.DataFrame({'id': [1, 2]}, index=pd.MultiIndex.from_arrays([[7, 8], ['a', 'b']], names=['x', 'x'])),
+     [{'x_0': 7, 'x_1': 'a', 'id': 1}, {'x_0': 8, 'x_1': 'b', 'id': 2}]),
+    (pd.DataFrame([[1, 3], [2, 4]], columns=pd.Index(['id', pd.NA], dtype=object), index=pd.Index([7, 8], name='x')),
+     [{'x': 7, 'id': 1, '<NA>': 3}, {'x': 8, 'id': 2, '<NA>': 4}]),
+], ids=['repeated_column', 'multilevel_index', 'unnamed_level', 'repeated_level', 'missing_column_label'])
 async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
     tables: list[ui.table] = []
 

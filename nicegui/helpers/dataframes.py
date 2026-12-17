@@ -27,12 +27,10 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
 
     if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
         # leave out index levels named like a column, whatever their values are, so that the field names stay stable
-        index_names = list(df.index.names)
-        is_repeated = [name is not None and name in list(df.columns) for name in index_names]
-        df = df.rename_axis([object() if repeated else name
-                             for name, repeated in zip(index_names, is_repeated, strict=True)])
-        df = df.reset_index()  # puts the index levels in front of the columns
-        df = df.loc[:, [not repeated for repeated in is_repeated] + [True] * (len(df.columns) - len(index_names))]
+        column_names = set(df.columns)
+        is_repeated = [name is not None and name in column_names for name in df.index.names]
+        df = df.reset_index(allow_duplicates=True)  # puts the index levels in front of the columns
+        df = df.loc[:, [not repeated for repeated in is_repeated] + [True] * (len(df.columns) - len(is_repeated))]
 
     # labels like timestamps cannot be JSON keys and booleans would become "true" instead of the field name "True";
     # formatting them together as an index makes pandas drop midnight times like it does for values,
