@@ -27,6 +27,8 @@ with suppress(ImportError):
 
         def add_element(self, element: Element):
             """Add an element to be notified about messages"""
+            if self._closed:
+                self.open()
             self._elements.add(element)
 
         def remove_element(self, element: Element):
