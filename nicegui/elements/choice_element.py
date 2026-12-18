@@ -50,6 +50,8 @@ class ChoiceElement(ValueElement[Any]):
         values = list(self.options) if isinstance(self.options, list) else list(self.options.keys())
         self._labels = list(self.options) if isinstance(self.options, list) else list(self.options.values())
         if values == self._values:
+            self._values = values  # equal values can still be other objects, like True instead of 1
+            self._id_to_value = dict(zip(self._option_ids, values, strict=True))
             return  # every option keeps its ID
 
         hashable_ids: dict[Any, deque[int]] = {}
