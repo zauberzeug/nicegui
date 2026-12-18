@@ -15,6 +15,29 @@ T = TypeVar('T', bound=ui.element)
 _NOT_FOUND = object()
 
 
+def _anchored_menu(element: ui.element, *, context: bool = False) -> Any | None:
+    """Return the menu which the browser opens when the given element is clicked or, with ``context``, right-clicked.
+
+    Such a click reaches the parents of the element as well and is handled by the nearest menu only.
+    """
+    if not context and isinstance(element, (ui.checkbox, ui.switch, ui.radio, ui.dropdown_button, ui.tree)):
+        return None  # these elements keep their clicks to themselves
+    # the browser moves menus and popups out of their parents, so a click inside does not reach the elements around them
+    overlays = (ui.menu, ui.context_menu, ui.popup, ui.dropdown_button)
+    is_overlay = isinstance(element, (ui.menu, ui.context_menu, ui.popup))
+    ancestors = [] if is_overlay else takewhile(lambda e: not isinstance(e, overlays), element.ancestors())
+    for parent in (element, *ancestors):
+        if not context and isinstance(parent, DisableableElement) and not parent.enabled:
+            return None  # a disabled element swallows clicks, but not right-clicks
+        if parent is element and isinstance(element, (ui.expansion, ui.fab, ui.step)):
+            continue  # a click on their header does not reach their content
+        for child in parent.default_slot.children:
+            if isinstance(child, (ui.menu, ui.context_menu, ui.popup)) and bool(child.props.get('context-menu')) == context \
+                    and not child.props.get('no-parent-event') and child.props.get('target', True) is True:
+                return child
+    return None
+
+
 class UserInteraction(Generic[T]):
 
     def __init__(self, user: User, elements: set[T], target: str | type[T] | None) -> None:
@@ -48,6 +71,8 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
+                if event_type.split('.', maxsplit=1)[0] == 'contextmenu' and (context_menu := _anchored_menu(element, context=True)):
+                    context_menu.open()
                 self._dispatch_event(element, event_type, args)
         return self
 
@@ -84,6 +109,10 @@ class UserInteraction(Generic[T]):
 
         assert self.user.client
         with self.user.client:
+            # the browser toggles this menu itself, independent of what the click handlers below do with it
+            menu = _anchored_menu(element)
+            menu_value = menu is not None and not menu.value
+
             if isinstance(element, ui.link):
                 self._dispatch_event(element, 'click')
                 self.user.navigate.to(element.props.get('href', '#'))
@@ -198,6 +227,19 @@ class UserInteraction(Generic[T]):
             # a dropdown button with auto-close closes after any click inside its menu
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
                 dropdown.value = False
+
+            # a menu with auto-close closes after any click inside it, together with the menus, popups and dropdown buttons
+            # around it, up to the next dialog or menu with separate-close-popup (like "closePortalMenus" in Quasar)
+            inner_menu = next((e for e in element.ancestors() if isinstance(e, overlays)), None)
+            if isinstance(inner_menu, (ui.menu, ui.context_menu)) and inner_menu.props.get('auto-close'):
+                for outer in takewhile(lambda e: not isinstance(e, ui.dialog), (inner_menu, *inner_menu.ancestors())):
+                    if isinstance(outer, (*overlays, ui.dropdown_button)) and not outer.is_deleted:
+                        outer.close()
+                        if outer.props.get('separate-close-popup'):
+                            break
+
+            if menu is not None and not menu.is_deleted:
+                menu.value = menu_value
 
         return self
 

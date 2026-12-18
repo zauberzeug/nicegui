@@ -27,6 +27,18 @@ async def test_empty_value_with_preview(user: User):
     await user.should_see('background: transparent')
 
 
+async def test_opening_color_picker(user: User):
+    @ui.page('/')
+    def page():
+        ui.color_input(label='Color')
+
+    await user.open('/')
+    user.find('Color').click()  # in the browser only the button opens the picker
+    await user.should_not_see(ui.color_picker)
+    user.find('colorize').click()
+    await user.should_see(ui.color_picker)
+
+
 def test_picking_color(screen: Screen):
     output: ui.label
 

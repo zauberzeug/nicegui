@@ -307,6 +307,69 @@ async def test_find_only_visible(user: User):
     await user.open('/')
 
 
+@pytest.mark.parametrize('kind', [ui.menu, ui.popup, ui.color_picker])
+async def test_openable_content_visibility(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor'):
+            with kind() as panel:
+                ui.label('Panel content')
+                ui.button('Close panel', on_click=panel.close)
+        ui.button('Open panel', on_click=panel.open)
+
+    await user.open('/')
+    await user.should_not_see('Panel content')
+    await user.should_see('Anchor')
+    user.find('Open panel' if kind is ui.color_picker else 'Anchor').click()
+    await user.should_see('Panel content')
+    user.find(kind).click()  # a click on the panel itself does not reach its parent
+    await user.should_see('Panel content')
+    user.find('Close panel').click()
+    await user.should_not_see('Panel content')
+    await user.should_see('Anchor')
+
+
+@pytest.mark.parametrize('kind', [ui.expansion, ui.dropdown_button, ui.fab])
+async def test_closed_body_preserves_visible_controls(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with kind(icon='settings').mark('panel') as panel:
+            with ui.row():
+                ui.label('Panel content')
+            with ui.menu():
+                ui.label('Menu content')
+        if kind is ui.expansion:
+            with panel.add_slot('header'):
+                ui.label('Custom panel header')
+
+    await user.open('/')
+    await user.should_see(marker='panel')
+    await user.should_not_see('Panel content')
+    if kind is ui.expansion:
+        await user.should_see('Custom panel header')
+    user.find(marker='panel').click()
+    await user.should_see('Panel content')
+    await user.should_not_see('Menu content')  # a click on the header does not reach a menu in the content
+    user.find(marker='panel').click()
+    await user.should_not_see('Panel content')
+
+
+@pytest.mark.parametrize('kind', [ui.left_drawer, ui.right_drawer, ui.header, ui.footer])
+async def test_hidden_layout_visibility(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with kind(value=False).mark('panel') as panel:
+            ui.label('Panel content')
+        ui.button('Show panel', on_click=panel.show)
+
+    await user.open('/')
+    await user.should_not_see(marker='panel')
+    await user.should_not_see('Panel content')
+    user.find('Show panel').click()
+    await user.should_see(marker='panel')
+    await user.should_see('Panel content')
+
+
 async def test_setting_classes(user: User):
     @ui.page('/')
     def page():

@@ -80,6 +80,9 @@ class Drawer(ValueElement[bool | None], default_classes='nicegui-drawer'):
         self.value = False
         return self
 
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        return self.value is not False and super()._is_visible_for_filter(slot)
+
     def _handle_value_change(self, value: Any) -> None:
         super()._handle_value_change(value)
         self._props['show-if-above'] = value is None
