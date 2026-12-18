@@ -53,6 +53,8 @@ def test_radio_set_options(screen: Screen):
     screen.should_contain('D')
     screen.should_contain('E')
     screen.should_contain('Value: C')
+    screen.click('D')  # a new option below one that was moved up
+    screen.should_contain('Value: D')
 
     radio.set_options(['X', 'Y', 'Z'])
     screen.should_contain('X')
