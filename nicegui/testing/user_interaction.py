@@ -76,8 +76,9 @@ class UserInteraction(Generic[T]):
             return self
         element = min(enabled_elements, key=lambda e: e.id)  # deterministically pick the element with the lowest ID
 
-        # the browser moves menus out of their parents, so a click inside does not reach the elements around them
-        ancestors = list(takewhile(lambda e: not isinstance(e, (ui.menu, ui.context_menu)), element.ancestors()))
+        # the browser moves menus and popups out of their parents, so a click inside does not reach the elements around them
+        overlays = (ui.menu, ui.context_menu, ui.popup)
+        ancestors = list(takewhile(lambda e: not isinstance(e, overlays), element.ancestors()))
         dropdown = next((e for e in ancestors if isinstance(e, ui.dropdown_button)), None)
         items = [e for e in takewhile(lambda e: e is not dropdown, ancestors) if isinstance(e, ui.item) and e.enabled]
 
@@ -137,7 +138,8 @@ class UserInteraction(Generic[T]):
                 # QBtnDropdown emits the click first and updates its value when the menu is shown or hidden;
                 # the main button of a split dropdown button never opens the menu, it only closes it
                 self._dispatch_event(element, 'click')
-                element.value = False if element.props.get('split') else not element.value
+                if not element.is_deleted:
+                    element.value = False if element.props.get('split') else not element.value
 
             elif isinstance(element, ui.chip) and hasattr(element, 'selected'):  # only set for selectable chips
                 element.set_selected(not element.selected)
