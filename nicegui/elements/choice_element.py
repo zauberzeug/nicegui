@@ -54,26 +54,27 @@ class ChoiceElement(ValueElement[Any]):
             self._id_to_value = dict(zip(self._option_ids, values, strict=True))
             return  # every option keeps its ID
 
-        hashable_ids: dict[Any, deque[int]] = {}
-        unhashable_ids: list[tuple[Any, int]] = []
+        # the IDs of the previous values; values of list options can be unhashable and can occur more than once
+        hashable_value_ids: dict[Any, deque[int]] = {}
+        unhashable_value_ids: list[tuple[Any, int]] = []
         for old_value, old_id in zip(self._values, self._option_ids, strict=True):
             try:
-                hashable_ids.setdefault(old_value, deque()).append(old_id)
+                hashable_value_ids.setdefault(old_value, deque()).append(old_id)
             except TypeError:
-                unhashable_ids.append((old_value, old_id))
+                unhashable_value_ids.append((old_value, old_id))
 
         self._values = values
         self._option_ids = []
         for value in values:
             option_id: int | None = None
             try:
-                if queue := hashable_ids.get(value):
+                if queue := hashable_value_ids.get(value):
                     option_id = queue.popleft()
             except TypeError:
-                for index, (old_value, old_id) in enumerate(unhashable_ids):
+                for index, (old_value, old_id) in enumerate(unhashable_value_ids):
                     if old_value == value:
                         option_id = old_id
-                        del unhashable_ids[index]
+                        del unhashable_value_ids[index]
                         break
             if option_id is None:
                 option_id = self._next_option_id
