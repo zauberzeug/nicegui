@@ -210,7 +210,7 @@ async def test_split_dropdown_button_emits_click_without_opening(user: User, val
     def page():
         nonlocal button
         button = ui.dropdown_button('my element', split=True, value=value)
-        button.on('click', lambda e: ui.notify('Clicked'))
+        button.on('click', lambda: ui.notify('Clicked'))
 
     await user.open('/')
     user.find('element').click()
@@ -254,9 +254,8 @@ async def test_fab_action_closes_the_fab(user: User, auto_close: bool) -> None:
     @ui.page('/')
     def page():
         nonlocal fab
-        with ui.fab('sym-o-home') as f:
+        with ui.fab('sym-o-home') as fab:
             ui.fab_action('info', label='Action 1', on_click=lambda: ui.notify('clicked'), auto_close=auto_close)
-        fab = f
 
     await user.open('/')
     user.find(ui.fab).click()
