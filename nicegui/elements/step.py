@@ -26,3 +26,6 @@ class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
         self.stepper = cast(ValueElement, context.slot.parent)
         if self.stepper.value is None:
             self.stepper.value = name
+
+    def _displayed_contents(self, *, only_visible: bool) -> list:
+        return [*super()._displayed_contents(only_visible=only_visible), self._props.get('title')]
