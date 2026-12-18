@@ -67,7 +67,7 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
-                if event_type == 'contextmenu' and (context_menu := _anchored_menu(element, context=True)):
+                if event_type.split('.', maxsplit=1)[0] == 'contextmenu' and (context_menu := _anchored_menu(element, context=True)):
                     context_menu.open()
                 self._dispatch_event(element, event_type, args)
         return self
@@ -223,6 +223,13 @@ class UserInteraction(Generic[T]):
             # a dropdown button with auto-close closes after any click inside its menu
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
                 dropdown.value = False
+
+            # a menu with auto-close closes after any click inside it, together with the menus around it
+            inner_menu = next((e for e in element.ancestors() if isinstance(e, overlays)), None)
+            if isinstance(inner_menu, (ui.menu, ui.context_menu)) and inner_menu.props.get('auto-close'):
+                for outer_menu in (inner_menu, *inner_menu.ancestors()):
+                    if isinstance(outer_menu, (ui.menu, ui.context_menu)) and not outer_menu.is_deleted:
+                        outer_menu.close()
 
             if menu is not None and not menu.is_deleted:
                 menu.value = menu_value

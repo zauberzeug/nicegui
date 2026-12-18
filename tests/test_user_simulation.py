@@ -352,8 +352,8 @@ async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
             ui.label('Anchor')
             with ui.menu():
                 with ui.menu_item('Menu content', auto_close=False):
-                    with ui.menu():
-                        ui.menu_item('Submenu content')
+                    with ui.menu().props('auto-close'):
+                        ui.item('Submenu content')
 
     await user.open('/')
     user.find('Anchor').click()
@@ -361,10 +361,13 @@ async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
     await user.should_not_see('Submenu content')
     user.find('Menu content').click()
     await user.should_see('Submenu content')
+    user.find('Submenu content').click()  # "auto-close" closes the menus around the submenu as well
+    await user.should_not_see('Menu content')
 
 
+@pytest.mark.parametrize('event', ['contextmenu', 'contextmenu.prevent'])
 @pytest.mark.parametrize('create_menu', [ui.context_menu, lambda: ui.menu().props('context-menu')])
-async def test_context_menu_opens_only_on_context_click(user: User, create_menu: Callable) -> None:
+async def test_context_menu_opens_only_on_context_click(user: User, create_menu: Callable, event: str) -> None:
     @ui.page('/')
     def page():
         with ui.card():
@@ -376,7 +379,7 @@ async def test_context_menu_opens_only_on_context_click(user: User, create_menu:
     await user.should_not_see('Menu content')
     user.find('Anchor').click()
     await user.should_not_see('Menu content')
-    user.find('Anchor').trigger('contextmenu')
+    user.find('Anchor').trigger(event)
     await user.should_see('Menu content')
     user.find(ui.menu_item).click()
     await user.should_not_see('Menu content')
