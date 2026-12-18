@@ -24,9 +24,13 @@ def _anchored_menu(element: ui.element, *, context: bool = False) -> Any | None:
         return None  # these elements keep their clicks to themselves
     # the browser moves menus and popups out of their parents, so a click inside does not reach the elements around them
     overlays = (ui.menu, ui.context_menu, ui.popup, ui.dropdown_button)
-    for parent in (element, *takewhile(lambda e: not isinstance(e, overlays), element.ancestors())):
+    is_overlay = isinstance(element, (ui.menu, ui.context_menu, ui.popup))
+    ancestors = [] if is_overlay else takewhile(lambda e: not isinstance(e, overlays), element.ancestors())
+    for parent in (element, *ancestors):
         if not context and isinstance(parent, DisableableElement) and not parent.enabled:
             return None  # a disabled element swallows clicks, but not right-clicks
+        if parent is element and isinstance(element, (ui.expansion, ui.fab, ui.step)):
+            continue  # a click on their header does not reach their content
         for child in parent.default_slot.children:
             if isinstance(child, (ui.menu, ui.context_menu, ui.popup)) and bool(child.props.get('context-menu')) == context \
                     and not child.props.get('no-parent-event') and child.props.get('target', True) is True:
@@ -224,12 +228,15 @@ class UserInteraction(Generic[T]):
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
                 dropdown.value = False
 
-            # a menu with auto-close closes after any click inside it, together with the menus around it
+            # a menu with auto-close closes after any click inside it, together with the menus, popups and dropdown buttons
+            # around it, up to the next dialog or menu with separate-close-popup (like "closePortalMenus" in Quasar)
             inner_menu = next((e for e in element.ancestors() if isinstance(e, overlays)), None)
             if isinstance(inner_menu, (ui.menu, ui.context_menu)) and inner_menu.props.get('auto-close'):
-                for outer_menu in (inner_menu, *inner_menu.ancestors()):
-                    if isinstance(outer_menu, (ui.menu, ui.context_menu)) and not outer_menu.is_deleted:
-                        outer_menu.close()
+                for outer in takewhile(lambda e: not isinstance(e, ui.dialog), (inner_menu, *inner_menu.ancestors())):
+                    if isinstance(outer, (*overlays, ui.dropdown_button)) and not outer.is_deleted:
+                        outer.close()
+                        if outer.props.get('separate-close-popup'):
+                            break
 
             if menu is not None and not menu.is_deleted:
                 menu.value = menu_value

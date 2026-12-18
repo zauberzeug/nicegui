@@ -322,6 +322,8 @@ async def test_openable_content_visibility(user: User, kind: type) -> None:
     await user.should_see('Anchor')
     user.find('Open panel' if kind is ui.color_picker else 'Anchor').click()
     await user.should_see('Panel content')
+    user.find(kind).click()  # a click on the panel itself does not reach its parent
+    await user.should_see('Panel content')
     user.find('Close panel').click()
     await user.should_not_see('Panel content')
     await user.should_see('Anchor')
@@ -334,6 +336,8 @@ async def test_closed_body_preserves_visible_controls(user: User, kind: type) ->
         with kind(icon='settings').mark('panel') as panel:
             with ui.row():
                 ui.label('Panel content')
+            with ui.menu():
+                ui.label('Menu content')
         if kind is ui.expansion:
             with panel.add_slot('header'):
                 ui.label('Custom panel header')
@@ -345,6 +349,7 @@ async def test_closed_body_preserves_visible_controls(user: User, kind: type) ->
         await user.should_see('Custom panel header')
     user.find(marker='panel').click()
     await user.should_see('Panel content')
+    await user.should_not_see('Menu content')  # a click on the header does not reach a menu in the content
     user.find(marker='panel').click()
     await user.should_not_see('Panel content')
 

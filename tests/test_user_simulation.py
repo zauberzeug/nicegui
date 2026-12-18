@@ -348,20 +348,24 @@ async def test_menu_toggles_on_parent_click_despite_click_handler(user: User, me
 async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
     @ui.page('/')
     def page():
-        with ui.button():
-            ui.label('Anchor')
-            with ui.menu():
-                with ui.menu_item('Menu content', auto_close=False):
-                    with ui.menu().props('auto-close'):
-                        ui.item('Submenu content')
+        with ui.dropdown_button('Dropdown'):
+            with ui.button():
+                ui.label('Anchor')
+                with ui.menu():
+                    with ui.menu_item('Menu content', auto_close=False):
+                        with ui.menu().props('auto-close'):
+                            ui.item('Submenu content')
 
     await user.open('/')
+    user.find('Dropdown').click()
     user.find('Anchor').click()
     await user.should_see('Menu content')
     await user.should_not_see('Submenu content')
     user.find('Menu content').click()
     await user.should_see('Submenu content')
-    user.find('Submenu content').click()  # "auto-close" closes the menus around the submenu as well
+    user.find('Submenu content').click()  # "auto-close" closes the menus and the dropdown button around the submenu
+    await user.should_not_see('Anchor')
+    user.find('Dropdown').click()
     await user.should_not_see('Menu content')
 
 
