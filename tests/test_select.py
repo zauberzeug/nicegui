@@ -119,18 +119,27 @@ def test_click_while_disabling(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
-def test_click_on_renamed_option(screen: Screen):
+@pytest.mark.parametrize('options, new_options, click, expected_value, expected_text', [
+    ({'a': 'Apple', 'b': 'Banana', 'c': 'Cherry'}, {'a': 'Apricot', 'b': 'Banana', 'c': 'Cherry'}, 'Apple', 'a', 'Apricot'),
+    (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Cherry',
+     'Cherry', None),  # not the option at its old index (#6602)
+    (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Apple',
+     'Banana', 'Banana'),  # the option is gone, the value is kept
+])
+def test_click_on_changed_option(screen: Screen, options: list | dict, new_options: list | dict,
+                                 click: str, expected_value: str, expected_text: str | None):
     @ui.page('/')
     def page():
-        s = ui.select(['Apple', 'Banana'])
-        s.on('popup-show', lambda: s.set_options(['Apricot', 'Banana']))
-        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        s = ui.select(options, value=list(options)[1])
+        s.on('popup-show', lambda: s.set_options(new_options))
+        s.on('update:model-value', lambda: ui.notify(f'value = {s.value}'))  # arrives without the delay of an update
 
     screen.open('/')
     screen.find_by_class('q-select').click()
-    screen.click('Apple')  # the renamed options are still on their way
-    screen.should_contain('value = Apricot')
-    screen.wait_for(lambda: screen.find_by_class('q-field__native').text == 'Apricot')
+    screen.click(click)  # the changed options are still on their way
+    screen.should_contain(f'value = {expected_value}')
+    if expected_text is not None:  # the update on its way can still replace a click the server took over (#6603)
+        screen.wait_for(lambda: screen.find_by_class('q-field__native').text == expected_text)
 
 
 def test_changing_options(screen: Screen):

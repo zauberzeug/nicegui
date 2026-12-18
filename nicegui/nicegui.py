@@ -36,16 +36,33 @@ async def _lifespan(_: App):
 
 
 class SocketIoApp(socketio.ASGIApp):
-    """Custom ASGI app to handle root_path.
+    """Custom ASGI app to handle root_path and HTTP requests aborted by the client.
 
-    This is a workaround for https://github.com/miguelgrinberg/python-engineio/pull/345
+    - root_path: workaround for https://github.com/miguelgrinberg/python-engineio/pull/345
+    - aborted requests: python-engineio raises a ``KeyError`` or, once
+      https://code.miguelgrinberg.com/miguelgrinberg/python-engineio/issues/10006 is released, doesn't respond at all.
+      But Starlette's ``BaseHTTPMiddleware`` needs a response and raises a ``RuntimeError`` without one.
     """
 
     async def __call__(self, scope, receive, send):
         root_path = scope.get('root_path')
         if root_path and scope['path'].startswith(root_path):
             scope['path'] = scope['path'][len(root_path):]
-        return await super().__call__(scope, receive, send)
+        if scope['type'] != 'http':
+            await super().__call__(scope, receive, send)
+            return
+
+        first_message = await receive()
+        if first_message['type'] == 'http.disconnect':
+            await Response(status_code=400)(scope, receive, send)
+            return
+
+        messages = [first_message]
+
+        async def replay_receive():
+            return messages.pop() if messages else await receive()
+
+        await super().__call__(scope, replay_receive, send)
 
 
 # NOTE: message types that NiceGUI emits without bytes (see `Client` and `Outbox`); `download` may carry bytes;

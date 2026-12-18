@@ -108,8 +108,9 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                 value = []
             else:
                 args = [
-                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
+                    self._id_to_value[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
                     for arg in e.args
+                    if not isinstance(arg, dict) or arg['value'] in self._id_to_value  # skip options that are gone
                 ]
                 if self._props.get('new-value-mode') == 'add-unique':
                     args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
@@ -120,7 +121,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             new_value = self._handle_new_value(e.args)
             value = new_value if new_value in self._values else None
         else:
-            value = self._values[e.args['value']]
+            value = self._id_to_value.get(e.args['value'], self.value)  # an option that is gone changes nothing
         return value
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
@@ -147,12 +148,12 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             for item in value or []:
                 with suppress(ValueError):
                     index = self._values.index(item)
-                    result.append({'value': index, 'label': self._labels[index]})
+                    result.append({'value': self._option_ids[index], 'label': self._labels[index]})
             return result
         else:
             try:
                 index = self._values.index(value)
-                return {'value': index, 'label': self._labels[index]}
+                return {'value': self._option_ids[index], 'label': self._labels[index]}
             except ValueError:
                 return None
 
