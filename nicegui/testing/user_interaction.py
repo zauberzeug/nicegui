@@ -14,11 +14,6 @@ T = TypeVar('T', bound=ui.element)
 _NOT_FOUND = object()
 
 
-def _boolean_prop(value: Any) -> bool:
-    """Interpret a Quasar Boolean prop, which is false for ``False`` and the string ``"false"``."""
-    return value is not False and not (isinstance(value, str) and value.strip().lower() == 'false')
-
-
 class UserInteraction(Generic[T]):
 
     def __init__(self, user: User, elements: set[T], target: str | type[T] | None) -> None:
@@ -80,6 +75,8 @@ class UserInteraction(Generic[T]):
             return self
         element = min(enabled_elements, key=lambda e: e.id)  # deterministically pick the element with the lowest ID
 
+        dropdown = next((e for e in element.ancestors() if isinstance(e, ui.dropdown_button)), None)
+
         assert self.user.client
         with self.user.client:
             if isinstance(element, ui.link):
@@ -123,21 +120,22 @@ class UserInteraction(Generic[T]):
                 self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.expansion):
-                if not _boolean_prop(element.props.get('expand-icon-toggle', False)):
+                if not element.props.get('expand-icon-toggle'):  # with this prop the header is not clickable at all
                     element.value = not element.value
                     if element.value and (group := element.props.get('group')) is not None:
                         for other in list(self.user.client.elements.values()):
                             if isinstance(other, ui.expansion) and other is not element \
-                                    and other.props.get('group') == group:
+                                    and other.enabled and other.props.get('group') == group:
                                 other.value = False
-                self._dispatch_event(element, 'click')
+                    self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.dropdown_button):
-                if not _boolean_prop(element.props.get('split', False)):
-                    element.value = not element.value
+                # QBtnDropdown emits the click first and updates its value when the menu is shown or hidden;
+                # the main button of a split dropdown button never opens the menu, it only closes it
                 self._dispatch_event(element, 'click')
+                element.value = False if element.props.get('split') else not element.value
 
-            elif isinstance(element, ui.chip) and 'selected' in element.props:
+            elif isinstance(element, ui.chip) and hasattr(element, 'selected'):  # only set for selectable chips
                 element.set_selected(not element.selected)
                 self._dispatch_event(element, 'click')
 
@@ -147,10 +145,9 @@ class UserInteraction(Generic[T]):
                 self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.step):
-                stepper = element.stepper
-                if _boolean_prop(stepper.props.get('header-nav', True)) \
-                        and _boolean_prop(element.props.get('header-nav', True)):
-                    stepper.value = element.props['name']
+                # QStepper needs the "header-nav" prop to be exactly true, on QStep it is true by default
+                if element.stepper.props.get('header-nav') is True and element.props.get('header-nav', True) is True:
+                    element.stepper.value = element.props['name']
                 self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.tree) and isinstance(self.target, str):
@@ -185,19 +182,13 @@ class UserInteraction(Generic[T]):
                         self._dispatch_event(element, 'update:expanded', expanded)
 
             else:
-                self._close_auto_closing_dropdown(element)
                 self._dispatch_event(element, 'click')
 
-        return self
+            # a dropdown button with auto-close closes after any click inside its menu
+            if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
+                dropdown.value = False
 
-    def _close_auto_closing_dropdown(self, element: ui.element) -> None:
-        """Close a dropdown button whose item was clicked and that closes on item clicks."""
-        chain = [element, *element.ancestors()]
-        for index, ancestor in enumerate(chain):
-            if isinstance(ancestor, ui.dropdown_button):
-                if any(isinstance(e, ui.item) for e in chain[:index]) and ancestor.props.get('auto-close'):
-                    ancestor.value = False
-                return
+        return self
 
     def _find_option(self, element: ui.select | ui.radio | ui.toggle) -> Any:
         """Return the value of the option whose label, as ``find`` reads it, is the clicked text."""
