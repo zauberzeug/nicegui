@@ -15,10 +15,10 @@ DECLARATION_PATTERN = re.compile(r'''
 # A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes and parentheses
 (?:
     [^;'"(]                 # an ordinary character
-    | '(?:[^'\\]|\\.)*'     # a string in single quotes, allowing escaped quotes
-    | "(?:[^"\\]|\\.)*"     # a string in double quotes, allowing escaped quotes
+    | '[^'\\]*(?:\\.[^'\\]*)*'   # a string in single quotes, allowing escaped quotes
+    | "[^"\\]*(?:\\.[^"\\]*)*"   # a string in double quotes, allowing escaped quotes
     | \(                    # a parenthesized group like "url(data:image/png;base64,...)"
-        (?:[^)'"] | '(?:[^'\\]|\\.)*' | "(?:[^"\\]|\\.)*")*     # which may contain quoted strings with ")"
+        (?:[^)'"] | '[^'\\]*(?:\\.[^'\\]*)*' | "[^"\\]*(?:\\.[^"\\]*)*")*     # which may contain quoted strings with ")"
       \)
     | ['"(]                 # an unmatched quote or parenthesis, taken as an ordinary character
 )+
