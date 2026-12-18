@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from itertools import takewhile
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
 from nicegui import events, helpers, ui
@@ -75,8 +76,10 @@ class UserInteraction(Generic[T]):
             return self
         element = min(enabled_elements, key=lambda e: e.id)  # deterministically pick the element with the lowest ID
 
-        items = [e for e in element.ancestors() if isinstance(e, ui.item) and e.enabled]
-        dropdown = next((e for e in element.ancestors() if isinstance(e, ui.dropdown_button)), None)
+        # the browser moves menus out of their parents, so a click inside does not reach the elements around them
+        ancestors = list(takewhile(lambda e: not isinstance(e, (ui.menu, ui.context_menu)), element.ancestors()))
+        dropdown = next((e for e in ancestors if isinstance(e, ui.dropdown_button)), None)
+        items = [e for e in takewhile(lambda e: e is not dropdown, ancestors) if isinstance(e, ui.item) and e.enabled]
 
         assert self.user.client
         with self.user.client:

@@ -268,21 +268,30 @@ async def test_fab_action_closes_the_fab(user: User, auto_close: bool) -> None:
 
 async def test_click_on_item_text_calls_its_click_handler(user: User) -> None:
     menu: ui.menu
+    submenu: ui.menu
 
     @ui.page('/')
     def page():
-        nonlocal menu
+        nonlocal menu, submenu
         with ui.list():
             ui.item('list item', on_click=lambda: ui.notify('Clicked list item'))
         with ui.button('button'):
             with ui.menu() as menu:
-                ui.menu_item('menu item', on_click=lambda: ui.notify('Clicked menu item'))
+                with ui.menu_item('menu item', on_click=lambda: ui.notify('Clicked menu item')):
+                    with ui.menu() as submenu:
+                        ui.menu_item('sub item', on_click=lambda: ui.notify('Clicked sub item'))
 
     await user.open('/')
     user.find('list item').click()
     await user.should_see('Clicked list item')
 
     menu.open()
+    submenu.open()
+    user.find('sub item').click()
+    await user.should_see('Clicked sub item')
+    await user.should_not_see('Clicked menu item')  # the submenu is not inside the menu item in the browser
+    assert menu.value is True
+
     user.find('menu item').click()
     await user.should_see('Clicked menu item')
     assert menu.value is False
