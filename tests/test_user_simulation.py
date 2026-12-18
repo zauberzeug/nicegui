@@ -266,6 +266,28 @@ async def test_fab_action_closes_the_fab(user: User, auto_close: bool) -> None:
     assert fab.value is not auto_close
 
 
+async def test_click_on_item_text_calls_its_click_handler(user: User) -> None:
+    menu: ui.menu
+
+    @ui.page('/')
+    def page():
+        nonlocal menu
+        with ui.list():
+            ui.item('list item', on_click=lambda: ui.notify('Clicked list item'))
+        with ui.button('button'):
+            with ui.menu() as menu:
+                ui.menu_item('menu item', on_click=lambda: ui.notify('Clicked menu item'))
+
+    await user.open('/')
+    user.find('list item').click()
+    await user.should_see('Clicked list item')
+
+    menu.open()
+    user.find('menu item').click()
+    await user.should_see('Clicked menu item')
+    assert menu.value is False
+
+
 @pytest.mark.parametrize('kind', [ui.menu_item, ui.button, ui.label])
 async def test_click_in_dropdown_button_closes_it_when_auto_close_is_set(user: User, kind: type) -> None:
     button: ui.dropdown_button

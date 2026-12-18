@@ -75,6 +75,7 @@ class UserInteraction(Generic[T]):
             return self
         element = min(enabled_elements, key=lambda e: e.id)  # deterministically pick the element with the lowest ID
 
+        items = [e for e in element.ancestors() if isinstance(e, ui.item) and e.enabled]
         dropdown = next((e for e in element.ancestors() if isinstance(e, ui.dropdown_button)), None)
 
         assert self.user.client
@@ -183,6 +184,11 @@ class UserInteraction(Generic[T]):
 
             else:
                 self._dispatch_event(element, 'click')
+
+            # a click on the content of an item, like its text, is a click on the item as well
+            for item in items:
+                if not item.is_deleted:
+                    self._dispatch_event(item, 'click')
 
             # a dropdown button with auto-close closes after any click inside its menu
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
