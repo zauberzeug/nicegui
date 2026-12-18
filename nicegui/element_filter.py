@@ -69,6 +69,7 @@ class ElementFilter(Generic[T]):
         :param content: filter for elements which contain ``content`` in one of their content attributes like ``.text``, ``.value``, ``.source``, ...; can be a single string or a list of strings which all must match
         :param local_scope: if ``True``, only elements within the current scope are returned; by default the whole page is searched (this default behavior can be changed with ``ElementFilter.DEFAULT_LOCAL_SCOPE = True``)
         :param only_visible: if ``True``, filter out elements that are not visible or whose ancestors are not visible
+            (*since version 4.3.0*: also filters out closed dialogs and menus, the content of closed expansions, etc.)
         """
         if local_scope is None:
             local_scope = self.DEFAULT_LOCAL_SCOPE

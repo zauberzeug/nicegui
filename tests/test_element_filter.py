@@ -337,17 +337,15 @@ async def test_closed_body_preserves_visible_controls(user: User, kind: type) ->
         if kind is ui.expansion:
             with panel.add_slot('header'):
                 ui.label('Custom panel header')
-        ui.button('Open panel', on_click=panel.open)
-        ui.button('Close panel', on_click=panel.close)
 
     await user.open('/')
     await user.should_see(marker='panel')
     await user.should_not_see('Panel content')
     if kind is ui.expansion:
         await user.should_see('Custom panel header')
-    user.find('Open panel').click()
+    user.find(marker='panel').click()
     await user.should_see('Panel content')
-    user.find('Close panel').click()
+    user.find(marker='panel').click()
     await user.should_not_see('Panel content')
 
 
