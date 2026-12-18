@@ -383,6 +383,22 @@ async def test_menu_parent_click_respects_anchor_props(user: User, props: str) -
     await user.should_see('Menu content')
 
 
+@pytest.mark.parametrize('method', ['open', 'toggle'])
+async def test_menu_toggles_on_parent_click_despite_click_handler(user: User, method: str) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor') as anchor:
+            with ui.menu() as menu:
+                ui.label('Menu content')
+        anchor.on_click(getattr(menu, method))
+
+    await user.open('/')
+    user.find('Anchor').click()
+    await user.should_see('Menu content')
+    user.find('Anchor').click()
+    await user.should_not_see('Menu content')
+
+
 async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
     @ui.page('/')
     def page():

@@ -15,6 +15,14 @@ T = TypeVar('T', bound=ui.element)
 _NOT_FOUND = object()
 
 
+def _anchored_menus(element: ui.element, *kinds: type[ui.element]) -> list[Any]:
+    """Return the menus of the given kinds which the browser opens when the given element is clicked."""
+    return [
+        child for child in element.default_slot.children
+        if isinstance(child, kinds) and not child.props.get('no-parent-event') and child.props.get('target', True) is True
+    ]
+
+
 class UserInteraction(Generic[T]):
 
     def __init__(self, user: User, elements: set[T], target: str | type[T] | None) -> None:
@@ -49,7 +57,8 @@ class UserInteraction(Generic[T]):
                             break
 
                 if event_type == 'contextmenu':
-                    self._update_anchored_menu(element, is_context_click=True)
+                    for context_menu in _anchored_menus(element, ui.context_menu):
+                        context_menu.open()
                 self._dispatch_event(element, event_type, args)
         return self
 
@@ -87,8 +96,10 @@ class UserInteraction(Generic[T]):
 
         assert self.user.client
         with self.user.client:
-            for menu_parent in menu_parents:
-                self._update_anchored_menu(menu_parent, is_context_click=False)
+            # the browser toggles these menus itself, independent of what the click handlers below do with them
+            toggled_menus = [(menu, not menu.value) for menu_parent in menu_parents
+                             for menu in _anchored_menus(menu_parent, ui.menu, ui.popup)]
+
             if isinstance(element, ui.link):
                 self._dispatch_event(element, 'click')
                 self.user.navigate.to(element.props.get('href', '#'))
@@ -204,6 +215,10 @@ class UserInteraction(Generic[T]):
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
                 dropdown.value = False
 
+            for menu, value in toggled_menus:
+                if not menu.is_deleted:
+                    menu.value = value
+
         return self
 
     def _find_option(self, element: ui.select | ui.radio | ui.toggle) -> Any:
@@ -235,14 +250,3 @@ class UserInteraction(Generic[T]):
                 element.value = '' if isinstance(
                     element, (ui.input, ui.date_input, ui.time_input, ui.color_input)) else None
         return self
-
-    @staticmethod
-    def _update_anchored_menu(element: ui.element, *, is_context_click: bool) -> None:
-        for child in element.default_slot.children:
-            if child.props.get('no-parent-event', False) or child.props.get('target', True) is not True:
-                continue
-            if is_context_click:
-                if isinstance(child, ui.context_menu):
-                    child.open()
-            elif isinstance(child, (ui.menu, ui.popup)):
-                child.toggle()
