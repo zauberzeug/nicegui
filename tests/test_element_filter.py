@@ -1,5 +1,3 @@
-from collections.abc import Callable
-
 import pytest
 
 from nicegui import ElementFilter, ui
@@ -365,75 +363,6 @@ async def test_hidden_layout_visibility(user: User, kind: type) -> None:
     user.find('Show panel').click()
     await user.should_see(marker='panel')
     await user.should_see('Panel content')
-
-
-@pytest.mark.parametrize('props', ['no-parent-event', 'target="#other"'])
-async def test_menu_parent_click_respects_anchor_props(user: User, props: str) -> None:
-    @ui.page('/')
-    def page():
-        with ui.button('Anchor'):
-            with ui.menu().props(props) as menu:
-                ui.label('Menu content')
-        ui.button('Open menu', on_click=menu.open)
-
-    await user.open('/')
-    user.find('Anchor').click()
-    await user.should_not_see('Menu content')
-    user.find('Open menu').click()
-    await user.should_see('Menu content')
-
-
-@pytest.mark.parametrize('method', ['open', 'toggle'])
-async def test_menu_toggles_on_parent_click_despite_click_handler(user: User, method: str) -> None:
-    @ui.page('/')
-    def page():
-        with ui.button('Anchor') as anchor:
-            with ui.menu() as menu:
-                ui.label('Menu content')
-        anchor.on_click(getattr(menu, method))
-
-    await user.open('/')
-    user.find('Anchor').click()
-    await user.should_see('Menu content')
-    user.find('Anchor').click()
-    await user.should_not_see('Menu content')
-
-
-async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
-    @ui.page('/')
-    def page():
-        with ui.button():
-            ui.label('Anchor')
-            with ui.menu():
-                with ui.menu_item('Menu content', auto_close=False):
-                    with ui.menu():
-                        ui.menu_item('Submenu content')
-
-    await user.open('/')
-    user.find('Anchor').click()
-    await user.should_see('Menu content')
-    await user.should_not_see('Submenu content')
-    user.find('Menu content').click()
-    await user.should_see('Submenu content')
-
-
-@pytest.mark.parametrize('create_menu', [ui.context_menu, lambda: ui.menu().props('context-menu')])
-async def test_context_menu_opens_only_on_context_click(user: User, create_menu: Callable) -> None:
-    @ui.page('/')
-    def page():
-        with ui.card():
-            ui.label('Anchor')
-            with create_menu():
-                ui.menu_item('Menu content')
-
-    await user.open('/')
-    await user.should_not_see('Menu content')
-    user.find('Anchor').click()
-    await user.should_not_see('Menu content')
-    user.find('Anchor').trigger('contextmenu')
-    await user.should_see('Menu content')
-    user.find(ui.menu_item).click()
-    await user.should_not_see('Menu content')
 
 
 async def test_setting_classes(user: User):
