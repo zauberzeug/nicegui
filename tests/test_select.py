@@ -110,18 +110,26 @@ def test_click_while_disabling(screen: Screen, enable_again: bool):
 
 
 @pytest.mark.usefixtures('slow_updates')
-def test_click_on_renamed_option(screen: Screen):
+@pytest.mark.parametrize('options, new_options, click, expected_value, expected_text', [
+    ({'a': 'Apple', 'b': 'Banana', 'c': 'Cherry'}, {'a': 'Apricot', 'b': 'Banana', 'c': 'Cherry'}, 'Apple', 'a', 'Apricot'),
+    (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Cherry',
+     'Cherry', 'Cherry'),  # not the option at its old index (#6602)
+    (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Apple',
+     'Banana', 'Banana'),  # the option is gone, the value is kept
+])
+def test_click_on_changed_option(screen: Screen, options: list | dict, new_options: list | dict,
+                                 click: str, expected_value: str, expected_text: str):
     @ui.page('/')
     def page():
-        s = ui.select(['Apple', 'Banana'])
-        s.on('popup-show', lambda: s.set_options(['Apricot', 'Banana']))
-        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        s = ui.select(options, value=list(options)[1])
+        s.on('popup-show', lambda: s.set_options(new_options))
+        s.on('update:model-value', lambda: ui.notify(f'value = {s.value}'))  # arrives without the delay of an update
 
     screen.open('/')
     screen.find_by_class('q-select').click()
-    screen.click('Apple')  # the renamed options are still on their way
-    screen.should_contain('value = Apricot')
-    screen.wait_for(lambda: screen.find_by_class('q-field__native').text == 'Apricot')
+    screen.click(click)  # the changed options are still on their way
+    screen.should_contain(f'value = {expected_value}')
+    screen.wait_for(lambda: screen.find_by_class('q-field__native').text == expected_text)
 
 
 @pytest.mark.usefixtures('slow_updates')
@@ -130,15 +138,14 @@ def test_click_while_server_changes_value(screen: Screen):
     def page():
         s = ui.select(['Apple', 'Banana', 'Cherry'], value='Apple')
         s.on('popup-show', lambda: s.set_value('Banana'))
-        s.on('popup-hide', lambda: s.props('hint=closed'))  # its update arrives after the outdated one
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
 
     screen.open('/')
     screen.find_by_class('q-select').click()
-    screen.click('Cherry')  # the update with "Banana" is still on its way (#6603)
-    screen.should_contain('value = Cherry')
-    screen.should_contain('closed')
-    assert screen.find_by_class('q-field__native').text == 'Cherry'
+    screen.click('Cherry')  # the update with "Banana" is still on its way and wins (#6603)
+    screen.wait(2.5)  # for all updates to arrive
+    screen.should_contain('value = Banana')
+    assert screen.find_by_class('q-field__native').text == 'Banana'
 
 
 @pytest.mark.usefixtures('slow_updates')
@@ -153,27 +160,10 @@ def test_click_after_adding_new_value(screen: Screen, mode: Literal['add', 'togg
     screen.open('/')
     screen.find_by_class('q-select').click()
     screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)
-    screen.click('Alice')  # the client still shows the typed text and sends it again (#6603)
-    screen.should_contain("value = ['Carol', 'Alice']")
-    screen.should_contain('3 options')
-
-
-def test_typing_same_value_after_clearing(screen: Screen):
-    @ui.page('/')
-    def page():
-        s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode='toggle', clearable=True)
-        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
-        ui.label().bind_text_from(s, 'options', lambda v: f'{len(v)} options')
-
-    screen.open('/')
-    screen.find_by_class('q-select').click()
-    screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)
+    screen.click('Alice')  # ignored because the server's answer to the typed text is still on its way (#6603)
+    screen.wait(1.5)
     screen.should_contain("value = ['Carol']")
-    screen.click('cancel')
-    screen.should_contain('value = []')
-    screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)  # not shown by the client anymore, but typed again
-    screen.should_contain('2 options')
-    screen.should_contain('value = []')
+    screen.should_contain('3 options')
 
 
 def test_changing_options(screen: Screen):

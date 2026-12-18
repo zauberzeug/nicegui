@@ -14,8 +14,7 @@ def test_socketio_too_long(screen: Screen, transport: Literal['websocket', 'poll
 
     @ui.page('/')
     def page():
-        textarea = ui.textarea(value='x' * (1_000_000 - 219), on_change=lambda: events.append('changed'))
-        ui.button('Reset', on_click=lambda: textarea.set_value('reset'))
+        ui.textarea(value='x' * (1_000_000 - 224), on_change=lambda: events.append('changed'))
 
     screen.open('/')
     screen.type(Keys.TAB)
@@ -23,9 +22,6 @@ def test_socketio_too_long(screen: Screen, transport: Literal['websocket', 'poll
         screen.type('y')
 
     assert events == ['changed'] * 2, 'two more characters are ok'
-    screen.click('Reset')  # must replace the text even though the server has not seen the latest changes
-    screen.wait_for(lambda: screen.find_by_tag('textarea').get_attribute('value') == 'reset')
-
     assert len([log for log in screen.selenium.get_log('browser') if 'Payload size' in log['message']]) == 3
     screen.assert_py_logger('ERROR', 'Payload size 999901 exceeds the maximum allowed limit.')
     screen.assert_py_logger('ERROR', 'Payload size 999902 exceeds the maximum allowed limit.')

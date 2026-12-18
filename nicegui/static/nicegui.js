@@ -206,13 +206,6 @@ function stringifyEventArgs(args, event_args) {
   return result;
 }
 
-// Number of the last value change per element. The server returns the last number it has seen with every update,
-// so an update with a smaller number is older than the change and must not replace the value (#6603).
-const lastChanges = new Map();
-let changeCount = 0;
-let isApplyingUpdate = false; // changes made meanwhile come from the component itself, e.g. from an input mask
-let lostChangeCount = 0; // changes up to this number might not have reached the server, so don't wait for an answer
-
 const waitingCallbacks = new Map();
 function throttle(callback, time, leading, trailing, id) {
   if (time <= 0) {
@@ -283,40 +276,32 @@ function renderRecursively(elements, id, propsContext) {
       }
     }
   });
-  // the element registers this listener first, before any listener of the user for the same event
-  const valueEvent = element.value_prop && `update:${Vue.camelize(element.value_prop)}`;
-  const valueListener = valueEvent && element.events.find((event) => event.type === valueEvent);
   element.events.forEach((event) => {
     let event_name = "on" + event.type[0].toLocaleUpperCase() + event.type.substring(1);
     event.specials.forEach((s) => (event_name += s[0].toLocaleUpperCase() + s.substring(1)));
 
     const emit = (...args) => {
-      const change = {};
-      if (event === valueListener) {
-        // with `debounce`, a mask changes the value later; if the server ignores and answers that, it would never stop
-        const isIgnored = element.props.disable || element.class.includes("hidden");
-        if (!isApplyingUpdate && !(element.props.mask && isIgnored)) {
-          if (element.change_id && element.change_id === lastChanges.get(String(id))) change.answered = true;
-          change.change_id = ++changeCount;
-          lastChanges.set(String(id), changeCount);
-        }
-        if (element.value_prop === "model-value") element.props["model-value"] = args[0];
-        // components with their own value prop already show the new value and only need it when they are remounted
-        else Vue.toRaw(element).client_value = args[0];
-      }
+      // the server ignores the change if it has set another value since this revision (#6603)
+      const isValueChange = element.value_prop && event.type === `update:${Vue.camelize(element.value_prop)}`;
+      const revision = isValueChange ? { value_revision: element.value_revision } : {};
       const emitter = () =>
         window.socket.emit("event", {
           id: id,
           client_id: window.clientId,
           listener_id: event.listener_id,
           args: stringifyEventArgs(args, event.args),
-          ...change,
+          ...revision,
         });
       const delayed_emitter = () => {
         if (window.did_handshake) emitter();
         else setTimeout(delayed_emitter, 10);
       };
       throttle(delayed_emitter, event.throttle, event.leading_events, event.trailing_events, event.listener_id);
+      if (element.props["loopback"] === False && event.type == "update:modelValue") {
+        element.props["model-value"] = args[0];
+      } else if (isValueChange) {
+        Vue.toRaw(element).client_value = args[0]; // the component already shows it and only needs it when remounted
+      }
     };
 
     let handler;
@@ -471,7 +456,6 @@ function createApp(elements, options) {
               if (typeof msg === "string" && msg.length > MAX_WEBSOCKET_MESSAGE_SIZE) {
                 const errorMessage = `Payload size ${msg.length} exceeds the maximum allowed limit.`;
                 console.error(errorMessage);
-                lostChangeCount = changeCount; // the server never sees the change
                 args[0] = `42["log",{"client_id":"${window.clientId}","level":"error","message":"${errorMessage}"}]`;
                 clearTimeout(window.tooLongMessageTimerId);
                 const popup = document.getElementById("too_long_message_popup");
@@ -497,7 +481,6 @@ function createApp(elements, options) {
           if (options.query.implicit_handshake) {
             finishHandshake(true);
           } else {
-            if (window.did_handshake) lostChangeCount = changeCount; // buffered changes were sent before this handshake
             window.socket.emit("handshake", options.query, finishHandshake);
           }
         },
@@ -538,7 +521,6 @@ function createApp(elements, options) {
           window.location.reload();
         },
         disconnect: () => {
-          lostChangeCount = changeCount; // changes sent just before might be lost
           document.getElementById("popup").ariaHidden = false;
         },
         load_js_components: async (msg) => {
@@ -547,7 +529,6 @@ function createApp(elements, options) {
           msg.components.forEach((c, i) => app.component(c.tag, imports[i].default));
         },
         update: async (msg) => {
-          isApplyingUpdate = true; // reset after the message has been processed
           const remountedElements = {};
           for (const [id, element] of Object.entries(msg)) {
             if (element === null) continue;
@@ -567,41 +548,34 @@ function createApp(elements, options) {
           for (const [id, element] of Object.entries(msg)) {
             if (element === null) {
               delete this.elements[id];
-              lastChanges.delete(id);
               continue;
             }
             replaceUndefinedAttributes(element);
-            if (lastChanges.get(id) > Math.max(element.change_id ?? 0, lostChangeCount)) {
-              (element.preserved_props ??= []).push(element.value_prop);
-            }
-            const previousElement = this.elements[id] ?? remountedElements[id];
             for (const prop of element.preserved_props ?? []) {
-              if (previousElement && prop in previousElement.props) {
-                element.props[prop] = previousElement.props[prop];
-              }
-            }
-            if (element.value_prop && element.preserved_props?.includes(element.value_prop)) {
-              element.update_method = null; // the component keeps showing its current value
-              if (previousElement?.client_value !== undefined) {
-                element.client_value = previousElement.client_value;
-                if (id in remountedElements) element.props[element.value_prop] = element.client_value;
+              if (this.elements[id] && prop in this.elements[id].props) {
+                element.props[prop] = this.elements[id].props[prop];
               }
             }
             delete element.preserved_props;
+            const previous = this.elements[id] ?? remountedElements[id];
+            if (element.value_prop && previous?.value_revision === element.value_revision) {
+              // the server has not set another value, so keep the one of the client, which might be newer
+              const isRemounted = id in remountedElements && previous.client_value !== undefined;
+              element.client_value = previous.client_value;
+              element.props[element.value_prop] = isRemounted
+                ? previous.client_value
+                : previous.props[element.value_prop];
+              element.update_method = null;
+            }
             this.elements[id] = element;
           }
 
           await this.$nextTick();
           for (const [id, element] of Object.entries(msg)) {
             if (element?.update_method) {
-              try {
-                getElement(id)?.[element.update_method]?.();
-              } catch (e) {
-                console.error(e); // and continue with the other elements
-              }
+              getElement(id)?.[element.update_method]();
             }
           }
-          await this.$nextTick();
         },
         run_javascript: (msg) => runJavascript(msg.code, msg.request_id),
         open: (msg) => {
@@ -630,8 +604,6 @@ function createApp(elements, options) {
                 await socketMessageQueue.shift()();
               } catch (e) {
                 console.error(e);
-              } finally {
-                isApplyingUpdate = false;
               }
             }
             isProcessingSocketMessage = false;

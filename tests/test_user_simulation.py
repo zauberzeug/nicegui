@@ -202,11 +202,167 @@ async def test_notification(user: User) -> None:
     await user.should_see('Hello')
 
 
-@pytest.mark.parametrize('kind', [ui.checkbox, ui.switch])
-async def test_checkbox_and_switch(user: User, kind: type) -> None:
+@pytest.mark.parametrize('value', [False, True])
+async def test_split_dropdown_button_emits_click_without_opening(user: User, value: bool) -> None:
+    button: ui.dropdown_button
+
     @ui.page('/')
     def page():
-        element = kind('my element', on_change=lambda e: ui.notify(f'Changed: {e.value}')) \
+        nonlocal button
+        button = ui.dropdown_button('my element', split=True, value=value)
+        button.on('click', lambda: ui.notify('Clicked'))
+
+    await user.open('/')
+    user.find('element').click()
+    await user.should_see('Clicked')
+    assert button.value is False
+
+
+async def test_selectable_chip_toggles_its_selection(user: User) -> None:
+    chip: ui.chip
+
+    @ui.page('/')
+    def page():
+        nonlocal chip
+        chip = ui.chip('my element', selectable=True)
+
+    await user.open('/')
+    user.find('element').click()
+    assert chip.selected is True
+    user.find('element').click()
+    assert chip.selected is False
+
+
+async def test_expansion_with_icon_toggle_ignores_a_header_click(user: User) -> None:
+    expansion: ui.expansion
+
+    @ui.page('/')
+    def page():
+        nonlocal expansion
+        expansion = ui.expansion('Details').props('expand-icon-toggle').on('click', lambda: ui.notify('Clicked'))
+
+    await user.open('/')
+    user.find('Details').click()
+    assert expansion.value is False
+    await user.should_not_see('Clicked')
+
+
+@pytest.mark.parametrize('auto_close', [True, False])
+async def test_fab_action_closes_the_fab(user: User, auto_close: bool) -> None:
+    fab: ui.fab
+
+    @ui.page('/')
+    def page():
+        nonlocal fab
+        with ui.fab('sym-o-home') as fab:
+            ui.fab_action('info', label='Action 1', on_click=lambda: ui.notify('clicked'), auto_close=auto_close)
+
+    await user.open('/')
+    user.find(ui.fab).click()
+    assert fab.value is True
+    user.find('Action 1').click()
+    await user.should_see('clicked')
+    assert fab.value is not auto_close
+
+
+async def test_click_on_item_text_calls_its_click_handler(user: User) -> None:
+    menu: ui.menu
+    submenu: ui.menu
+
+    @ui.page('/')
+    def page():
+        nonlocal menu, submenu
+        with ui.list():
+            ui.item('list item', on_click=lambda: ui.notify('Clicked list item'))
+        with ui.button('button'):
+            with ui.menu() as menu:
+                with ui.menu_item('menu item', on_click=lambda: ui.notify('Clicked menu item')):
+                    with ui.menu() as submenu:
+                        ui.menu_item('sub item', on_click=lambda: ui.notify('Clicked sub item'))
+
+    await user.open('/')
+    user.find('list item').click()
+    await user.should_see('Clicked list item')
+
+    menu.open()
+    submenu.open()
+    user.find('sub item').click()
+    await user.should_see('Clicked sub item')
+    await user.should_not_see('Clicked menu item')  # the submenu is not inside the menu item in the browser
+    assert menu.value is True
+
+    user.find('menu item').click()
+    await user.should_see('Clicked menu item')
+    assert menu.value is False
+
+
+@pytest.mark.parametrize('kind', [ui.menu_item, ui.button, ui.label])
+async def test_click_in_dropdown_button_closes_it_when_auto_close_is_set(user: User, kind: type) -> None:
+    button: ui.dropdown_button
+
+    @ui.page('/')
+    def page():
+        nonlocal button
+        with ui.dropdown_button('menu', auto_close=True) as button:
+            kind('content')
+
+    await user.open('/')
+    user.find('menu').click()
+    assert button.value is True
+    user.find('content').click()
+    assert button.value is False
+
+
+@pytest.mark.parametrize('stepper_props, step_props, expected_value', [
+    ('', '', 'One'),  # QStepper has no header navigation by default
+    ('header-nav', '', 'Two'),
+    ('header-nav', 'header-nav=false', 'One'),
+])
+async def test_clicking_a_step_header_selects_it(user: User,
+                                                 stepper_props: str, step_props: str, expected_value: str) -> None:
+    stepper: ui.stepper
+
+    @ui.page('/')
+    def page():
+        nonlocal stepper
+        with ui.stepper().props(stepper_props) as stepper:
+            with ui.step('One'):
+                ui.label('First step')
+            with ui.step('Two', title='Second').props(step_props):
+                ui.label('Second step')
+
+    await user.open('/')
+    user.find('Second').click()
+    assert stepper.value == expected_value
+
+
+async def test_expansion_group_closes_the_other_expansions(user: User) -> None:
+    one: ui.expansion
+    two: ui.expansion
+    disabled: ui.expansion
+
+    @ui.page('/')
+    def page():
+        nonlocal one, two, disabled
+        one = ui.expansion('One', group='g')
+        two = ui.expansion('Two', group='g')
+        disabled = ui.expansion('Disabled', group='g', value=True)
+        disabled.disable()
+
+    await user.open('/')
+    user.find('One').click()
+    assert one.value is True and two.value is False
+    user.find('Two').click()
+    assert one.value is False and two.value is True
+    assert disabled.value is True
+
+
+@pytest.mark.parametrize('kind', [ui.checkbox, ui.switch, ui.expansion, ui.fab, ui.dropdown_button])
+async def test_toggle_elements_on_click(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        element = (ui.fab('sym-o-home', label='my element') if kind is ui.fab else kind('my element')) \
+            .on_value_change(lambda e: ui.notify(f'Changed: {e.value}')) \
             .on('click', lambda e: ui.notify(f'Clicked: {e.sender.value}'))
         ui.label().bind_text_from(element, 'value', lambda v: 'enabled' if v else 'disabled')
 
@@ -216,12 +372,12 @@ async def test_checkbox_and_switch(user: User, kind: type) -> None:
     user.find('element').click()
     await user.should_see('enabled')
     await user.should_see('Changed: True')
-    await user.should_see('Clicked: True')
+    await user.should_see(f'Clicked: {kind is not ui.dropdown_button}')  # the dropdown button opens after the click
 
     user.find('element').click()
     await user.should_see('disabled')
     await user.should_see('Changed: False')
-    await user.should_see('Clicked: False')
+    await user.should_see(f'Clicked: {kind is ui.dropdown_button}')
 
 
 @pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror])
@@ -301,7 +457,7 @@ async def test_name_property(user: User) -> None:
     await user.should_not_see('second slide')
     await user.should_not_see('home tab')
     await user.should_not_see('about tab')
-    await user.should_not_see('step 1')
+    await user.should_see('step 1')  # a step renders its title, which defaults to its name
 
 
 async def test_should_not_see(user: User) -> None:

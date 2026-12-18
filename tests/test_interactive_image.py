@@ -168,6 +168,44 @@ def test_resync_on_stream_resolution_change(screen: Screen):
     assert click_when_width(600) == pytest.approx((300, 200), abs=2)
 
 
+@pytest.mark.parametrize('size', [None, (640, 360)], ids=['image', 'size'])
+def test_with_padding(screen: Screen, size: tuple[float, float] | None):
+    """https://github.com/zauberzeug/nicegui/issues/6608"""
+    @ui.page('/')
+    def page():
+        with ui.row():
+            image = ui.interactive_image('' if size else URL_PATH1, size=size, sanitize=False,
+                                         content='<rect x="0" y="0" width="10" height="10" />').classes('w-96 p-16')
+            with image:
+                ui.label('caption').classes('w-24')
+                ui.interactive_image(URL_PATH1).classes('w-8')
+            image.add_layer(content='<circle cx="100" cy="100" r="15" />')
+            stretched_image = ui.interactive_image(URL_PATH1).classes('w-64 h-64')
+            stretched_image.add_layer(content='<circle cx="100" cy="100" r="15" />')
+
+    screen.open('/')
+    screen.wait_for_js('document.querySelector(".w-96 > img").getBoundingClientRect().height', 144)
+    screen.wait_for_js('document.querySelector(".w-8 > img").getBoundingClientRect().height', 18)
+    root, img, svg, layer, caption, stretched_layer = screen.selenium.execute_script('''
+        const root = document.querySelector('.w-96');
+        const box = (element) => {
+            const {left, top, width, height} = element.getBoundingClientRect();
+            return [left, top, width, height];
+        };
+        return [box(root), box(root.querySelector('img')), box(root.querySelector('svg')),
+                box(root.querySelector('.nicegui-interactive-image-layer')), box(root.querySelector('.w-24')),
+                box(document.querySelector('.h-64 > .nicegui-interactive-image-layer'))];
+    ''')
+    assert root[2:] == pytest.approx([384, 311], abs=1)  # 256 x 144 px image, 64 px padding, other elements below
+    assert img[2:] == pytest.approx([256, 144], abs=1)  # 384px minus 2 * 64px padding, keeping the 16:9 ratio
+    assert svg == pytest.approx(img, abs=1)  # the SVG overlay covers the image, not the padding or the nested image
+    assert layer == pytest.approx(img, abs=1)  # layers fill the image as well
+    assert caption[0] == pytest.approx(img[0], abs=1)
+    assert caption[1] == pytest.approx(img[1] + img[3], abs=1)  # elements inside the image are placed below it
+    assert caption[2] == pytest.approx(96, abs=1)  # and keep their own width instead of being stretched
+    assert stretched_layer[2:] == pytest.approx([256, 256], abs=1)  # layers fill an image stretched to another ratio
+
+
 def test_xss_sanitization(screen: Screen):
     @ui.page('/')
     def page():

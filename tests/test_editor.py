@@ -40,24 +40,6 @@ def test_setting_value_twice(screen: Screen):
     screen.should_contain('X')
 
 
-def test_keep_pasted_content_while_page_is_updated(screen: Screen):
-    editor: ui.editor
-
-    @ui.page('/')
-    def page():
-        nonlocal editor
-        editor = ui.editor()
-        ui.button('Update', on_click=lambda: ui.label('Updated'))
-
-    screen.open('/')
-    screen.find_element(editor).click()
-    screen.selenium.execute_script(
-        '''document.execCommand('insertHTML', false, '<a href="https://nicegui.io" target="_blank">pasted link</a>')''')
-    screen.click('Update')
-    screen.should_contain('Updated')
-    assert screen.find('pasted link').get_attribute('target') == '_blank', 'should not be sanitized while editing'
-
-
 def test_sanitize(screen: Screen):
     def payload(message: str) -> str:
         return f'<img src=x onerror=Quasar.Notify.create({{message:"{message}",timeout:0}})>'

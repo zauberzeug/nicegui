@@ -18,7 +18,6 @@ def create() -> None:
                     .classes(f'{d.TEXT_15PX} leading-normal {d.TEXT_SECONDARY}')
                 with ui.row().classes('gap-3 mt-2'):
                     _icon_link('ph-github-logo', 'https://github.com/zauberzeug/nicegui/')
-                    _icon_link('ph-discord-logo', 'https://discord.gg/TEpFeAaF4f')
                     _icon_link('ph-reddit-logo', 'https://www.reddit.com/r/nicegui/')
 
             _column(t('Resources'), [

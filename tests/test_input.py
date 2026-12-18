@@ -392,12 +392,13 @@ def test_typing_while_server_changes_value(screen: Screen, add_listener: bool):
     screen.open('/')
     screen.click('Reset')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('BC')  # "X" is on its way (#6603)
-    screen.should_contain('server has ABC')
-    assert shown_text() == 'ABC'
-
-    screen.click('Reset')
+    screen.wait(2.5)  # for all updates to arrive
     screen.should_contain('server has X')
     assert shown_text() == 'X'
+
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('YZ')
+    screen.should_contain('server has XYZ')
+    assert shown_text() == 'XYZ'
 
 
 @pytest.mark.usefixtures('slow_updates')
@@ -414,23 +415,21 @@ def test_typing_while_disabling(screen: Screen):
     screen.wait_for(lambda: element.get_attribute('value') == 'A')
 
 
-@pytest.mark.usefixtures('slow_updates')
-def test_setting_masked_value_twice(screen: Screen):
+def test_clearing_textarea_on_enter(screen: Screen):
     @ui.page('/')
     def page():
-        async def fill() -> None:
-            text.set_value('111111')
-            await asyncio.sleep(0.1)
-            text.set_value('222222')
+        def send() -> None:
+            ui.label(f'sent: {text.value}')
+            text.value = ''
 
-        text = ui.input('Text').props('mask="###-###"')
-        ui.label().bind_text_from(text, 'value', lambda v: f'server has {v}')
-        ui.button('Fill', on_click=fill)
+        text = ui.textarea('Text').on('keydown.enter', send)
 
     screen.open('/')
-    screen.click('Fill')  # the mask changes the first value, which must not count as a change by the user
-    screen.should_contain('server has 222-222')
-    assert screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').get_attribute('value') == '222-222'
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    for word in ['Hello', 'world']:
+        element.send_keys(word + Keys.ENTER)  # the browser adds the line break after the server got the key event
+        screen.should_contain(f'sent: {word}')
+        screen.wait_for(lambda: element.get_attribute('value') == '')
 
 
 def test_switching_focus(screen: Screen):

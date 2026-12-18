@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from itertools import takewhile
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
 from nicegui import events, helpers, ui
@@ -75,6 +76,12 @@ class UserInteraction(Generic[T]):
             return self
         element = min(enabled_elements, key=lambda e: e.id)  # deterministically pick the element with the lowest ID
 
+        # the browser moves menus and popups out of their parents, so a click inside does not reach the elements around them
+        overlays = (ui.menu, ui.context_menu, ui.popup)
+        ancestors = list(takewhile(lambda e: not isinstance(e, overlays), element.ancestors()))
+        dropdown = next((e for e in ancestors if isinstance(e, ui.dropdown_button)), None)
+        items = [e for e in takewhile(lambda e: e is not dropdown, ancestors) if isinstance(e, ui.item) and e.enabled]
+
         assert self.user.client
         with self.user.client:
             if isinstance(element, ui.link):
@@ -113,8 +120,40 @@ class UserInteraction(Generic[T]):
                 element.tabs.value = element.props['name']
                 self._dispatch_event(element, 'click')
 
-            elif isinstance(element, (ui.checkbox, ui.switch)):
+            elif isinstance(element, (ui.checkbox, ui.switch, ui.fab)):
                 element.value = not element.value
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.expansion):
+                if not element.props.get('expand-icon-toggle'):  # with this prop the header is not clickable at all
+                    element.value = not element.value
+                    if element.value and (group := element.props.get('group')) is not None:
+                        for other in list(self.user.client.elements.values()):
+                            if isinstance(other, ui.expansion) and other is not element \
+                                    and other.enabled and other.props.get('group') == group:
+                                other.value = False
+                    self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.dropdown_button):
+                # QBtnDropdown emits the click first and updates its value when the menu is shown or hidden;
+                # the main button of a split dropdown button never opens the menu, it only closes it
+                self._dispatch_event(element, 'click')
+                if not element.is_deleted:
+                    element.value = False if element.props.get('split') else not element.value
+
+            elif isinstance(element, ui.chip) and hasattr(element, 'selected'):  # only set for selectable chips
+                element.set_selected(not element.selected)
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.fab_action):
+                if element.fab is not None:
+                    element.fab.value = False  # auto_close=False re-opens it in the click handler
+                self._dispatch_event(element, 'click')
+
+            elif isinstance(element, ui.step):
+                # QStepper needs the "header-nav" prop to be exactly true, on QStep it is true by default
+                if element.stepper.props.get('header-nav') is True and element.props.get('header-nav', True) is True:
+                    element.stepper.value = element.props['name']
                 self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.tree) and isinstance(self.target, str):
@@ -150,6 +189,15 @@ class UserInteraction(Generic[T]):
 
             else:
                 self._dispatch_event(element, 'click')
+
+            # a click on the content of an item, like its text, is a click on the item as well
+            for item in items:
+                if not item.is_deleted:
+                    self._dispatch_event(item, 'click')
+
+            # a dropdown button with auto-close closes after any click inside its menu
+            if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
+                dropdown.value = False
 
         return self
 

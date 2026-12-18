@@ -23,7 +23,11 @@ export default {
     if (element?.client_value !== undefined) element.props.value = element.client_value;
   },
   watch: {
-    value: "updateValue",
+    value() {
+      this.emitting = false;
+      this.inputValue = this.sanitizedValue();
+      this.$nextTick(() => (this.emitting = true));
+    },
     inputValue(newValue) {
       if (!this.emitting) return;
       this.$emit("update:value", newValue);
@@ -31,9 +35,7 @@ export default {
   },
   methods: {
     updateValue() {
-      this.emitting = false;
       this.inputValue = this.sanitizedValue();
-      this.$nextTick(() => (this.emitting = true));
     },
     sanitizedValue() {
       return this.sanitize ? DOMPurify.sanitize(this.value ?? "") : this.value;
