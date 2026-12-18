@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pytest
 
 from nicegui import ElementFilter, ui
@@ -400,7 +402,8 @@ async def test_menu_toggles_on_parent_click_despite_click_handler(user: User, me
 async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
     @ui.page('/')
     def page():
-        with ui.button('Anchor'):
+        with ui.button():
+            ui.label('Anchor')
             with ui.menu():
                 with ui.menu_item('Menu content', auto_close=False):
                     with ui.menu():
@@ -414,11 +417,13 @@ async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
     await user.should_see('Submenu content')
 
 
-async def test_context_menu_opens_only_on_context_click(user: User) -> None:
+@pytest.mark.parametrize('create_menu', [ui.context_menu, lambda: ui.menu().props('context-menu')])
+async def test_context_menu_opens_only_on_context_click(user: User, create_menu: Callable) -> None:
     @ui.page('/')
     def page():
-        with ui.button('Anchor'):
-            with ui.context_menu():
+        with ui.card():
+            ui.label('Anchor')
+            with create_menu():
                 ui.menu_item('Menu content')
 
     await user.open('/')

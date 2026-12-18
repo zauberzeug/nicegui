@@ -15,12 +15,23 @@ T = TypeVar('T', bound=ui.element)
 _NOT_FOUND = object()
 
 
-def _anchored_menus(element: ui.element, *kinds: type[ui.element]) -> list[Any]:
-    """Return the menus of the given kinds which the browser opens when the given element is clicked."""
-    return [
-        child for child in element.default_slot.children
-        if isinstance(child, kinds) and not child.props.get('no-parent-event') and child.props.get('target', True) is True
-    ]
+def _anchored_menu(element: ui.element, *, context: bool = False) -> Any | None:
+    """Return the menu which the browser opens when the given element is clicked or, with ``context``, right-clicked.
+
+    Such a click reaches the parents of the element as well and is handled by the nearest menu only.
+    """
+    if not context and isinstance(element, (ui.checkbox, ui.switch, ui.radio, ui.dropdown_button, ui.tree)):
+        return None  # these elements keep their clicks to themselves
+    # the browser moves menus and popups out of their parents, so a click inside does not reach the elements around them
+    overlays = (ui.menu, ui.context_menu, ui.popup, ui.dropdown_button)
+    for parent in (element, *takewhile(lambda e: not isinstance(e, overlays), element.ancestors())):
+        if not context and isinstance(parent, DisableableElement) and not parent.enabled:
+            return None  # a disabled element swallows clicks, but not right-clicks
+        for child in parent.default_slot.children:
+            if isinstance(child, (ui.menu, ui.context_menu, ui.popup)) and bool(child.props.get('context-menu')) == context \
+                    and not child.props.get('no-parent-event') and child.props.get('target', True) is True:
+                return child
+    return None
 
 
 class UserInteraction(Generic[T]):
@@ -56,9 +67,8 @@ class UserInteraction(Generic[T]):
                             element.value = option
                             break
 
-                if event_type == 'contextmenu':
-                    for context_menu in _anchored_menus(element, ui.context_menu):
-                        context_menu.open()
+                if event_type == 'contextmenu' and (context_menu := _anchored_menu(element, context=True)):
+                    context_menu.open()
                 self._dispatch_event(element, event_type, args)
         return self
 
@@ -92,13 +102,12 @@ class UserInteraction(Generic[T]):
         ancestors = list(takewhile(lambda e: not isinstance(e, overlays), element.ancestors()))
         dropdown = next((e for e in ancestors if isinstance(e, ui.dropdown_button)), None)
         items = [e for e in takewhile(lambda e: e is not dropdown, ancestors) if isinstance(e, ui.item) and e.enabled]
-        menu_parents: list[ui.element] = [element, *items]
 
         assert self.user.client
         with self.user.client:
-            # the browser toggles these menus itself, independent of what the click handlers below do with them
-            toggled_menus = [(menu, not menu.value) for menu_parent in menu_parents
-                             for menu in _anchored_menus(menu_parent, ui.menu, ui.popup)]
+            # the browser toggles this menu itself, independent of what the click handlers below do with it
+            menu = _anchored_menu(element)
+            menu_value = menu is not None and not menu.value
 
             if isinstance(element, ui.link):
                 self._dispatch_event(element, 'click')
@@ -215,9 +224,8 @@ class UserInteraction(Generic[T]):
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
                 dropdown.value = False
 
-            for menu, value in toggled_menus:
-                if not menu.is_deleted:
-                    menu.value = value
+            if menu is not None and not menu.is_deleted:
+                menu.value = menu_value
 
         return self
 
