@@ -107,14 +107,11 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             if e.args is None:
                 value = []
             else:
-                args = []
-                for arg in e.args:
-                    if isinstance(arg, dict):
-                        opt_id = arg.get('value')
-                        if isinstance(opt_id, int) and not isinstance(opt_id, bool) and opt_id in self._id_to_value:
-                            args.append(self._id_to_value[opt_id])
-                    else:
-                        args.append(self._handle_new_value(arg))
+                args = [
+                    self._id_to_value[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
+                    for arg in e.args
+                    if not isinstance(arg, dict) or arg['value'] in self._id_to_value  # skip options that are gone
+                ]
                 if self._props.get('new-value-mode') == 'add-unique':
                     args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
                 value = [arg for arg in args if arg in self._values]
@@ -124,7 +121,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             new_value = self._handle_new_value(e.args)
             value = new_value if new_value in self._values else None
         else:
-            value = self._option_id_to_value(e.args.get('value'))
+            value = self._id_to_value.get(e.args['value'], self.value)  # an option that is gone changes nothing
         return value
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:

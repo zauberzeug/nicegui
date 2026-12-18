@@ -31,7 +31,9 @@ class Toggle(ChoiceElement, DisableableElement):
         self._props.set_bool('clearable', clearable)
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
-        return self._option_id_to_value(e.args) if e.args is not None else None
+        if e.args is None:
+            return None
+        return self._id_to_value.get(e.args, self.value)  # a click on an option that is gone changes nothing
 
     def _value_to_model_value(self, value: Any) -> Any:
         return self._value_to_option_id(value)

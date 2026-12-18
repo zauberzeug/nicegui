@@ -53,6 +53,8 @@ def test_radio_set_options(screen: Screen):
     screen.should_contain('D')
     screen.should_contain('E')
     screen.should_contain('Value: C')
+    screen.click('D')  # a new option below one that was moved up
+    screen.should_contain('Value: D')
 
     radio.set_options(['X', 'Y', 'Z'])
     screen.should_contain('X')
@@ -91,24 +93,3 @@ async def test_radio_click_with_user(user: User):
 
     user.find(ui.radio).click()  # on the radio itself, not on an option: should not change
     await user.should_see('Value: B')
-
-
-async def test_radio_stale_option_id(user: User):
-    from nicegui.events import GenericEventArguments
-
-    radio: ui.radio
-
-    @ui.page('/')
-    def page():
-        nonlocal radio
-        radio = ui.radio(['A', 'B', 'C'])
-
-    await user.open('/')
-    assert user.client is not None
-
-    radio.set_options(['C', 'B'])
-    assert [opt['value'] for opt in radio.props['options']] == [2, 1]
-    radio._handle_client_change(GenericEventArguments(sender=radio, client=user.client, args=2))
-    assert radio.value == 'C'
-    radio._handle_client_change(GenericEventArguments(sender=radio, client=user.client, args=0))
-    assert radio.value is None

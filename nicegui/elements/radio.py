@@ -28,7 +28,7 @@ class Radio(ChoiceElement, DisableableElement):
         super().__init__(tag='q-option-group', options=options, value=value, on_change=on_change)
 
     def _event_args_to_value(self, e: GenericEventArguments) -> Any:
-        return self._option_id_to_value(e.args)
+        return self._id_to_value.get(e.args, self.value)  # a click on an option that is gone changes nothing
 
     def _value_to_model_value(self, value: Any) -> Any:
         return self._value_to_option_id(value)

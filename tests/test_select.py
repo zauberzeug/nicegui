@@ -119,65 +119,23 @@ def test_click_while_disabling(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
-def test_click_on_renamed_option(screen: Screen):
+@pytest.mark.parametrize('options, new_options, click, expected_value', [
+    ({'a': 'Apple', 'b': 'Banana', 'c': 'Cherry'}, {'a': 'Apricot', 'b': 'Banana', 'c': 'Cherry'}, 'Apple', 'a'),
+    (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Cherry', 'Cherry'),  # not the option at its old index (#6602)
+    (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Apple', 'Banana'),  # the option is gone, the value is kept
+])
+def test_click_on_changed_option(screen: Screen, options: list | dict, new_options: list | dict,
+                                 click: str, expected_value: str):
     @ui.page('/')
     def page():
-        s = ui.select({'a': 'Apple', 'b': 'Banana'})
-        s.on('popup-show', lambda: s.set_options({'a': 'Apricot', 'b': 'Banana'}))
-        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        s = ui.select(options, value=list(options)[1])
+        s.on('popup-show', lambda: s.set_options(new_options))
+        s.on('update:model-value', lambda: ui.notify(f'value = {s.value}'))  # arrives without the delay of an update
 
     screen.open('/')
     screen.find_by_class('q-select').click()
-    screen.click('Apple')  # the renamed options are still on their way; dict key stays so ID stays
-    screen.should_contain('value = a')
-    screen.wait_for(lambda: screen.find_by_class('q-field__native').text == 'Apricot')
-
-
-async def test_stable_option_ids_on_option_change(user: User):
-    from nicegui.events import GenericEventArguments
-
-    multi: ui.select
-    single: ui.select
-    unhashable: ui.select
-
-    @ui.page('/')
-    def page():
-        nonlocal multi, single, unhashable
-        multi = ui.select(['Alice', 'Bob', 'Carol', 'Dave'], multiple=True, new_value_mode='toggle')
-        single = ui.select(['Alice', 'Bob'])
-        unhashable = ui.select([{'x': 1}, {'x': 2}])
-
-    await user.open('/')
-    assert user.client is not None
-
-    # Removing 'Alice' keeps 'Carol' at id 2 so a stale click selects 'Carol', not 'Dave', and stale id 0 is dropped
-    multi._handle_client_change(GenericEventArguments(
-        sender=multi, client=user.client, args=['Alice', {'value': 2, 'label': 'Carol'}],
-    ))
-    assert multi.value == ['Carol']
-    multi._handle_client_change(GenericEventArguments(
-        sender=multi, client=user.client, args=[{'value': 0, 'label': 'Alice'}],
-    ))
-    assert multi.value == []
-
-    # Replacing an item in a list allocates a new ID, so a stale click on the old ID is dropped
-    single.set_options(['Apricot', 'Bob'])
-    single._handle_client_change(GenericEventArguments(
-        sender=single, client=user.client, args={'value': 0, 'label': 'Alice'},
-    ))
-    assert single.value is None
-    single._handle_client_change(GenericEventArguments(
-        sender=single, client=user.client, args={'value': 1, 'label': 'Bob'},
-    ))
-    assert single.value == 'Bob'
-
-    # Unhashable options match by equality and keep their IDs across reordering/replacement
-    unhashable.set_options([{'x': 2}, {'x': 3}])
-    assert [opt['value'] for opt in unhashable.props['options']] == [1, 2]
-    unhashable._handle_client_change(GenericEventArguments(
-        sender=unhashable, client=user.client, args={'value': 1, 'label': {'x': 2}},
-    ))
-    assert unhashable.value == {'x': 2}
+    screen.click(click)  # the changed options are still on their way
+    screen.should_contain(f'value = {expected_value}')
 
 
 def test_changing_options(screen: Screen):

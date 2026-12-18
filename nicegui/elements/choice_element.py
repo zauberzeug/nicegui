@@ -47,50 +47,43 @@ class ChoiceElement(ValueElement[Any]):
         return value if value in self._values else None
 
     def _update_values_and_labels(self) -> None:
-        new_values = list(self.options) if isinstance(self.options, list) else list(self.options.keys())
-        new_labels = list(self.options) if isinstance(self.options, list) else list(self.options.values())
+        values = list(self.options) if isinstance(self.options, list) else list(self.options.keys())
+        self._labels = list(self.options) if isinstance(self.options, list) else list(self.options.values())
+        if values == self._values:
+            return  # every option keeps its ID
+
         hashable_ids: dict[Any, deque[int]] = {}
-        unhashable_entries: list[tuple[Any, int]] = []
+        unhashable_ids: list[tuple[Any, int]] = []
         for old_value, old_id in zip(self._values, self._option_ids, strict=True):
             try:
                 hashable_ids.setdefault(old_value, deque()).append(old_id)
             except TypeError:
-                unhashable_entries.append((old_value, old_id))
+                unhashable_ids.append((old_value, old_id))
 
-        new_ids: list[int] = []
-        for new_value in new_values:
+        self._values = values
+        self._option_ids = []
+        for value in values:
             option_id: int | None = None
             try:
-                if queue := hashable_ids.get(new_value):
+                if queue := hashable_ids.get(value):
                     option_id = queue.popleft()
             except TypeError:
-                pass
-            if option_id is None and unhashable_entries:
-                for index, (old_value, old_id) in enumerate(unhashable_entries):
-                    if old_value == new_value:
+                for index, (old_value, old_id) in enumerate(unhashable_ids):
+                    if old_value == value:
                         option_id = old_id
-                        unhashable_entries.pop(index)
+                        del unhashable_ids[index]
                         break
             if option_id is None:
                 option_id = self._next_option_id
                 self._next_option_id += 1
-            new_ids.append(option_id)
-
-        self._values = new_values
-        self._labels = new_labels
-        self._option_ids = new_ids
-        self._id_to_value = dict(zip(new_ids, new_values, strict=True))
+            self._option_ids.append(option_id)
+        self._id_to_value = dict(zip(self._option_ids, values, strict=True))
 
     def _value_to_option_id(self, value: Any) -> int | None:
         try:
             return self._option_ids[self._values.index(value)]
         except ValueError:
             return None
-
-    def _option_id_to_value(self, option_id: Any) -> Any:
-        if isinstance(option_id, int) and not isinstance(option_id, bool):
-            return self._id_to_value.get(option_id)
-        return None
 
     def _update_options(self) -> None:
         before_value = self.value
