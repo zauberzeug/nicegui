@@ -83,10 +83,12 @@ class UserInteraction(Generic[T]):
         ancestors = list(takewhile(lambda e: not isinstance(e, overlays), element.ancestors()))
         dropdown = next((e for e in ancestors if isinstance(e, ui.dropdown_button)), None)
         items = [e for e in takewhile(lambda e: e is not dropdown, ancestors) if isinstance(e, ui.item) and e.enabled]
+        menu_parents: list[ui.element] = [element, *items]
 
         assert self.user.client
         with self.user.client:
-            self._update_anchored_menu(element, is_context_click=False)
+            for menu_parent in menu_parents:
+                self._update_anchored_menu(menu_parent, is_context_click=False)
             if isinstance(element, ui.link):
                 self._dispatch_event(element, 'click')
                 self.user.navigate.to(element.props.get('href', '#'))
@@ -236,7 +238,7 @@ class UserInteraction(Generic[T]):
 
     @staticmethod
     def _update_anchored_menu(element: ui.element, *, is_context_click: bool) -> None:
-        for child in element:
+        for child in element.default_slot.children:
             if child.props.get('no-parent-event', False) or child.props.get('target', True) is not True:
                 continue
             if is_context_click:

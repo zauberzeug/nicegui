@@ -383,6 +383,23 @@ async def test_menu_parent_click_respects_anchor_props(user: User, props: str) -
     await user.should_see('Menu content')
 
 
+async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor'):
+            with ui.menu():
+                with ui.menu_item('Menu content', auto_close=False):
+                    with ui.menu():
+                        ui.menu_item('Submenu content')
+
+    await user.open('/')
+    user.find('Anchor').click()
+    await user.should_see('Menu content')
+    await user.should_not_see('Submenu content')
+    user.find('Menu content').click()
+    await user.should_see('Submenu content')
+
+
 async def test_context_menu_opens_only_on_context_click(user: User) -> None:
     @ui.page('/')
     def page():
