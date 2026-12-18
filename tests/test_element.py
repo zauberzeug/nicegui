@@ -60,6 +60,12 @@ def test_classes(screen: Screen):
     ('background-image: url(data:image/png;base64,iVBORw0KGgo=); color: red',
      {'background-image': 'url(data:image/png;base64,iVBORw0KGgo=)', 'color': 'red'}),
     ("font-family: 'a;b', serif", {'font-family': "'a;b', serif"}),
+    (r"font-family: 'D\'Angelo; Sans', serif; color: red",
+     {'font-family': r"'D\'Angelo; Sans', serif", 'color': 'red'}),
+    (r'content: "a\";b"; color: red', {'content': r'"a\";b"', 'color': 'red'}),
+    (r'background: url("a\");b"); color: red', {'background': r'url("a\");b")', 'color': 'red'}),
+    (r"content: 'a\\'; color: red", {'content': r"'a\\'", 'color': 'red'}),
+    ("content: 'a\\\nb;c'; color: red", {'content': "'a\\\nb;c'", 'color': 'red'}),
     ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
      {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
 ])
