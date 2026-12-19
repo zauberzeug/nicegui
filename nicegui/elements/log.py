@@ -22,7 +22,7 @@ class Log(Element, component='log.js', default_classes='nicegui-log'):
              props: str | None = None) -> None:
         """Add a new line to the log.
 
-        :param line: the line to add (can contain line breaks)
+        :param line: the line to add (can contain line breaks; an empty string adds a blank line *since version 4.3.0*)
         :param classes: classes to apply to the line (*added in version 2.18.0*)
         :param style: style to apply to the line (*added in version 2.18.0*)
         :param props: props to apply to the line (*added in version 2.18.0*)
