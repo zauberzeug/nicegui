@@ -259,6 +259,9 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   padding: 0.5rem;
 }
+.nicegui-log .q-scrollarea__content > div:empty {
+  min-height: 1lh; /* keep blank lines visible */
+}
 .nicegui-log .q-scrollarea__content > :last-child {
   scroll-snap-align: end;
 }
