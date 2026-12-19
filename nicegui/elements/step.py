@@ -27,5 +27,9 @@ class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
         if self.stepper.value is None:
             self.stepper.value = name
 
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        shown = slot != 'default' or self.stepper._props.get('model-value') == self._props['name']
+        return shown and super()._is_visible_for_filter(slot)
+
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self._props.get('title')]
