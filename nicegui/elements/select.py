@@ -134,17 +134,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             raise
         if self.is_deleted:
             return  # a change handler has deleted the element
-        if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
-            self._forget_client_value()  # the client shows the typed text and the old options
+        shown_value = [] if self.multiple and e.args is None else e.args  # the client shows an empty list after clearing
+        if json.loads(json.dumps(self._props[self.VALUE_PROP])) != shown_value:  # the client shows enums as strings
+            self._forget_client_value()  # the client shows typed text, outdated labels or a value replaced by a handler
             self.update()
-        else:
-            # what the client shows, with labels that may be outdated; it shows an empty list after clearing
-            self._client_value = [] if self.multiple and e.args is None else e.args
-            model_value = self._props[self.VALUE_PROP]
-            if json.loads(json.dumps(model_value)) == self._client_value:
-                self._client_value = model_value  # the client shows enums and dates as strings
-            else:
-                self.update()  # a change handler replaced the value the client sent, or its options were outdated
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:

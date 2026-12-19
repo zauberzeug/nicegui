@@ -164,7 +164,10 @@ class ValueElement(Element, Generic[ValueT]):
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
         new_value = self._event_args_to_value(e)
-        self._client_value = self._value_to_model_value(new_value) if self.LOOPBACK is False else _NO_CLIENT_VALUE
+        if self.LOOPBACK is False:
+            # an unchanged value keeps its model value, which `ui.number` might convert differently by now ("1.0" or "1")
+            self._client_value = self._props[self.VALUE_PROP] if new_value == self.value \
+                else self._value_to_model_value(new_value)
         self._send_update_on_value_change = self.LOOPBACK is True
         try:
             self.set_value(new_value)

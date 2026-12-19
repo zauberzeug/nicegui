@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -177,6 +179,25 @@ def test_keep_typed_text_while_validation_changes(screen: Screen):
     element.send_keys('5')
     screen.should_not_contain('Error')
     assert element.get_attribute('value') == '25'
+
+
+@pytest.mark.usefixtures('slow_updates')
+@pytest.mark.parametrize('change', [lambda number: number.props('hint=Hint'), lambda number: setattr(number, 'max', 100)])
+def test_typing_while_other_props_change(screen: Screen, change: Callable):
+    @ui.page('/')
+    def page():
+        number = ui.number('Number', value=1.5, max=10).on('keydown.f9', lambda e: change(e.sender))
+        ui.label().bind_text_from(number, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Number"]')
+    element.send_keys(Keys.BACKSPACE + '0')
+    screen.should_contain('value = 1.0')
+    element.send_keys(Keys.F9)
+    element.send_keys('5')  # the changed props are still on their way
+    screen.wait(2.5)  # for all updates to arrive
+    screen.should_contain('value = 1.05')
+    assert element.get_attribute('value') == '1.05'
 
 
 def test_changing_limits(screen: Screen):
