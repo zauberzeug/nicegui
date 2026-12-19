@@ -66,7 +66,8 @@ def _is_remote_url(favicon: str) -> bool:
 
 
 def _is_char(favicon: str) -> bool:
-    return len(favicon) == 1 or '\ufe0f' in favicon
+    # an emoji like a flag or a skin tone consists of several characters, but unlike a path none of them is alphanumeric
+    return len(favicon) == 1 or '\ufe0f' in favicon or not any(char.isalnum() for char in favicon)
 
 
 def _is_svg(favicon: str) -> bool:
