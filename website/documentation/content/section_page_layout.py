@@ -56,6 +56,25 @@ def auto_context_demo():
         ui.timer(1.0, lambda: ui.label('Tick!'), once=True)
 
 
+@doc.demo('Custom containers', '''
+    You can write your own containers which can be filled using a `with` statement.
+    Decorate a function with `@contextmanager` and `yield` at the position where the content should be placed.
+''')
+def custom_containers_demo():
+    from contextlib import contextmanager
+
+    @contextmanager
+    def titled_card(title: str):
+        with ui.card():
+            ui.label(title).classes('text-lg')
+            with ui.row() as content:
+                yield content
+
+    with titled_card('Contact'):
+        ui.button('Call', icon='phone')
+        ui.button('Write', icon='mail')
+
+
 doc.intro(card_documentation)
 doc.intro(column_documentation)
 doc.intro(row_documentation)
