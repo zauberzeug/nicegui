@@ -255,6 +255,52 @@ def test_refreshable_with_state(screen: Screen):
     screen.should_contain('B: 1')
 
 
+async def test_state_after_nested_refreshable(user: User):
+    @ui.refreshable
+    def inner():
+        count, set_count = ui.state(0)
+        ui.button(f'Inner: {count}', on_click=lambda: set_count(count + 1))
+
+    @ui.refreshable
+    def outer():
+        inner()
+        count, set_count = ui.state(0)
+        ui.button(f'Outer: {count}', on_click=lambda: set_count(count + 1))
+
+    @ui.page('/')
+    def page():
+        outer()
+        with pytest.raises(RuntimeError, match='can only be used inside'):
+            ui.state(0)
+
+    await user.open('/')
+    user.find('Outer: 0').click()
+    await user.should_see('Outer: 1')
+
+    user.find('Inner: 0').click()
+    await user.should_see('Inner: 1')
+    await user.should_see('Outer: 1')
+
+
+async def test_state_in_concurrent_async_refreshables(user: User):
+    def counter(title: str):
+        @ui.refreshable
+        async def content():
+            await asyncio.sleep(0)
+            count, set_count = ui.state(0)
+            ui.button(f'{title}: {count}', on_click=lambda: set_count(count + 1))
+        return content()
+
+    @ui.page('/')
+    async def page():
+        await asyncio.gather(counter('A'), counter('B'))
+
+    await user.open('/')
+    user.find('A: 0').click()
+    await user.should_see('A: 1')
+    await user.should_see('B: 0')
+
+
 def test_refreshable_with_return_value(screen: Screen):
     @ui.refreshable
     def number_ui() -> int:

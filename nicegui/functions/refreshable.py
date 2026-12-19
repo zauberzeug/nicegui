@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Concatenate, Generic, ParamSpec, Self, TypeVar, cast
+from typing import Any, Concatenate, Generic, ParamSpec, Self, TypeVar, cast
 
 from .. import helpers
 from ..awaitable_response import AwaitableResponse
@@ -12,6 +14,8 @@ from ..element import Element
 _S = TypeVar('_S')
 _T = TypeVar('_T')
 _P = ParamSpec('_P')
+
+_current_target: ContextVar[RefreshableTarget | None] = ContextVar('current_target', default=None)
 
 
 @dataclass(kw_only=True, slots=True)
@@ -22,25 +26,34 @@ class RefreshableTarget:
     args: tuple[Any, ...]
     kwargs: dict[str, Any]
 
-    current_target: ClassVar[RefreshableTarget | None] = None
     locals: list[Any] = field(default_factory=list)
     next_index: int = 0
 
     def run(self, func: Callable[..., _T]) -> _T:
         """Run the function and return the result."""
-        RefreshableTarget.current_target = self
         self.next_index = 0
 
-        with self.container:
+        with self._activate():
             if self.instance is None:
                 result = func(*self.args, **self.kwargs)
             else:
                 result = func(self.instance, *self.args, **self.kwargs)
 
         if helpers.should_await(result):
-            return cast(_T, helpers.await_with_context(result, self.container))
+            return cast(_T, helpers.await_with_context(result, self._activate()))
 
         return result
+
+    @contextmanager
+    def _activate(self) -> Iterator[None]:
+        """Enter the container and let ``ui.state`` belong to this target until leaving it again."""
+        previous_target = _current_target.get()
+        _current_target.set(self)
+        try:
+            with self.container:
+                yield
+        finally:
+            _current_target.set(previous_target)
 
 
 class RefreshableContainer(Element, component='refreshable.js'):
@@ -150,7 +163,7 @@ def state(value: Any) -> tuple[Any, Callable[[Any], None]]:
 
     :return: A tuple containing the current value and a function to update the value.
     """
-    target = cast(RefreshableTarget, RefreshableTarget.current_target)
+    target = cast(RefreshableTarget, _current_target.get())
 
     try:
         index = target.next_index
