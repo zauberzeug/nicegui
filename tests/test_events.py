@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from typing import Literal
 
 import pytest
@@ -324,12 +325,13 @@ def test_late_global_event_registration(screen: Screen):
 
 def test_order_of_events_before_handshake(screen: Screen, monkeypatch: pytest.MonkeyPatch):
     texts = []
+    typing_done = threading.Event()
     handle_handshake = Client.handle_handshake
 
-    async def handle_handshake_slowly(*args) -> None:
-        await asyncio.sleep(1.0)
+    async def handle_handshake_after_typing(*args) -> None:
+        await asyncio.to_thread(typing_done.wait, timeout=10.0)
         await handle_handshake(*args)
-    monkeypatch.setattr(Client, 'handle_handshake', handle_handshake_slowly)
+    monkeypatch.setattr(Client, 'handle_handshake', handle_handshake_after_typing)
 
     @ui.page('/')
     def page():
@@ -341,5 +343,6 @@ def test_order_of_events_before_handshake(screen: Screen, monkeypatch: pytest.Mo
     for letter in 'abcdefgh':
         element.send_keys(letter)
     assert not texts
+    typing_done.set()
     screen.wait_for(lambda: len(texts) == 8)
     assert texts == ['a', 'ab', 'abc', 'abcd', 'abcde', 'abcdef', 'abcdefg', 'abcdefgh']
