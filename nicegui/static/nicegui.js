@@ -206,6 +206,7 @@ function stringifyEventArgs(args, event_args) {
   return result;
 }
 
+const pendingEmitters = []; // events triggered before the handshake, in the order in which the server should get them
 const waitingCallbacks = new Map();
 function throttle(callback, time, leading, trailing, id) {
   if (time <= 0) {
@@ -294,7 +295,7 @@ function renderRecursively(elements, id, propsContext) {
         });
       const delayed_emitter = () => {
         if (window.did_handshake) emitter();
-        else setTimeout(delayed_emitter, 10);
+        else pendingEmitters.push(emitter);
       };
       throttle(delayed_emitter, event.throttle, event.leading_events, event.trailing_events, event.listener_id);
       if (element.props["loopback"] === False && event.type == "update:modelValue") {
@@ -475,6 +476,7 @@ function createApp(elements, options) {
               window.location.reload();
             }
             window.did_handshake = true;
+            pendingEmitters.splice(0).forEach((emitter) => emitter());
             document.getElementById("popup").ariaHidden = true;
           }
 
