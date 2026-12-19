@@ -148,7 +148,7 @@ async def test_submit_and_delete_dialog_in_same_handler(user: User):
 
 
 @pytest.mark.parametrize('element_factory,selector,text', [
-    (lambda: ui.input('Input'), '//*[@aria-label="Input"]', 'input'),
+    (lambda: ui.input('Input', validation={'Too long': lambda x: len(x) < 5}), '//*[@aria-label="Input"]', 'input'),
     (lambda: ui.textarea('Textarea'), '//*[@aria-label="Textarea"]', 'textarea'),
     (lambda: ui.color_input('Color'), '//*[@aria-label="Color"]', '#ff0000'),
     (lambda: ui.date_input('Date'), '//*[@aria-label="Date"]', '2025-12-31'),

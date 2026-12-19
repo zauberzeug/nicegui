@@ -374,17 +374,12 @@ def test_keep_value_set_in_change_handler(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
-@pytest.mark.parametrize('add_listener', [False, True])  # a new listener makes the client remount the input
-def test_typing_while_server_changes_value(screen: Screen, add_listener: bool):
+def test_typing_while_server_changes_value(screen: Screen):
     @ui.page('/')
     def page():
-        def reset() -> None:
-            text.set_value('X')
-            if add_listener:
-                text.on('keydown.f9', lambda: None)
-
         text = ui.input('Text', value='A', on_change=lambda e: e.sender.props(f'hint="server has {e.value}"'))
-        ui.button('Reset', on_click=reset)
+        ui.button('Reset', on_click=lambda: text.set_value('X'))
+        ui.button('Add listener', on_click=lambda: text.on('keydown.f9', lambda: None))
 
     def shown_text() -> str | None:
         return screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').get_attribute('value')
@@ -399,6 +394,12 @@ def test_typing_while_server_changes_value(screen: Screen, add_listener: bool):
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('YZ')
     screen.should_contain('server has XYZ')
     assert shown_text() == 'XYZ'
+
+    screen.click('Add listener')  # makes the client remount the input
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('!')
+    screen.wait(2.5)  # for all updates to arrive
+    screen.should_contain('server has XYZ!')
+    assert shown_text() == 'XYZ!'
 
 
 @pytest.mark.usefixtures('slow_updates')

@@ -64,6 +64,7 @@ class ValueElement(Element, Generic[ValueT]):
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
             self._props['loopback'] = self.LOOPBACK
             self.on(f'update:{self.VALUE_PROP}', self._handle_client_change, [None], throttle=throttle)
+            *_, self._value_listener_id = self._event_listeners
 
     def _to_valid_value(self, value: Any) -> Any:
         """Return the value to store, e.g. one that is clamped to the element's bounds.
@@ -156,13 +157,9 @@ class ValueElement(Element, Generic[ValueT]):
 
     def _handle_event(self, msg: dict) -> None:
         if msg.get('value_revision', self._value_revision) < self._value_revision:
+            self.update()  # in case the update with the server's value got lost
             return  # the client made this change before it got the server's value, which is about to replace it
         super()._handle_event(msg)
-
-    def _handle_ignored_event(self, msg: dict) -> None:
-        super()._handle_ignored_event(msg)
-        if 'value_revision' in msg:
-            self._forget_client_value()  # the client shows a value the server did not take over
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
@@ -202,8 +199,10 @@ class ValueElement(Element, Generic[ValueT]):
             model_value = self._props.get(self.VALUE_PROP)
             if model_value != self._client_value or self.is_ignoring_events:
                 self._value_revision += 1
-                self._client_value = model_value
+            # while ignoring events, the client might show a value the server did not take over
+            self._client_value = _NO_CLIENT_VALUE if self.is_ignoring_events else model_value
             dict_['value_prop'] = self.VALUE_PROP
+            dict_['value_listener_id'] = self._value_listener_id
             dict_['value_revision'] = self._value_revision
         return dict_
 

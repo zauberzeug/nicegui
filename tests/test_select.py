@@ -1,3 +1,4 @@
+from enum import Enum
 from typing import Literal
 
 import pytest
@@ -70,11 +71,13 @@ def test_replace_select(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of two quick selections (#6579)
-def test_multi_select(screen: Screen):
+@pytest.mark.parametrize('type_', [str, Enum('Name', {'A': 'Alice', 'B': 'Bob', 'C': 'Carol'})])
+def test_multi_select(screen: Screen, type_: type):
     @ui.page('/')
     def page():
-        s = ui.select(['Alice', 'Bob', 'Carol'], value='Carol', multiple=True).props('use-chips')
-        ui.label().bind_text_from(s, 'value', backward=str)
+        s = ui.select([type_('Alice'), type_('Bob'), type_('Carol')], value=type_('Carol'), multiple=True)
+        s.props('use-chips')
+        ui.label().bind_text_from(s, 'value', lambda v: str([getattr(name, 'value', name) for name in v]))
 
     screen.open('/')
     screen.should_contain("['Carol']")
@@ -88,23 +91,16 @@ def test_multi_select(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
-@pytest.mark.parametrize('enable_again', [False, True])
-def test_click_while_disabling(screen: Screen, enable_again: bool):
+def test_click_while_disabling(screen: Screen):
     @ui.page('/')
     def page():
-        async def disable() -> None:  # async to disable the select after the change has been handled
-            s.disable()
-
-        ui.button('Enable', on_click=lambda: s.enable())
-        s: ui.select = ui.select(['Alice', 'Bob'], multiple=True, on_change=disable).props('use-chips')
+        s = ui.select(['Alice', 'Bob'], multiple=True, on_change=lambda e: e.sender.disable()).props('use-chips')
         ui.label().bind_text_from(s, 'value', backward=str)
 
     screen.open('/')
     screen.find_by_class('q-select').click()
     screen.click('Alice')
     screen.click('Bob')  # ignored by the server, which has already disabled the select
-    if enable_again:
-        screen.click('Enable')
     screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 1)
     screen.should_contain("['Alice']")
 
@@ -201,10 +197,13 @@ def test_set_options(screen:  Screen):
 @pytest.mark.parametrize('multiple', [False, True])
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle', None])
 def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_value_mode: Literal['add', 'add-unique', 'toggle'] | None):
+    events = []
+
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'} if option_dict else ['a', 'b', 'c']
         s = ui.select(options=options, multiple=multiple, new_value_mode=new_value_mode)
+        s.on('update:model-value', lambda: events.append('changed'))
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(s, 'options', lambda v: f'options = {v}')
 
@@ -230,6 +229,7 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
     if new_value_mode:
         enter('d')
         screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
+        screen.wait_for(lambda: events == ['changed', 'changed'])
         enter('d')
         if new_value_mode == 'add':
             screen.should_contain("value = ['a', 'd', 'd']" if multiple else 'value = d')

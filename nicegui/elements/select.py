@@ -2,6 +2,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import suppress
 from typing import Any, Literal, Self
 
+from .. import json
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .choice_element import ChoiceElement
@@ -139,7 +140,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         else:
             # what the client shows, with labels that may be outdated; it shows an empty list after clearing
             self._client_value = [] if self.multiple and e.args is None else e.args
-            if self._props[self.VALUE_PROP] != self._client_value:
+            model_value = self._props[self.VALUE_PROP]
+            if json.loads(json.dumps(model_value)) == self._client_value:
+                self._client_value = model_value  # the client shows enums and dates as strings
+            else:
                 self.update()  # a change handler replaced the value the client sent, or its options were outdated
 
     def _value_to_model_value(self, value: Any) -> Any:

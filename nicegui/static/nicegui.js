@@ -282,7 +282,7 @@ function renderRecursively(elements, id, propsContext) {
 
     const emit = (...args) => {
       // the server ignores the change if it has set another value since this revision (#6603)
-      const isValueChange = element.value_prop && event.type === `update:${Vue.camelize(element.value_prop)}`;
+      const isValueChange = event.listener_id === element.value_listener_id;
       const revision = isValueChange ? { value_revision: element.value_revision } : {};
       const emitter = () =>
         window.socket.emit("event", {
@@ -536,7 +536,8 @@ function createApp(elements, options) {
             if (id === "0") continue; // the layout's event props are refreshed without remounting (see #6248)
             const oldListenerIds = new Set((this.elements[id]?.events || []).map((ev) => ev.listener_id));
             if (element.events?.some((e) => !oldListenerIds.has(e.listener_id))) {
-              remountedElements[id] = this.elements[id];
+              const old = (remountedElements[id] = this.elements[id]);
+              if (old.client_value !== undefined) old.props[old.value_prop] = old.client_value;
               delete this.elements[id];
             }
           }
@@ -560,11 +561,8 @@ function createApp(elements, options) {
             const previous = this.elements[id] ?? remountedElements[id];
             if (element.value_prop && previous?.value_revision === element.value_revision) {
               // the server has not set another value, so keep the one of the client, which might be newer
-              const isRemounted = id in remountedElements && previous.client_value !== undefined;
               element.client_value = previous.client_value;
-              element.props[element.value_prop] = isRemounted
-                ? previous.client_value
-                : previous.props[element.value_prop];
+              element.props[element.value_prop] = previous.props[element.value_prop];
               element.update_method = null;
             }
             this.elements[id] = element;

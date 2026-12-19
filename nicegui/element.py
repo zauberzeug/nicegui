@@ -449,9 +449,6 @@ class Element(Visibility):
         """
         return False
 
-    def _handle_ignored_event(self, msg: dict) -> None:
-        """React to an event which is dropped because the element is ignoring events."""
-
     def _handle_event(self, msg: dict) -> None:
         listener = self._event_listeners[msg['listener_id']]
         storage.request_contextvar.set(listener.request)
