@@ -561,8 +561,9 @@ function createApp(elements, options) {
             }
             delete element.preserved_props;
             const previous = this.elements[id] ?? remountedElements[id];
-            if (element.value_prop && previous?.value_revision === element.value_revision) {
+            if (element.value_prop && previous?.value_revision >= element.value_revision) {
               // the server has not set another value, so keep the one of the client, which might be newer
+              element.value_revision = previous.value_revision; // an update repeated after a reconnect can be older
               element.client_value = previous.client_value;
               element.props[element.value_prop] = previous.props[element.value_prop];
               element.update_method = null;
