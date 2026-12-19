@@ -19,6 +19,7 @@ class ValueElement(Element, Generic[ValueT]):
 
     - ``True``: The value is updated by sending a change event to the server which responds with an update.
     - ``False``: The value is updated by setting the VALUE_PROP directly on the client.
+      If the server sets a value at the same time, the server's value wins.
     - ``None``: The value is updated automatically by the Vue element.
     '''
 
@@ -51,7 +52,8 @@ class ValueElement(Element, Generic[ValueT]):
                  ) -> None:
         super().__init__(**kwargs)
         self._send_update_on_value_change = True
-        self._client_value: Any = _NO_CLIENT_VALUE
+        self._client_value: Any = _NO_CLIENT_VALUE  # the model value the client has sent or is about to get
+        self._value_revision = 0  # incremented whenever the server sets a value the client does not know yet
         self._previous_values: list[Any] = []
         self.set_value(value)
         self._change_handlers: list[tuple[Handler[ValueChangeEventArguments[ValueT]], bool | None]] = []
@@ -62,6 +64,7 @@ class ValueElement(Element, Generic[ValueT]):
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
             self._props['loopback'] = self.LOOPBACK
             self.on(f'update:{self.VALUE_PROP}', self._handle_client_change, [None], throttle=throttle)
+            *_, self._value_listener_id = self._event_listeners
 
     def _to_valid_value(self, value: Any) -> Any:
         """Return the value to store, e.g. one that is clamped to the element's bounds.
@@ -152,10 +155,19 @@ class ValueElement(Element, Generic[ValueT]):
         self.value = value
         return self
 
+    def _handle_event(self, msg: dict) -> None:
+        if msg.get('value_revision', self._value_revision) < self._value_revision:
+            self.update()  # in case the update with the server's value got lost
+            return  # the client made this change before it got the server's value, which is about to replace it
+        super()._handle_event(msg)
+
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
         new_value = self._event_args_to_value(e)
-        self._client_value = self._value_to_model_value(new_value) if self.LOOPBACK is False else _NO_CLIENT_VALUE
+        if self.LOOPBACK is False:
+            # an unchanged value keeps its model value, which `ui.number` might convert differently by now ("1.0" or "1")
+            self._client_value = self._props[self.VALUE_PROP] if new_value == self.value \
+                else self._value_to_model_value(new_value)
         self._send_update_on_value_change = self.LOOPBACK is True
         try:
             self.set_value(new_value)
@@ -167,6 +179,7 @@ class ValueElement(Element, Generic[ValueT]):
         with self._props.suspend_updates():
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
         if self._send_update_on_value_change:
+            self._value_revision += 1  # not only in `_to_dict` because a change can arrive before the update is sent
             self.update()
         args = ValueChangeEventArguments(sender=self, client=self.client,
                                          value=self._value_to_event_value(value),
@@ -185,10 +198,15 @@ class ValueElement(Element, Generic[ValueT]):
 
     def _to_dict(self) -> dict[str, Any]:
         dict_ = super()._to_dict()
-        if self._props.get(self.VALUE_PROP) == self._client_value and not self.is_ignoring_events:
-            dict_['preserved_props'] = [self.VALUE_PROP]
-        else:
-            self._client_value = _NO_CLIENT_VALUE  # the client is about to show the new value
+        if self.LOOPBACK is False:
+            model_value = self._props.get(self.VALUE_PROP)
+            if model_value != self._client_value or self.is_ignoring_events:
+                self._value_revision += 1
+            # while ignoring events, the client might show a value the server did not take over
+            self._client_value = _NO_CLIENT_VALUE if self.is_ignoring_events else model_value
+            dict_['value_prop'] = self.VALUE_PROP
+            dict_['value_listener_id'] = self._value_listener_id
+            dict_['value_revision'] = self._value_revision
         return dict_
 
     def _event_args_to_value(self, e: GenericEventArguments) -> ValueT:

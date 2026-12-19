@@ -1,5 +1,3 @@
-from typing import Any
-
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.disableable_element import DisableableElement
@@ -31,13 +29,9 @@ class Editor(ValueElement[str], DisableableElement, component='editor.js', defau
             (default: ``True``, use ``False`` only with trusted content, *added in version 3.19.0*)
         """
         super().__init__(value=value, on_value_change=on_change)
+        self._update_method = 'updateValue'
         self._props.set_optional('placeholder', placeholder)
         self._props['sanitize'] = sanitize
-
-    def _handle_value_change(self, value: Any) -> None:
-        super()._handle_value_change(value)
-        if self._send_update_on_value_change:
-            self.run_method('updateValue')
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self._props.get(self.VALUE_PROP)]
