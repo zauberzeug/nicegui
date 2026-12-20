@@ -28,7 +28,7 @@ class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
         self.stepper = cast('Stepper', context.slot.parent)
         if self.stepper.value is None:
             self.stepper.value = name
-        elif self.stepper.value == name:
+        elif self.stepper.props['model-value'] == name:
             self.stepper._update_done_steps()  # pylint: disable=protected-access
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
