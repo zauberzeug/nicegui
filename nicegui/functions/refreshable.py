@@ -94,7 +94,7 @@ class refreshable(Generic[_P, _T]):
         For decorating refreshable methods in classes, there is a ``@ui.refreshable_method`` decorator,
         which is equivalent but prevents static type checking errors.
         """
-        functools.update_wrapper(self, func)
+        functools.update_wrapper(self, func, updated=())  # without its attributes, which might hide ours like `refresh`
         self.func = func
         self.instance = None
         self.targets: list[RefreshableTarget] = []
