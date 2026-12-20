@@ -413,39 +413,9 @@ async def test_clicking_a_step_header_selects_it(user: User,
 
 
 @pytest.mark.parametrize('container, item', [(ui.stepper, ui.step), (ui.carousel, ui.carousel_slide)])
-async def test_next_and_previous_buttons_show_their_step_or_slide(user: User, container: type, item: type) -> None:
-    @ui.page('/')
-    def page():
-        with container() as parent:
-            with item('one'):
-                ui.label('Content one')
-                ui.button('Next', on_click=parent.next)
-            with item('two'):
-                ui.label('Content two')
-                ui.button('Forward', on_click=parent.next)
-                ui.button('Back', on_click=parent.previous)
-            with item('three'):
-                ui.label('Content three')
-                ui.button('Previous', on_click=parent.previous)
-
-    await user.open('/')
-    await user.should_see('Content one')
-    await user.should_not_see('Content two')
-    user.find('Next').click()
-    await user.should_see('Content two')
-    await user.should_not_see('Content one')
-    user.find('Forward').click()
-    await user.should_see('Content three')
-    await user.should_not_see('Content two')
-    user.find('Previous').click()
-    await user.should_see('Content two')
-    user.find('Back').click()
-    await user.should_see('Content one')
-
-
-@pytest.mark.parametrize('container, item', [(ui.stepper, ui.step), (ui.carousel, ui.carousel_slide)])
 @pytest.mark.parametrize('infinite', [False, True])
-async def test_next_skips_disabled_steps_and_slides(user: User, container: type, item: type, infinite: bool) -> None:
+async def test_next_and_previous_skip_disabled_steps_and_slides(user: User,
+                                                                container: type, item: type, infinite: bool) -> None:
     parent: ui.stepper | ui.carousel
 
     @ui.page('/')
@@ -454,21 +424,28 @@ async def test_next_skips_disabled_steps_and_slides(user: User, container: type,
         with container().props('infinite' if infinite else '') as parent:
             with item('one'):
                 ui.label('Content one')
+                ui.button('Next', on_click=parent.next)
+                ui.button('Previous', on_click=parent.previous)
             with item('two').disable():
                 ui.label('Content two')
             with item('three'):
                 ui.label('Content three')
+                ui.button('Next', on_click=parent.next)
+                ui.button('Previous', on_click=parent.previous)
 
     await user.open('/')
-    parent.next()
+    await user.should_see('Content one')
+    await user.should_not_see('Content three')
+    user.find('Next').click()
     await user.should_see('Content three')
+    await user.should_not_see('Content one')
     await user.should_not_see('Content two')
-    parent.next()
+    user.find('Next').click()
     if infinite:
         await user.should_see('Content one')
     else:
         await user.should_see('Content three')
-    parent.previous()
+    user.find('Previous').click()
     if infinite:
         await user.should_see('Content three')
     else:

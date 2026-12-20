@@ -47,7 +47,7 @@ class TabPanel(DisableableElement, default_classes='nicegui-tab-panel'):
     def _is_visible_for_filter(self, slot: str | None = None) -> bool:
         parent = self.parent_slot.parent if self.parent_slot else None
         shown = isinstance(parent, TabPanels) and parent.props.get('model-value') == self._props['name']
-        return shown and super()._is_visible_for_filter(slot)
+        return shown and self.enabled and super()._is_visible_for_filter(slot)
 
 
 class Tabs(ValueElement[str | Tab | TabPanel | None]):

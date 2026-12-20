@@ -371,23 +371,28 @@ async def test_hidden_layout_visibility(user: User, kind: type) -> None:
 
 
 async def test_inactive_tabs_carousel_and_stepper_hide_their_content(user: User) -> None:
+    panel_b: ui.tab_panel
+    slide_one: ui.carousel_slide
+    step_one: ui.step
+
     @ui.page('/')
     def page():
+        nonlocal panel_b, slide_one, step_one
         with ui.tabs() as tabs:
             ui.tab('A')
             ui.tab('B')
         with ui.tab_panels(tabs, value='A'):
             with ui.tab_panel('A'):
                 ui.label('Panel A')
-            with ui.tab_panel('B').mark('panel-b'):
+            with ui.tab_panel('B').mark('panel-b') as panel_b:
                 ui.label('Panel B')
         with ui.carousel(value='first'):
-            with ui.carousel_slide('first'):
+            with ui.carousel_slide('first') as slide_one:
                 ui.label('Slide one')
             with ui.carousel_slide('second').mark('slide-two'):
                 ui.label('Slide two')
         with ui.stepper(value='one'):
-            with ui.step('one'):
+            with ui.step('one') as step_one:
                 ui.label('Step one')
             with ui.step('two').mark('step-two'):
                 ui.label('Step two')
@@ -408,6 +413,12 @@ async def test_inactive_tabs_carousel_and_stepper_hide_their_content(user: User)
     await user.should_see('Panel B')
     await user.should_see(marker='panel-b')
     await user.should_not_see('Panel A')
+    panel_b.disable()
+    slide_one.disable()
+    step_one.disable()
+    await user.should_not_see('Panel B')  # a disabled panel is not rendered, even if it is the active one
+    await user.should_not_see('Slide one')
+    await user.should_not_see('Step one')
 
 
 async def test_setting_classes(user: User):
