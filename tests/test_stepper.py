@@ -45,3 +45,21 @@ async def test_done_decoration_with_step_object(user: User):
     await user.open('/')
     stepper.value = step_three
     assert [step.props.get(':done') for step in stepper] == ['True', 'True', 'False']
+
+
+async def test_done_decoration_with_initial_value(user: User):
+    stepper: ui.stepper
+
+    @ui.page('/')
+    def page():
+        nonlocal stepper
+        with ui.stepper(value='two') as stepper:
+            ui.step('one')
+            ui.step('two')
+            ui.step('three')
+
+    await user.open('/')
+    assert [step.props.get(':done') for step in stepper] == ['True', 'False', None]
+
+    stepper.value = 'three'
+    assert [step.props.get(':done') for step in stepper] == ['True', 'True', 'False']

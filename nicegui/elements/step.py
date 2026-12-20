@@ -1,10 +1,14 @@
-from typing import cast
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
 
 from ..context import context
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from .mixins.disableable_element import DisableableElement
 from .mixins.icon_element import IconElement
-from .mixins.value_element import ValueElement
+
+if TYPE_CHECKING:
+    from .stepper import Stepper
 
 
 class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
@@ -23,9 +27,11 @@ class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
         super().__init__(tag='q-step', icon=icon)
         self._props['name'] = name
         self._props['title'] = title if title is not None else name
-        self.stepper = cast(ValueElement, context.slot.parent)
+        self.stepper = cast('Stepper', context.slot.parent)
         if self.stepper.value is None:
             self.stepper.value = name
+        elif self.stepper.value == name:
+            self.stepper._update_done_steps()  # pylint: disable=protected-access
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self._props.get('title')]
