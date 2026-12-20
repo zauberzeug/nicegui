@@ -248,10 +248,30 @@ def test_clear_tab_storage(screen: Screen):
 
     tab_storages = app.storage._tabs  # pylint: disable=protected-access
     assert len(tab_storages) == 1
-    assert next(iter(tab_storages.values())) == {'test': '123'}
+    tab_storage = next(iter(tab_storages.values()))
+    assert tab_storage == {'test': '123'}
 
     screen.click('clear')
-    screen.wait_for(lambda: not tab_storages)
+    screen.wait_for(lambda: not tab_storage)
+
+
+async def test_using_storage_after_clearing(user: User):
+    @ui.page('/')
+    async def page():
+        await context.client.connected()
+        app.storage.user['old'] = app.storage.tab['old'] = 1
+
+        def clear() -> None:
+            app.storage.clear()
+            app.storage.user['new'] = app.storage.tab['new'] = 2
+            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}')
+
+        ui.button('Clear', on_click=clear)
+
+    await user.open('/')
+    await user.should_see('Clear')
+    user.find('Clear').click()
+    await user.should_see("user: {'new': 2}, tab: {'new': 2}")
 
 
 async def test_tab_storage_in_sync_connect_handler(user: User):
