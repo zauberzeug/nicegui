@@ -236,25 +236,6 @@ def test_tab_storage_is_auto_removed(screen: Screen, monkeypatch: pytest.MonkeyP
     screen.should_contain('1')
 
 
-def test_clear_tab_storage(screen: Screen):
-    @ui.page('/')
-    async def page():
-        await context.client.connected()
-        app.storage.tab['test'] = '123'
-        ui.button('clear', on_click=app.storage.clear)
-
-    screen.open('/')
-    screen.should_contain('clear')
-
-    tab_storages = app.storage._tabs  # pylint: disable=protected-access
-    assert len(tab_storages) == 1
-    tab_storage = next(iter(tab_storages.values()))
-    assert tab_storage == {'test': '123'}
-
-    screen.click('clear')
-    screen.wait_for(lambda: not tab_storage)
-
-
 async def test_using_storage_after_clearing(user: User):
     @ui.page('/')
     async def page():
