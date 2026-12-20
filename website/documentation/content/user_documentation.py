@@ -73,6 +73,8 @@ doc.text('Querying', '''
 
     Hidden elements and the content of closed or inactive elements like dialogs, menus, expansions, tab panels, carousel slides and stepper steps are ignored.
     For example, click on the parent element of a `ui.menu` to open it before searching for its menu items.
+    Likewise, click on a tab, click on a button calling `next()` or `previous()`, or set the value
+    to reach the content of another tab panel, stepper step or carousel slide.
 
     *Updated in version 3.16.0: searching the whole page independent of `ElementFilter.DEFAULT_LOCAL_SCOPE`*
 

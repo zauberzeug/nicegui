@@ -379,17 +379,17 @@ async def test_inactive_tabs_carousel_and_stepper_hide_their_content(user: User)
         with ui.tab_panels(tabs, value='A'):
             with ui.tab_panel('A'):
                 ui.label('Panel A')
-            with ui.tab_panel('B'):
+            with ui.tab_panel('B').mark('panel-b'):
                 ui.label('Panel B')
         with ui.carousel(value='first'):
             with ui.carousel_slide('first'):
                 ui.label('Slide one')
-            with ui.carousel_slide('second'):
+            with ui.carousel_slide('second').mark('slide-two'):
                 ui.label('Slide two')
         with ui.stepper(value='one'):
             with ui.step('one'):
                 ui.label('Step one')
-            with ui.step('two'):
+            with ui.step('two').mark('step-two'):
                 ui.label('Step two')
 
     await user.open('/')
@@ -397,12 +397,16 @@ async def test_inactive_tabs_carousel_and_stepper_hide_their_content(user: User)
     await user.should_see('B')
     await user.should_see('Panel A')
     await user.should_not_see('Panel B')
+    await user.should_not_see(marker='panel-b')
     await user.should_see('Slide one')
     await user.should_not_see('Slide two')
+    await user.should_not_see(marker='slide-two')
     await user.should_see('Step one')
     await user.should_not_see('Step two')
+    await user.should_see(marker='step-two')  # the header of an inactive step remains visible
     user.find('B').click()
     await user.should_see('Panel B')
+    await user.should_see(marker='panel-b')
     await user.should_not_see('Panel A')
 
 

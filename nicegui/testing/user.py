@@ -134,27 +134,27 @@ class User:
                 self.back_history.append(path)
                 self.forward_history.clear()
         elif match := re.search(r'runMethod\((\d+), "(next|previous)", \[\]\)', code):
+            # NOTE: mirrors the JavaScript sent by `Element.run_method`
             element = self._client.elements.get(int(match.group(1)))
             if isinstance(element, (ui.stepper, ui.carousel)):
-                self._step(element, forward=match.group(2) == 'next')
+                self._step(element, direction=1 if match.group(2) == 'next' else -1)
 
     @staticmethod
-    def _step(element: ui.stepper | ui.carousel, *, forward: bool) -> None:
+    def _step(element: ui.stepper | ui.carousel, *, direction: int) -> None:
+        # NOTE: mirrors `goToPanelByOffset` in Quasar's `use-panel.js`
         items = [child for child in element if isinstance(child, (ui.step, ui.carousel_slide))]
-        names = [item.props['name'] for item in items]
         current = element.props.get('model-value')
-        index = names.index(current) if current in names else 0
-        if forward:
-            ranges, wrapped = [range(index + 1, len(items))], range(index)
-        else:
-            ranges, wrapped = [range(index - 1, -1, -1)], range(len(items) - 1, index, -1)
-        if element.props.get('infinite') is True:
-            ranges.append(wrapped)
-        for rng in ranges:
-            for i in rng:
-                if items[i].enabled:
-                    element.value = names[i]
+        start = next((i for i, item in enumerate(items) if item.props['name'] == current and item.enabled), -1)
+        starts = [start]
+        if element.props.get('infinite') is True and start != -1:
+            starts.append(-1 if direction == 1 else len(items))  # wrap around
+        for start_index in starts:
+            index = start_index + direction
+            while 0 <= index < len(items):
+                if items[index].enabled:
+                    element.value = items[index].props['name']
                     return
+                index += direction
 
     @overload
     async def should_see(self,
