@@ -29,8 +29,6 @@ class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
 
     def _is_visible_for_filter(self, slot: str | None = None) -> bool:
         active = self.stepper.props.get('model-value') == self._props['name']
-        if self.stepper.props.get('vertical') is not True:
-            active = active and self.enabled  # NOTE: only a vertical stepper renders the content of a disabled step
         shown = slot != 'default' or active
         return shown and super()._is_visible_for_filter(slot)
 

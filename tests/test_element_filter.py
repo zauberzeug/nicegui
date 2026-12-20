@@ -418,7 +418,7 @@ async def test_inactive_tabs_carousel_and_stepper_hide_their_content(user: User)
     step_one.disable()
     await user.should_not_see('Panel B')  # a disabled panel is not rendered, even if it is the active one
     await user.should_not_see('Slide one')
-    await user.should_not_see('Step one')
+    await user.should_see('Step one')  # unlike a panel or slide, a disabled step still renders its content
 
 
 async def test_setting_classes(user: User):
