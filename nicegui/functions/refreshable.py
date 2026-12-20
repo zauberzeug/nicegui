@@ -107,6 +107,15 @@ class refreshable(Generic[_P, _T]):
         bound.__wrapped__ = functools.partial(self.func, instance)
         return bound
 
+    def __eq__(self, other: object) -> bool:
+        # like bound methods, copies for the same function and the same instance are equal, e.g. for `Event.unsubscribe`
+        if not isinstance(other, refreshable):
+            return NotImplemented
+        return self.targets is other.targets and self.instance is other.instance
+
+    def __hash__(self) -> int:
+        return hash((id(self.targets), id(self.instance)))  # the instance itself might not be hashable
+
     def __call__(self, *args: _P.args, **kwargs: _P.kwargs) -> _T:
         self.prune()
         target = RefreshableTarget(container=RefreshableContainer(), refreshable=self, instance=self.instance,

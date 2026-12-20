@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from nicegui import ElementFilter, background_tasks, ui
+from nicegui import ElementFilter, Event, background_tasks, ui
 from nicegui.testing import Screen, User
 
 
@@ -165,6 +165,30 @@ async def test_refreshable_methods_keep_their_instance(user: User):
     user.find('Refresh 1').click()
     await user.should_see('B: new')
     assert labels() == ['A: old', 'B: new', 'B: old'], 'an equal instance should not be refreshed'
+
+
+def test_comparing_refreshable_methods():
+    @dataclass  # instances are equal but not hashable
+    class Card:
+        name: str
+
+        @ui.refreshable_method
+        def show(self) -> None:
+            pass
+
+        @ui.refreshable_method
+        def edit(self) -> None:
+            pass
+
+    a, b = Card('A'), Card('A')
+    assert a.show == a.show
+    assert len({a.show, a.show, a.edit, b.show, Card.show}) == 4
+
+    event = Event[[]]()
+    event.subscribe(a.show)
+    event.subscribe(b.show)
+    event.unsubscribe(a.show)
+    assert [callback.func for callback in event.callbacks] == [b.show]
 
 
 async def test_refresh_recursive_function(user: User):
