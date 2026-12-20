@@ -10,6 +10,7 @@ from selenium.webdriver.common.keys import Keys
 
 from nicegui import binding, ui
 from nicegui.elements.sortable import Sortable
+from nicegui.events import ValueChangeEventArguments
 from nicegui.testing import Screen, User
 
 
@@ -371,6 +372,55 @@ async def test_polled_binding_to_normalizing_setter(element_type: type, kwargs: 
     for _ in range(3):
         binding._refresh_step()  # pylint: disable=protected-access
     assert not updates
+
+
+async def test_deleting_bound_elements_during_propagation(user: User):
+    @binding.bindable_dataclass
+    class Model:
+        value: bool = False
+
+    model = Model()
+    values_of_deleted_label: list[bool] = []
+
+    @ui.page('/')
+    def page():
+        with ui.row() as row:
+            ui.label().bind_text_from(model, 'value', lambda value: f'Row: {value}')
+            label = ui.label()
+        ui.checkbox(on_change=row.clear).bind_value_from(model, 'value')
+        label.bind_text_from(model, 'value', values_of_deleted_label.append)
+        ui.label().bind_text_from(model, 'value', lambda value: f'Label: {value}')
+
+    await user.open('/')
+    await user.should_see('Row: False')
+    await user.should_see('Label: False')
+
+    model.value = True
+    await user.should_not_see('Row:')
+    await user.should_see('Label: True')
+    assert True not in values_of_deleted_label, 'a deleted element should not be updated'
+
+
+async def test_changing_bound_value_during_propagation(user: User):
+    @binding.bindable_dataclass
+    class Model:
+        value: int = 0
+
+    model = Model()
+
+    def limit(e: ValueChangeEventArguments):
+        model.value = min(e.value, 10)
+
+    @ui.page('/')
+    def page():
+        ui.number(on_change=limit).bind_value(model, 'value')
+        ui.label().bind_text_from(model, 'value', lambda value: f'Label: {value}')
+
+    await user.open('/')
+    await user.should_see('Label: 0')
+
+    model.value = 50
+    await user.should_see('Label: 10')
 
 
 async def test_previous_value_of_nested_assignment(user: User):
