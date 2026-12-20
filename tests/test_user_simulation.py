@@ -412,6 +412,52 @@ async def test_clicking_a_step_header_selects_it(user: User,
     assert stepper.value == expected_value
 
 
+@pytest.mark.parametrize('container, item', [(ui.stepper, ui.step), (ui.carousel, ui.carousel_slide)])
+@pytest.mark.parametrize('infinite', [False, True])
+async def test_next_and_previous_skip_disabled_steps_and_slides(user: User,
+                                                                container: type, item: type, infinite: bool) -> None:
+    parent: ui.stepper | ui.carousel
+
+    @ui.page('/')
+    def page():
+        nonlocal parent
+        with container().props('infinite' if infinite else '') as parent:
+            with item('one'):
+                ui.label('Content one')
+                ui.button('Next', on_click=parent.next)
+                ui.button('Previous', on_click=parent.previous)
+            with item('two').disable():
+                ui.label('Content two')
+            with item('three'):
+                ui.label('Content three')
+                ui.button('Next', on_click=parent.next)
+                ui.button('Previous', on_click=parent.previous)
+
+    await user.open('/')
+    await user.should_see('Content one')
+    await user.should_not_see('Content three')
+    user.find('Next').click()
+    await user.should_see('Content three')
+    await user.should_not_see('Content one')
+    await user.should_not_see('Content two')
+    user.find('Next').click()
+    if infinite:
+        await user.should_see('Content one')
+    else:
+        await user.should_see('Content three')
+    user.find('Previous').click()
+    if infinite:
+        await user.should_see('Content three')
+    else:
+        await user.should_see('Content one')
+    parent.value = 'unknown'
+    parent.previous()
+    await user.should_not_see('Content one')
+    await user.should_not_see('Content three')
+    parent.next()
+    await user.should_see('Content one')
+
+
 async def test_expansion_group_closes_the_other_expansions(user: User) -> None:
     one: ui.expansion
     two: ui.expansion
