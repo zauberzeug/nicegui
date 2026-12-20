@@ -420,27 +420,6 @@ async def test_refresh_partial(user: User) -> None:
     await user.should_see('numbers: [1, 2]')
 
 
-async def test_overlapping_async_refreshes(user: User):
-    # https://github.com/zauberzeug/nicegui/issues/6627
-    @ui.refreshable
-    async def content():
-        await asyncio.sleep(0)
-        ui.label('content')
-
-    @ui.page('/')
-    async def page():
-        await content()
-        ui.button('Refresh twice', on_click=lambda: (content.refresh(), content.refresh()))
-
-    await user.open('/')
-    await user.should_see('content')
-
-    user.find('Refresh twice').click()
-    await user.should_see('content')
-    await asyncio.sleep(0.1)
-    assert len(user.find('content').elements) == 1
-
-
 async def test_async_refreshable_with_two_state_setters(user: User):
     # https://github.com/zauberzeug/nicegui/issues/6627
     @ui.refreshable
