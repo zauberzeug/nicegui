@@ -3,7 +3,7 @@ import functools
 
 import pytest
 
-from nicegui import ui
+from nicegui import background_tasks, ui
 from nicegui.testing import Screen, User
 
 
@@ -418,3 +418,73 @@ async def test_refresh_partial(user: User) -> None:
     numbers.append(2)
     part.refresh()
     await user.should_see('numbers: [1, 2]')
+
+
+async def test_overlapping_async_refreshes(user: User):
+    # https://github.com/zauberzeug/nicegui/issues/6627
+    @ui.refreshable
+    async def content():
+        await asyncio.sleep(0)
+        ui.label('content')
+
+    @ui.page('/')
+    async def page():
+        await content()
+        ui.button('Refresh twice', on_click=lambda: (content.refresh(), content.refresh()))
+
+    await user.open('/')
+    await user.should_see('content')
+
+    user.find('Refresh twice').click()
+    await user.should_see('content')
+    await asyncio.sleep(0.1)
+    assert len(user.find('content').elements) == 1
+
+
+async def test_async_refreshable_with_two_state_setters(user: User):
+    # https://github.com/zauberzeug/nicegui/issues/6627
+    @ui.refreshable
+    async def content():
+        await asyncio.sleep(0)
+        count, set_count = ui.state(0)
+        color, set_color = ui.state('blue')
+        ui.label(f'{count} {color}')
+        ui.button('Go', on_click=lambda: (set_count(1), set_color('red')))
+
+    @ui.page('/')
+    async def page():
+        await content()
+
+    await user.open('/')
+    await user.should_see('0 blue')
+
+    user.find('Go').click()
+    await user.should_see('1 red')
+    await user.should_not_see('0 blue')
+    await asyncio.sleep(0.1)
+    assert len(user.find('1 red').elements) == 1
+
+
+async def test_refresh_during_initial_await(user: User):
+    # https://github.com/zauberzeug/nicegui/issues/6627
+    release = asyncio.Event()
+
+    @ui.refreshable
+    async def content():
+        await release.wait()
+        ui.label('content')
+
+    @ui.page('/')
+    async def page():
+        async def refresh_and_release():
+            await asyncio.sleep(0.1)  # the initial run is still waiting at this point
+            content.refresh()
+            release.set()
+
+        background_tasks.create(refresh_and_release())
+        await content()
+
+    await user.open('/')
+    await user.should_see('content')
+    await asyncio.sleep(0.1)
+    assert len(user.find('content').elements) == 1

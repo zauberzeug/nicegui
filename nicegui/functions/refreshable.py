@@ -7,7 +7,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Concatenate, Generic, ParamSpec, Self, TypeVar, cast
 
-from .. import helpers
+from .. import background_tasks, helpers
 from ..awaitable_response import AwaitableResponse
 from ..element import Element
 
@@ -40,9 +40,20 @@ class RefreshableTarget:
                 result = func(self.instance, *self.args, **self.kwargs)
 
         if helpers.should_await(result):
-            return cast(_T, helpers.await_with_context(result, self._activate()))
+            self.container.task = background_tasks.create(result, name='refreshable', handle_exceptions=False,
+                                                          context=self._activate())
+            return cast(_T, self._wait_for_latest_run())
 
         return result
+
+    async def _wait_for_latest_run(self) -> Any:
+        """Wait until there is no newer run, because each refresh cancels the previous one."""
+        while True:
+            task = self.container.task
+            assert task is not None
+            await asyncio.wait([task])
+            if task is self.container.task:
+                return None if task.cancelled() else task.result()
 
     @contextmanager
     def _activate(self) -> Iterator[None]:
@@ -57,7 +68,16 @@ class RefreshableTarget:
 
 
 class RefreshableContainer(Element, component='refreshable.js'):
-    pass
+    task: asyncio.Task | None = None  # the latest run of an async function
+
+    def cancel(self) -> None:
+        """Cancel the current run, if any."""
+        if self.task is not None:
+            self.task.cancel()
+
+    def _handle_delete(self) -> None:
+        self.cancel()
+        super()._handle_delete()
 
 
 class refreshable(Generic[_P, _T]):
@@ -103,6 +123,8 @@ class refreshable(Generic[_P, _T]):
 
         If the function is awaited, it will wait for all async refresh operations to complete.
         Otherwise, the refresh operations are executed in the background as fire-and-forget tasks.
+
+        If an async function is still running, it is cancelled and started again with the latest arguments and state.
         """
         self.prune()
         instance = self.instance
@@ -120,6 +142,7 @@ class refreshable(Generic[_P, _T]):
         for target in self.targets:
             if target.instance != instance:
                 continue
+            target.container.cancel()
             target.container.clear()
             target.args = args or target.args
             target.kwargs.update(kwargs)
