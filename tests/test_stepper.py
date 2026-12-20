@@ -30,36 +30,25 @@ def test_stepper(screen: Screen):
     screen.should_not_contain('Second step')
 
 
-async def test_done_decoration_with_step_object(user: User):
+async def test_done_decoration(user: User):
     stepper: ui.stepper
     step_three: ui.step
 
     @ui.page('/')
     def page():
         nonlocal stepper, step_three
-        with ui.stepper() as stepper:
+        with ui.stepper(value='two') as stepper:
+            with stepper.add_slot('message'):
+                ui.label('Message')
             ui.step('one')
             ui.step('two')
             step_three = ui.step('three')
 
+    def done_steps() -> list[str]:
+        return [step.props['name'] for step in stepper if step.props.get(':done') == 'True']
+
     await user.open('/')
+    assert done_steps() == ['one']
+
     stepper.value = step_three
-    assert [step.props.get(':done') for step in stepper] == ['True', 'True', 'False']
-
-
-async def test_done_decoration_with_initial_value(user: User):
-    stepper: ui.stepper
-
-    @ui.page('/')
-    def page():
-        nonlocal stepper
-        with ui.stepper(value='two') as stepper:
-            ui.step('one')
-            ui.step('two')
-            ui.step('three')
-
-    await user.open('/')
-    assert [step.props.get(':done') for step in stepper] == ['True', 'False', None]
-
-    stepper.value = 'three'
-    assert [step.props.get(':done') for step in stepper] == ['True', 'True', 'False']
+    assert done_steps() == ['one', 'two']

@@ -40,9 +40,10 @@ class Stepper(ValueElement[str | Step | None], default_classes='nicegui-stepper'
     def _update_done_steps(self) -> None:
         """Mark the steps before the current one as done."""
         value = self._value_to_model_value(self.value)
-        names = [step.props['name'] for step in self]
+        steps = [child for child in self if isinstance(child, Step)]
+        names = [step.props['name'] for step in steps]
         current_index = names.index(value) if value in names else 0
-        for i, step in enumerate(self):
+        for i, step in enumerate(steps):
             step.props(f':done={i < current_index}')
 
     def next(self) -> None:
