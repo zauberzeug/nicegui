@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from typing import TYPE_CHECKING
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import Request
 from starlette.routing import Match
@@ -109,15 +109,16 @@ class SubPagesRouter:
         parsed = urlsplit(path)  # ignore query string and fragment which would prevent route matching
         if parsed.netloc:
             return False  # a protocol-relative link like "//host/path" points to another host, not to one of our routes
-        scope = {'type': 'http', 'method': 'GET', 'path': parsed.path, 'headers': client.request.scope['headers']}
+        url_path = unquote(parsed.path)  # the server matches the decoded path as well
+        scope = {'type': 'http', 'method': 'GET', 'path': url_path, 'headers': client.request.scope['headers']}
         # like Starlette's router, redirect a path that no route matches to its twin with toggled trailing slash;
         # the root has no twin (and arrives as an empty path for a link to the bare path prefix)
         if (
             core.app.router.redirect_slashes and
-            parsed.path not in {'', '/'} and
+            url_path not in {'', '/'} and
             all(route.matches(scope)[0] == Match.NONE for route in core.app.routes)
         ):
-            scope['path'] = parsed.path.rstrip('/') if parsed.path.endswith('/') else parsed.path + '/'
+            scope['path'] = url_path.rstrip('/') if url_path.endswith('/') else url_path + '/'
         for other_route in other_routes:
             other_func = getattr(other_route.endpoint, '__func__', other_route.endpoint)
             if (
