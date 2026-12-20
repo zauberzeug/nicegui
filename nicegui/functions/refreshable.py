@@ -125,6 +125,8 @@ class refreshable(Generic[_P, _T]):
         Otherwise, the refresh operations are executed in the background as fire-and-forget tasks.
 
         If an async function is still running, it is cancelled and started again with the latest arguments and state.
+        Refreshes that keep arriving faster than the function completes therefore never show its content.
+        Slow work like loading data should happen before calling refresh, so that the function itself only builds the UI.
         """
         self.prune()
         instance = self.instance
