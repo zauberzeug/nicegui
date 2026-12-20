@@ -10,6 +10,7 @@ from selenium.webdriver.common.keys import Keys
 
 from nicegui import binding, ui
 from nicegui.elements.sortable import Sortable
+from nicegui.events import ValueChangeEventArguments
 from nicegui.testing import Screen, User
 
 
@@ -379,7 +380,7 @@ async def test_deleting_bound_elements_during_propagation(user: User):
         value: bool = False
 
     model = Model()
-    values_of_deleted_label = []
+    values_of_deleted_label: list[bool] = []
 
     @ui.page('/')
     def page():
@@ -398,6 +399,28 @@ async def test_deleting_bound_elements_during_propagation(user: User):
     await user.should_not_see('Row:')
     await user.should_see('Label: True')
     assert True not in values_of_deleted_label, 'a deleted element should not be updated'
+
+
+async def test_changing_bound_value_during_propagation(user: User):
+    @binding.bindable_dataclass
+    class Model:
+        value: int = 0
+
+    model = Model()
+
+    def limit(e: ValueChangeEventArguments):
+        model.value = min(e.value, 10)
+
+    @ui.page('/')
+    def page():
+        ui.number(on_change=limit).bind_value(model, 'value')
+        ui.label().bind_text_from(model, 'value', lambda value: f'Label: {value}')
+
+    await user.open('/')
+    await user.should_see('Label: 0')
+
+    model.value = 50
+    await user.should_see('Label: 10')
 
 
 async def test_previous_value_of_nested_assignment(user: User):

@@ -122,6 +122,9 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> Non
         if (current := _get_attribute(target_obj, target_name)) is _MISSING or _values_differ(current, target_value):
             _set_attribute(target_obj, target_name, target_value)
             _propagate_recursively(target_obj, target_name)
+            # a change handler might have changed the source value
+            if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
+                return
 
 
 def _check_attribute_exists(obj: Any, name: tuple[str, ...], *, role: Literal['self', 'other']) -> None:
