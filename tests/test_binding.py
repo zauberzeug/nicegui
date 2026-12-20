@@ -379,12 +379,15 @@ async def test_deleting_bound_elements_during_propagation(user: User):
         value: bool = False
 
     model = Model()
+    values_of_deleted_label = []
 
     @ui.page('/')
     def page():
         with ui.row() as row:
             ui.label().bind_text_from(model, 'value', lambda value: f'Row: {value}')
+            label = ui.label()
         ui.checkbox(on_change=row.clear).bind_value_from(model, 'value')
+        label.bind_text_from(model, 'value', values_of_deleted_label.append)
         ui.label().bind_text_from(model, 'value', lambda value: f'Label: {value}')
 
     await user.open('/')
@@ -394,6 +397,7 @@ async def test_deleting_bound_elements_during_propagation(user: User):
     model.value = True
     await user.should_not_see('Row:')
     await user.should_see('Label: True')
+    assert True not in values_of_deleted_label, 'a deleted element should not be updated'
 
 
 async def test_previous_value_of_nested_assignment(user: User):
