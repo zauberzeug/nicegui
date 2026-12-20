@@ -85,7 +85,7 @@ class RedisPersistentDict(PersistentDict):
                         if new_data != self:
                             self._is_receiving = True  # other change handlers run, but publishing would echo the data
                             try:
-                                # NOTE: remove obsolete keys individually, because clear() would also delete the Redis key
+                                # NOTE: only remove obsolete keys, so that change handlers never see an empty dict
                                 for key in set(self) - new_data.keys():
                                     del self[key]
                                 self.update(new_data)
@@ -121,7 +121,10 @@ class RedisPersistentDict(PersistentDict):
                 return
             pipeline = self.redis_client.pipeline()
             data = dumps(self, self.key)
-            pipeline.set(self.key, data, ex=self.ttl)
+            if self:
+                pipeline.set(self.key, data, ex=self.ttl)
+            else:
+                pipeline.delete(self.key)
             pipeline.publish(self.key + 'changes', data)
             await pipeline.execute()
         background_tasks.create_lazy_or_defer(backup(), name=f'redis-{self.key}')
@@ -140,7 +143,3 @@ class RedisPersistentDict(PersistentDict):
                 await self._listener_task
         await self.pubsub.aclose()
         await self.redis_client.aclose()
-
-    def clear(self) -> None:
-        super().clear()
-        background_tasks.create_lazy_or_defer(self.redis_client.delete(self.key), name=f'redis-delete-{self.key}')
