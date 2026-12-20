@@ -210,8 +210,10 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
     def _scroll_to_fragment(self, fragment: str, *, behavior: str) -> None:
         self.client.run_javascript(f'''
             requestAnimationFrame(() => {{
-                const frag = {json.dumps(fragment)};
-                const el = document.getElementById(frag) || document.querySelector("a[name=" + JSON.stringify(frag) + "]");
+                const names = {json.dumps([fragment, unquote(fragment)])};  // like the browser, also try the decoded fragment
+                const el = names
+                    .map((name) => document.getElementById(name) || document.querySelector("a[name=" + JSON.stringify(name) + "]"))
+                    .find(Boolean);
                 el?.scrollIntoView({{ behavior: "{behavior}" }});
             }});
         ''')

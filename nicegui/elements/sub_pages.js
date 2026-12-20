@@ -24,8 +24,19 @@ function handleStateEvent(event) {
   emitEvent("sub_pages_open", cleanPath);
 }
 
-function findFragmentTarget(fragmentName) {
-  return document.getElementById(fragmentName) || document.querySelector(`a[name="${fragmentName}"]`);
+function decodeFragment(fragment) {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment; // not a valid encoding, e.g. a single "%"
+  }
+}
+
+function findFragmentTarget(fragment) {
+  // like the browser, look for the fragment as written in the URL first and then for the decoded one
+  return [fragment, decodeFragment(fragment)]
+    .map((name) => document.getElementById(name) || document.querySelector(`a[name=${JSON.stringify(name)}]`))
+    .find(Boolean);
 }
 
 function handleFragmentNavigation(href, targetUrl) {
