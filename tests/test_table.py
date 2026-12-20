@@ -349,6 +349,25 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
         screen.should_contain('hällo')
 
 
+async def test_categorical_datatypes(user: User):
+    tables: list[ui.table] = []
+
+    @ui.page('/')
+    def page():
+        df = pd.DataFrame({
+            'Interval_col': pd.cut([5, 30], bins=[0, 18, 65]),
+            'String_col': pd.Categorical(['a', 'b']),
+        })
+        tables.append(ui.table.from_pandas(df))
+
+    await user.open('/')
+    table, = tables
+    assert table.rows == [
+        {'Interval_col': '(0, 18]', 'String_col': 'a'},
+        {'Interval_col': '(18, 65]', 'String_col': 'b'},
+    ]
+
+
 def test_table_computed_props(screen: Screen):
     all_rows = rows()
     filtered_rows = [row for row in all_rows if 'e' in row['name']]

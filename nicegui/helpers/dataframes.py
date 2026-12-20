@@ -16,7 +16,7 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     while the labels keep the original names.
     Column labels other than strings and numbers (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
-    objects, periods and intervals) are converted to strings.
+    objects, periods and intervals) are converted to strings, also if they are categorical like the result of ``pd.cut``.
     """
     import pandas as pd  # pylint: disable=import-outside-toplevel
 
@@ -63,6 +63,8 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                   'Their field names are numbered to keep them unique, while the column labels stay unchanged.')
 
     def is_special_dtype(dtype) -> bool:
+        if isinstance(dtype, pd.CategoricalDtype):
+            dtype = dtype.categories.dtype  # e.g. intervals from pd.cut
         return (pd.api.types.is_datetime64_any_dtype(dtype) or
                 pd.api.types.is_timedelta64_dtype(dtype) or
                 pd.api.types.is_complex_dtype(dtype) or
