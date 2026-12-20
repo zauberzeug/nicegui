@@ -208,9 +208,10 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
             self._scroll_to_top(behavior=behavior)
 
     def _scroll_to_fragment(self, fragment: str, *, behavior: str) -> None:
+        names = [fragment, unquote(fragment)]  # like the browser, also try the decoded fragment
         self.client.run_javascript(f'''
             requestAnimationFrame(() => {{
-                const names = {json.dumps([fragment, unquote(fragment)])};  // like the browser, also try the decoded fragment
+                const names = {json.dumps(names)};
                 const el = names
                     .map((name) => document.getElementById(name) || document.querySelector("a[name=" + JSON.stringify(name) + "]"))
                     .find(Boolean);
