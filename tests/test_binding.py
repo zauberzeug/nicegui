@@ -373,6 +373,29 @@ async def test_polled_binding_to_normalizing_setter(element_type: type, kwargs: 
     assert not updates
 
 
+async def test_deleting_bound_elements_during_propagation(user: User):
+    @binding.bindable_dataclass
+    class Model:
+        value: bool = False
+
+    model = Model()
+
+    @ui.page('/')
+    def page():
+        with ui.row() as row:
+            ui.label().bind_text_from(model, 'value', lambda value: f'Row: {value}')
+        ui.checkbox(on_change=row.clear).bind_value_from(model, 'value')
+        ui.label().bind_text_from(model, 'value', lambda value: f'Label: {value}')
+
+    await user.open('/')
+    await user.should_see('Row: False')
+    await user.should_see('Label: False')
+
+    model.value = True
+    await user.should_not_see('Row:')
+    await user.should_see('Label: True')
+
+
 async def test_previous_value_of_nested_assignment(user: User):
     events = []
 

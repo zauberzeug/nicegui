@@ -105,15 +105,18 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> Non
     visited = propagation_visited.get()
     assert visited is not None, 'propagation_visited is not set'
 
-    source_obj_id = id(source_obj)
-    visited.add((source_obj_id, source_name))
+    binding_key = (id(source_obj), source_name)
+    visited.add(binding_key)
 
     if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
         return
 
-    for _, target_obj, target_name, transform in bindings.get((source_obj_id, source_name), []):
+    # iterate over a copy, because a change handler might remove bindings, e.g. by deleting elements
+    for _, target_obj, target_name, transform in list(bindings.get(binding_key, [])):
         if (id(target_obj), target_name) in visited:
             continue
+        if binding_key not in _binding_keys_by_object.get(id(target_obj), ()):
+            continue  # the binding has been removed in the meantime
 
         target_value = transform(source_value) if transform else source_value
         if (current := _get_attribute(target_obj, target_name)) is _MISSING or _values_differ(current, target_value):
