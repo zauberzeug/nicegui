@@ -412,6 +412,88 @@ async def test_clicking_a_step_header_selects_it(user: User,
     assert stepper.value == expected_value
 
 
+async def test_stepper_next_and_previous_buttons_show_their_step(user: User) -> None:
+    @ui.page('/')
+    def page():
+        with ui.stepper() as stepper:
+            with ui.step('one'):
+                ui.label('Content one')
+                ui.button('Next', on_click=stepper.next)
+            with ui.step('two'):
+                ui.label('Content two')
+                ui.button('Forward', on_click=stepper.next)
+                ui.button('Back', on_click=stepper.previous)
+            with ui.step('three'):
+                ui.label('Content three')
+                ui.button('Previous', on_click=stepper.previous)
+
+    await user.open('/')
+    await user.should_see('Content one')
+    await user.should_not_see('Content two')
+    user.find('Next').click()
+    await user.should_see('Content two')
+    await user.should_not_see('Content one')
+    user.find('Forward').click()
+    await user.should_see('Content three')
+    await user.should_not_see('Content two')
+    user.find('Previous').click()
+    await user.should_see('Content two')
+    user.find('Back').click()
+    await user.should_see('Content one')
+
+
+@pytest.mark.parametrize('infinite', [False, True])
+async def test_stepper_next_skips_disabled_steps(user: User, infinite: bool) -> None:
+    stepper: ui.stepper
+
+    @ui.page('/')
+    def page():
+        nonlocal stepper
+        with ui.stepper().props('infinite' if infinite else '') as stepper:
+            with ui.step('one'):
+                ui.label('Content one')
+            with ui.step('two').disable():
+                ui.label('Content two')
+            with ui.step('three'):
+                ui.label('Content three')
+
+    await user.open('/')
+    stepper.next()
+    await user.should_see('Content three')
+    await user.should_not_see('Content two')
+    stepper.next()
+    if infinite:
+        await user.should_see('Content one')
+    else:
+        await user.should_see('Content three')
+    stepper.previous()
+    if infinite:
+        await user.should_see('Content three')
+    else:
+        await user.should_see('Content one')
+
+
+async def test_carousel_next_and_previous_buttons_show_their_slide(user: User) -> None:
+    @ui.page('/')
+    def page():
+        with ui.carousel() as carousel:
+            with ui.carousel_slide('one'):
+                ui.label('Slide one')
+                ui.button('Next', on_click=carousel.next)
+            with ui.carousel_slide('two'):
+                ui.label('Slide two')
+                ui.button('Back', on_click=carousel.previous)
+
+    await user.open('/')
+    await user.should_see('Slide one')
+    await user.should_not_see('Slide two')
+    user.find('Next').click()
+    await user.should_see('Slide two')
+    await user.should_not_see('Slide one')
+    user.find('Back').click()
+    await user.should_see('Slide one')
+
+
 async def test_expansion_group_closes_the_other_expansions(user: User) -> None:
     one: ui.expansion
     two: ui.expansion

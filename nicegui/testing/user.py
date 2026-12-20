@@ -133,6 +133,28 @@ class User:
             if path != self.back_history[-1]:
                 self.back_history.append(path)
                 self.forward_history.clear()
+        elif match := re.search(r'runMethod\((\d+), "(next|previous)", \[\]\)', code):
+            element = self._client.elements.get(int(match.group(1)))
+            if isinstance(element, (ui.stepper, ui.carousel)):
+                self._step(element, forward=match.group(2) == 'next')
+
+    @staticmethod
+    def _step(element: ui.stepper | ui.carousel, *, forward: bool) -> None:
+        items = [child for child in element if isinstance(child, (ui.step, ui.carousel_slide))]
+        names = [item.props['name'] for item in items]
+        current = element.props.get('model-value')
+        index = names.index(current) if current in names else 0
+        if forward:
+            ranges, wrapped = [range(index + 1, len(items))], range(index)
+        else:
+            ranges, wrapped = [range(index - 1, -1, -1)], range(len(items) - 1, index, -1)
+        if element.props.get('infinite') is True:
+            ranges.append(wrapped)
+        for rng in ranges:
+            for i in rng:
+                if items[i].enabled:
+                    element.value = names[i]
+                    return
 
     @overload
     async def should_see(self,
