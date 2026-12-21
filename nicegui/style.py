@@ -4,6 +4,8 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+import tinycss2  # type: ignore[import-untyped]
+
 from .observables import ObservableDict
 
 if TYPE_CHECKING:
@@ -13,11 +15,6 @@ T = TypeVar('T', bound='Element')
 
 SINGLE_QUOTED_STRING = r"""'[^'\\]*(?:\\.[^'\\]*)*'"""  # may contain escaped characters like "\'"
 DOUBLE_QUOTED_STRING = r'''"[^"\\]*(?:\\.[^"\\]*)*"'''  # may contain escaped characters like '\"'
-COMMENT_PATTERN = re.compile(rf'''
-{SINGLE_QUOTED_STRING} | {DOUBLE_QUOTED_STRING}     # strings
-| \b url\( (?:[^)'"\\] | \\.)* \)                  # and unquoted URLs might contain "/*", so they are matched first
-| (?P<comment> /\* .*? (?:\*/ | \Z) )               # an unclosed comment ends with the text
-''', re.VERBOSE | re.DOTALL | re.IGNORECASE)
 DECLARATION_PATTERN = re.compile(rf'''
 # A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes and parentheses
 (?:
@@ -107,7 +104,7 @@ class Style(ObservableDict[str, str], Generic[T]):
         """Parse a string of styles into a dictionary."""
         text = text or ''
         if '/*' in text:
-            text = COMMENT_PATTERN.sub(lambda match: ' ' if match['comment'] else match[0], text)
+            text = tinycss2.serialize(tinycss2.parse_component_value_list(text, skip_comments=True))
         result = {}
         for word in DECLARATION_PATTERN.findall(text):
             word = word.strip()  # noqa: PLW2901

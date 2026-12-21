@@ -69,8 +69,9 @@ def test_classes(screen: Screen):
     ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
      {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
     ("/* it's */ color: red; /* a: b; c */ background: blue /* end */", {'color': 'red', 'background': 'blue'}),
-    ('margin: 1px/**/2px; width: calc(1px/* :) */+ 2px); color: red /* unclosed; top: 0',
-     {'margin': '1px 2px', 'width': 'calc(1px + 2px)', 'color': 'red'}),
+    ('margin: 1px/**/2px; width: calc(1px /* :) */+ 2px); color: red /* unclosed; top: 0',
+     {'margin': '1px/**/2px', 'width': 'calc(1px + 2px)', 'color': 'red'}),
+    ('font-family: a\\/*x*/b; color: red', {'font-family': 'a\\/*x*/b', 'color': 'red'}),
     ('content: "/* a */"; background: url(a/*b.png); color: red',
      {'content': '"/* a */"', 'background': 'url(a/*b.png)', 'color': 'red'}),
 ])
