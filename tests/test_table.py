@@ -350,20 +350,20 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
 
 
 async def test_categorical_datatypes(user: User):
-    tables: list[ui.table] = []
+    table: ui.table
 
     @ui.page('/')
     def page():
+        nonlocal table
         df = pd.DataFrame({
             'Interval_col': pd.cut([5, 30, 500], bins=[0, 18, 65]),
             'Datetime_col': pd.Categorical([datetime(2020, 1, 1), datetime(2020, 1, 2), None]),
             'String_col': pd.Categorical(['a', 'b', None]),
             'Mixed_col': pd.Categorical([1, 'a', None]),
         })
-        tables.append(ui.table.from_pandas(df))
+        table = ui.table.from_pandas(df)
 
     await user.open('/')
-    table, = tables
     assert table.rows[:2] == [
         {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1},
         {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a'},
