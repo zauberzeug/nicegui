@@ -1,5 +1,6 @@
 """Conversion of Pandas and Polars DataFrames into records for table-like elements."""
 import itertools
+from datetime import time, timedelta
 from typing import TYPE_CHECKING, Any
 
 from .warnings import warn_once
@@ -17,9 +18,11 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     Column labels other than strings and numbers (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
     objects, periods and intervals) are converted to strings.
-    Categorical columns of such values (like the result of ``pd.cut``) get their categories converted instead,
-    apart from object categories, which are left as they are.
+    Categorical columns of such values (like the result of ``pd.cut``) get their categories converted instead.
+    Mixed object categories keep their serializable values,
+    while values which cannot be serialized to JSON (like intervals or timedeltas) are converted to strings.
     """
+    import numpy as np  # pylint: disable=import-outside-toplevel
     import pandas as pd  # pylint: disable=import-outside-toplevel
 
     if isinstance(df.columns, pd.MultiIndex):
@@ -76,14 +79,41 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     def is_special_categorical_dtype(dtype) -> bool:
         return isinstance(dtype, pd.CategoricalDtype) and is_unserializable_dtype(dtype.categories.dtype)
 
+    def is_unserializable_value(value: Any) -> bool:
+        # values which the JSON serializer cannot handle, unlike e.g. dates or decimals;
+        # timestamps are listed separately, because the serializer rejects them
+        return isinstance(value, (pd.Interval, pd.Period, pd.Timestamp, complex, timedelta, time,
+                                   bytes, bytearray, np.datetime64, np.timedelta64))
+
+    def to_serializable_value(value: Any) -> Any:
+        if isinstance(value, (bytes, bytearray)):
+            # decode binary data like Pandas does, but replace undecodable bytes instead of raising
+            return bytes(value).decode('utf-8', errors='backslashreplace')
+        if is_unserializable_value(value):
+            # format like Pandas formats the corresponding dtype column, e.g. "1 days 00:00:00" for a timedelta
+            return pd.Index([value]).astype(str)[0]
+        return value
+
+    def has_unserializable_categories(dtype) -> bool:
+        return (isinstance(dtype, pd.CategoricalDtype) and pd.api.types.is_object_dtype(dtype.categories.dtype)
+                and any(is_unserializable_value(value) for value in dtype.categories))
+
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
     special_categorical_cols = df.columns[df.dtypes.apply(is_special_categorical_dtype)]
-    if not special_cols.empty or not special_categorical_cols.empty:
+    mixed_categorical_cols = df.columns[df.dtypes.apply(has_unserializable_categories)]
+    if not special_cols.empty or not special_categorical_cols.empty or not mixed_categorical_cols.empty:
         df = df.copy()
         df[special_cols] = df[special_cols].astype(str)
         for col in special_categorical_cols:
             # converting the categories rather than the values keeps their format if values are missing
             df[col] = df[col].cat.rename_categories(list(df[col].cat.categories.astype(str)))
+        for col in mixed_categorical_cols:
+            categories = [to_serializable_value(value) for value in df[col].cat.categories]
+            if len(set(categories)) == len(categories):
+                df[col] = df[col].cat.rename_categories(categories)
+            else:
+                # converting would merge distinct categories, so convert the values instead of the categories
+                df[col] = df[col].astype(object).map(to_serializable_value)
 
     return df.to_dict('records'), list(df.columns), list(labels)
 

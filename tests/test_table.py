@@ -360,13 +360,17 @@ async def test_categorical_datatypes(user: User):
             'Datetime_col': pd.Categorical([datetime(2020, 1, 1), datetime(2020, 1, 2), None]),
             'String_col': pd.Categorical(['a', 'b', None]),
             'Mixed_col': pd.Categorical([1, 'a', None]),
+            'Mixed_interval_col': pd.Categorical([pd.Interval(0, 18), 'unknown', None]),
+            'Mixed_timedelta_col': pd.Categorical([timedelta(days=1, hours=2), 'later', None]),
         })
         table = ui.table.from_pandas(df)
 
     await user.open('/')
     assert table.rows[:2] == [
-        {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1},
-        {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a'},
+        {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1,
+         'Mixed_interval_col': '(0, 18]', 'Mixed_timedelta_col': '1 days 02:00:00'},
+        {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a',
+         'Mixed_interval_col': 'unknown', 'Mixed_timedelta_col': 'later'},
     ]
     assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
 
