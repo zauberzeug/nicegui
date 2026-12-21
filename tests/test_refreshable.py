@@ -1,9 +1,10 @@
 import asyncio
 import functools
+from dataclasses import dataclass
 
 import pytest
 
-from nicegui import background_tasks, ui
+from nicegui import ElementFilter, Event, background_tasks, ui
 from nicegui.testing import Screen, User
 
 
@@ -137,6 +138,78 @@ def test_refreshable_method_back_to_back_refresh(screen: Screen) -> None:
     screen.click('Update')
     screen.should_contain('A2')
     screen.should_contain('B2')
+
+
+async def test_refreshable_methods_keep_their_instance(user: User):
+    @dataclass
+    class Card:
+        name: str
+
+        @ui.refreshable_method
+        def show(self, text: str) -> None:
+            ui.label(f'{self.name}: {text}')
+
+    @ui.page('/')
+    def page():
+        for i, show in enumerate([Card('A').show, Card('B').show, Card('B').show]):
+            show('old')
+            ui.button(f'Refresh {i}', on_click=lambda show=show: show.refresh('new'))
+
+    def labels() -> list[str]:
+        with user:
+            return [label.text for label in ElementFilter(kind=ui.label)]
+
+    await user.open('/')
+    assert labels() == ['A: old', 'B: old', 'B: old']
+
+    user.find('Refresh 1').click()
+    await user.should_see('B: new')
+    assert labels() == ['A: old', 'B: new', 'B: old'], 'an equal instance should not be refreshed'
+
+
+def test_comparing_refreshable_methods():
+    @dataclass  # instances are equal but not hashable
+    class Card:
+        name: str
+
+        @ui.refreshable_method
+        def show(self) -> None:
+            pass
+
+        @ui.refreshable_method
+        def edit(self) -> None:
+            pass
+
+    a, b = Card('A'), Card('A')
+    assert a.show == a.show
+    assert len({a.show, a.show, a.edit, b.show, Card.show}) == 4
+
+    event = Event[[]]()
+    event.subscribe(a.show)
+    event.subscribe(b.show)
+    event.unsubscribe(a.show)
+    assert [callback.func for callback in event.callbacks] == [b.show]
+
+
+async def test_refresh_recursive_function(user: User):
+    calls: list[int] = []
+
+    @ui.refreshable
+    def countdown(number: int) -> None:
+        calls.append(number)
+        ui.label(f'Number {number}')
+        if number > 0:
+            countdown(number - 1)
+
+    @ui.page('/')
+    def page():
+        countdown(2)
+
+    await user.open('/')
+    calls.clear()
+    with user:
+        await countdown.refresh()
+    assert calls == [2, 1, 0], 'nested targets are deleted by the refresh and should not run again'
 
 
 def test_refresh_with_arguments(screen: Screen):

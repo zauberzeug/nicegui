@@ -952,6 +952,29 @@ async def test_string_annotations(user: User):
     await user.should_see('tag:x')
 
 
+async def test_refreshable_as_page_builder(user: User):
+    class Shop:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        @ui.refreshable_method
+        def item(self, item_id: int) -> None:
+            ui.label(f'{self.name} {item_id!r}')
+
+    @ui.refreshable
+    def item(item_id: int) -> None:
+        ui.label(f'function {item_id!r}')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/function/{item_id}': item, '/a/{item_id}': Shop('A').item, '/b/{item_id}': Shop('B').item})
+
+    for path, text in {'/function/1': 'function 1', '/a/2': 'A 2', '/b/3': 'B 3'}.items():
+        await user.open(path)
+        await user.should_see(text)
+
+
 @pytest.mark.parametrize('open_with', ['url', 'link', 'navigate_to', 'prefixed_url'])
 @pytest.mark.parametrize('path, name, query', [
     ('/user/John%20Doe', 'John Doe', ''),
