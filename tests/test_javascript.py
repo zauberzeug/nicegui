@@ -100,12 +100,13 @@ def test_simultaneous_async_javascript(screen: Screen):
 async def test_awaited_run_javascript_resolves_when_client_is_deleted(user: User, connected: bool):
     """The task awaiting run_javascript must not time out or wait forever when the client is deleted, e.g. after a disconnect,
     neither while waiting for the connection nor while waiting for the browser's response."""
-    clients: list[Client] = []
+    client: Client
     results = []
 
     @ui.page('/')
     async def page():
-        clients.append(ui.context.client)
+        nonlocal client
+        client = ui.context.client
         results.append(await ui.run_javascript('window.innerWidth', timeout=30))  # nobody ever answers
 
     if connected:
@@ -115,27 +116,28 @@ async def test_awaited_run_javascript_resolves_when_client_is_deleted(user: User
     await asyncio.sleep(0.1)
     assert not results
 
-    clients[0].delete()  # as done by Client.prune_instances() or after the reconnect timeout
+    client.delete()  # as done by Client.prune_instances() or after the reconnect timeout
     await asyncio.sleep(0.1)  # let the page function resume
     assert results == [None]  # the page function resumed with None instead of timing out
 
     # calling on a deleted client resolves immediately
-    assert await clients[0].run_javascript('window.innerWidth') is None
+    assert await client.run_javascript('window.innerWidth') is None
 
 
 async def test_received_response_is_not_overwritten_by_client_deletion(user: User):
     """A response that has arrived but not yet been consumed must survive a client deletion."""
-    clients: list[Client] = []
+    client: Client
     result: asyncio.Future = asyncio.get_running_loop().create_future()
 
     def respond_and_delete(_):
-        asyncio.get_running_loop().call_soon(clients[0].delete)  # runs after the response, before the awaiter resumes
+        asyncio.get_running_loop().call_soon(client.delete)  # runs after the response, before the awaiter resumes
         return 42
     user.javascript_rules[re.compile(r'window\.innerWidth')] = respond_and_delete
 
     @ui.page('/')
     async def page():
-        clients.append(ui.context.client)
+        nonlocal client
+        client = ui.context.client
         result.set_result(await ui.run_javascript('window.innerWidth', timeout=30))
 
     await user.open('/')

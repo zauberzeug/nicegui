@@ -575,14 +575,14 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
 ], ids=['repeated_column', 'multilevel_index', 'unnamed_level', 'repeated_level', 'missing_column_label',
         'forbidden_duplicates'])
 async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
-    tables: list[ui.table] = []
+    table: ui.table
 
     @ui.page('/')
     def page():
-        tables.append(ui.table.from_pandas(df))
+        nonlocal table
+        table = ui.table.from_pandas(df)
 
     await user.open('/')
-    table, = tables
     assert table.rows == expected_rows
     assert [column['field'] for column in table.columns] == list(expected_rows[0])
 

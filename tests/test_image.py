@@ -143,18 +143,20 @@ async def test_removal_of_generated_route(user: User, tmp_path: Path,
                                           element_class: type, filename: str, revoke: str, app_route: bool) -> None:
     file = tmp_path / filename
     shutil.copy(example_file, file)
-    holder: dict = {}
+    first: ui.image | ui.video
+    second: ui.image | ui.video
 
     @ui.page('/')
     def page():
-        holder['elements'] = [element_class(file), element_class(file)]
+        nonlocal first, second
+        first = element_class(file)
+        second = element_class(file)
         if app_route:
             add_file = app.add_static_file if element_class is ui.image else app.add_media_file
-            assert add_file(local_file=file) == holder['elements'][0].props['src'], \
+            assert add_file(local_file=file) == first.props['src'], \
                 'app.add_*_file should return the route shared with the elements'
 
     await user.open('/')
-    first, second = holder['elements']
     url = first.props['src']
     assert second.props['src'] == url, 'elements showing the same file should share one route'
     assert (await user.http_client.get(url)).status_code == 200
