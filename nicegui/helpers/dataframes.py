@@ -17,6 +17,8 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     Column labels other than strings and numbers (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
     objects, periods and intervals) are converted to strings.
+    Categorical columns of such values (like the result of ``pd.cut``) get their categories converted instead,
+    apart from object categories, which are left as they are.
     """
     import pandas as pd  # pylint: disable=import-outside-toplevel
 
@@ -62,17 +64,26 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         warn_once(f'The Pandas DataFrame has duplicate column names {duplicate_labels}. '
                   'Their field names are numbered to keep them unique, while the column labels stay unchanged.')
 
-    def is_special_dtype(dtype) -> bool:
+    def is_unserializable_dtype(dtype) -> bool:
         return (pd.api.types.is_datetime64_any_dtype(dtype) or
                 pd.api.types.is_timedelta64_dtype(dtype) or
                 pd.api.types.is_complex_dtype(dtype) or
-                pd.api.types.is_object_dtype(dtype) or
                 isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)))
 
+    def is_special_dtype(dtype) -> bool:
+        return is_unserializable_dtype(dtype) or pd.api.types.is_object_dtype(dtype)
+
+    def is_special_categorical_dtype(dtype) -> bool:
+        return isinstance(dtype, pd.CategoricalDtype) and is_unserializable_dtype(dtype.categories.dtype)
+
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
-    if not special_cols.empty:
+    special_categorical_cols = df.columns[df.dtypes.apply(is_special_categorical_dtype)]
+    if not special_cols.empty or not special_categorical_cols.empty:
         df = df.copy()
         df[special_cols] = df[special_cols].astype(str)
+        for col in special_categorical_cols:
+            # converting the categories rather than the values keeps their format if values are missing
+            df[col] = df[col].cat.rename_categories(list(df[col].cat.categories.astype(str)))
 
     return df.to_dict('records'), list(df.columns), list(labels)
 

@@ -349,6 +349,28 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
         screen.should_contain('hällo')
 
 
+async def test_categorical_datatypes(user: User):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        df = pd.DataFrame({
+            'Interval_col': pd.cut([5, 30, 500], bins=[0, 18, 65]),
+            'Datetime_col': pd.Categorical([datetime(2020, 1, 1), datetime(2020, 1, 2), None]),
+            'String_col': pd.Categorical(['a', 'b', None]),
+            'Mixed_col': pd.Categorical([1, 'a', None]),
+        })
+        table = ui.table.from_pandas(df)
+
+    await user.open('/')
+    assert table.rows[:2] == [
+        {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1},
+        {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a'},
+    ]
+    assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
+
+
 def test_table_computed_props(screen: Screen):
     all_rows = rows()
     filtered_rows = [row for row in all_rows if 'e' in row['name']]
