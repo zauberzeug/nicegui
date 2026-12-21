@@ -68,6 +68,12 @@ def test_classes(screen: Screen):
     ("content: 'a\\\nb;c'; color: red", {'content': "'a\\\nb;c'", 'color': 'red'}),
     ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
      {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
+    ('color: red; /* accent */', {'color': 'red'}),
+    ('/* a; b */ color: red', {'color': 'red'}),
+    ('/* c */ color: red; font-size: 2em', {'color': 'red', 'font-size': '2em'}),
+    ('color: /* note */ red', {'color': 'red'}),
+    ("content: '/* not a comment */'", {'content': "'/* not a comment */'"}),
+    ('background: url("a;b/*c*/"); color: red', {'background': 'url("a;b/*c*/")', 'color': 'red'}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected

@@ -13,10 +13,12 @@ T = TypeVar('T', bound='Element')
 
 SINGLE_QUOTED_STRING = r"""'[^'\\]*(?:\\.[^'\\]*)*'"""  # may contain escaped characters like "\'"
 DOUBLE_QUOTED_STRING = r'''"[^"\\]*(?:\\.[^"\\]*)*"'''  # may contain escaped characters like '\"'
+CSS_COMMENT = r'/\*.*?\*/'  # may contain semicolons and quotes
 DECLARATION_PATTERN = re.compile(rf'''
-# A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes and parentheses
+# A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes, comments and parentheses
 (?:
-    [^;'"(]                 # an ordinary character
+    {CSS_COMMENT}             # a CSS comment
+    | [^;'"(]                 # an ordinary character
     | {SINGLE_QUOTED_STRING}  # a string in single quotes
     | {DOUBLE_QUOTED_STRING}  # a string in double quotes
     | \(                    # a parenthesized group like "url(data:image/png;base64,...)"
@@ -27,6 +29,15 @@ DECLARATION_PATTERN = re.compile(rf'''
     | ['"(]                 # an unmatched quote or parenthesis, taken as an ordinary character
 )+
 ''', re.VERBOSE | re.DOTALL)
+QUOTED_STRING_OR_COMMENT = re.compile(
+    rf'{SINGLE_QUOTED_STRING}|{DOUBLE_QUOTED_STRING}|{CSS_COMMENT}', re.DOTALL)
+
+
+def _without_comments(declaration: str) -> str:
+    return QUOTED_STRING_OR_COMMENT.sub(
+        lambda match: '' if match.group(0).startswith('/*') else match.group(0),
+        declaration,
+    )
 
 
 class Style(ObservableDict[str, str], Generic[T]):
@@ -102,7 +113,7 @@ class Style(ObservableDict[str, str], Generic[T]):
         """Parse a string of styles into a dictionary."""
         result = {}
         for word in DECLARATION_PATTERN.findall(text or ''):
-            word = word.strip()  # noqa: PLW2901
+            word = _without_comments(word).strip()  # noqa: PLW2901
             if word:
                 key, value = word.split(':', 1)
                 result[key.strip()] = value.strip()
