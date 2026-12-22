@@ -334,24 +334,27 @@ async def test_ui_on_exception_from_subscriber_when_emitted_outside_ui(user: Use
 async def test_ui_on_exception_from_ui_handler_triggered_outside_ui(user: User, caplog: pytest.LogCaptureFixture,
                                                                     is_async: bool):
     seen: list[Exception] = []
-    inp: ui.input | None = None
+    checkbox: ui.checkbox | None = None
 
     @ui.page('/')
     def page():
-        nonlocal inp
+        nonlocal checkbox
         ui.on_exception(seen.append)
 
         def raise_sync():
+            container.clear()  # the page should see the exception even if the handler removes its own element
             raise RuntimeError('boom')
 
         async def raise_async():
+            container.clear()
             raise RuntimeError('boom')
 
-        inp = ui.input(on_change=raise_async if is_async else raise_sync)
+        with ui.column() as container, ui.card():
+            checkbox = ui.checkbox(on_change=raise_async if is_async else raise_sync)
 
     await user.open('/')
-    assert inp is not None
-    app.timer(0.01, lambda: inp.set_value('x'), once=True)
+    assert checkbox is not None
+    app.timer(0.01, lambda: checkbox.set_value(True), once=True)
     await asyncio.sleep(0.1)
     assert len(seen) == 1 and 'boom' in str(seen[0])
     assert len(caplog.records) == 1 and 'boom' in caplog.records[0].message
@@ -388,7 +391,6 @@ async def test_ui_on_exception_routes_to_owning_client_on_shared_binding(create_
     user_b = create_user()
     await user_b.open('/b')
     user_b.find('update').click()
-    await asyncio.sleep(0.1)
     assert len(a_exceptions) == 1 and 'boom' in str(a_exceptions[0])
     assert not b_exceptions
     assert len(caplog.records) == 1 and 'boom' in caplog.records[0].message
