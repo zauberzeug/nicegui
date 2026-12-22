@@ -84,10 +84,11 @@ def test_enable_disable(screen: Screen):
     screen.click('Disable')
     screen.wait_for(lambda: not screen.find_by_tag('button').is_enabled())
     screen.click('Button')
+    screen.wait(0.5)
     assert events == [1]
 
     screen.click('Enable')
-    screen.wait_for(screen.find_by_tag('button').is_enabled)
+    screen.wait_for(lambda: screen.find_by_tag('button').is_enabled())
     screen.click('Button')
     screen.wait_for(lambda: events == [1, 1])
 

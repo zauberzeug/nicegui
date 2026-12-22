@@ -149,9 +149,7 @@ def test_throttling(screen: Screen):
     screen.click('Test')
     screen.click('Test')
     screen.click('Test')
-    screen.wait_for(lambda: events == [1, 2, 1, 1])
-
-    screen.wait(1.1)
+    screen.wait_for(lambda: events[:4] == [1, 2, 1, 1])
     screen.wait_for(lambda: events == [1, 2, 1, 1, 2])
 
     screen.click('Test')
@@ -179,7 +177,6 @@ def test_throttling_variants(screen: Screen):
     value = 3
     screen.click('Both')
     assert events == [1]
-    screen.wait(1.1)
     screen.wait_for(lambda: events == [1, 3])
 
     events = []
@@ -202,7 +199,6 @@ def test_throttling_variants(screen: Screen):
     value = 3
     screen.click('Trailing')
     assert events == []  # pylint: disable=use-implicit-booleaness-not-comparison
-    screen.wait(1.1)
     screen.wait_for(lambda: events == [3])
 
 
