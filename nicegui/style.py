@@ -108,7 +108,8 @@ class Style(ObservableDict[str, str], Generic[T]):
         result = {}
         for word in DECLARATION_PATTERN.findall(text):
             word = word.strip()  # noqa: PLW2901
-            if word:
+            if word and ':' in word:
                 key, value = word.split(':', 1)
-                result[key.strip()] = value.strip()
+                if key.strip():
+                    result[key.strip()] = value.strip()
         return result

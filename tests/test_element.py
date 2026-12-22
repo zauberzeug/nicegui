@@ -74,6 +74,9 @@ def test_classes(screen: Screen):
     ('font-family: a\\/*x*/b; color: red', {'font-family': 'a\\/*x*/b', 'color': 'red'}),
     ('content: "/* a */"; background: url(a/*b.png); color: red',
      {'content': '"/* a */"', 'background': 'url(a/*b.png)', 'color': 'red'}),
+    ('color: red; garbage', {'color': 'red'}),
+    ('color', {}),
+    (': red; background: blue', {'background': 'blue'}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected
