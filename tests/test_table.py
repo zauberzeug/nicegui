@@ -371,6 +371,27 @@ async def test_categorical_datatypes(user: User):
     assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
 
 
+async def test_nested_polars_datatypes(user: User):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        df = pl.DataFrame({
+            'Binary_list': [[b'hello', None]],
+            'Duration_list': [[timedelta(days=1)]],
+            'Struct': [{'binary': b'world', 'duration': timedelta(days=2), 'count': 3}],
+        })
+        table = ui.table.from_polars(df)
+
+    await user.open('/')
+    assert table.rows == [{
+        'Binary_list': ['hello', None],
+        'Duration_list': ['1 day, 0:00:00'],
+        'Struct': {'binary': 'world', 'duration': '2 days, 0:00:00', 'count': 3},
+    }]
+
+
 def test_table_computed_props(screen: Screen):
     all_rows = rows()
     filtered_rows = [row for row in all_rows if 'e' in row['name']]
