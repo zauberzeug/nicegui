@@ -554,8 +554,8 @@ async def test_cancelled_backup_does_not_leak_a_file_handle(user: User, tmp_path
     cancelled = 0
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        # cancel while the write is in flight, a few dozen microseconds after the task starts;
-        # the spread keeps this reliable on slower machines too, and a delay of 0 always cancels in time
+        # cancel while the write is in flight: after a delay of 0 the task is always still awaiting it;
+        # the other delays also try a few dozen microseconds later, which a slower machine may miss
         for i, delay in enumerate([0, 0.00002, 0.00005, 0.0001, 0.0002]):
             for j in range(10):
                 d = FilePersistentDict(tmp_path / f'storage-{i}-{j}.json', encoding='utf-8')
