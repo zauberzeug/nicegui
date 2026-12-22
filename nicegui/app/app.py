@@ -400,15 +400,23 @@ class App(FastAPI):
         brand.update({name.replace('_', '-'): value for name, value in custom_colors.items()})
         QUASAR_COLORS.update({name.replace('_', '-') for name in custom_colors})
 
-    def remove_route(self, path: str) -> None:
-        """Remove routes with the given path, including those of included routers."""
+    def remove_route(self, path: str, *, methods: Iterable[str] | None = None) -> None:
+        """Remove routes with the given path, including those of included routers.
+
+        :param path: path of the routes to remove
+        :param methods: only remove routes serving one of these HTTP methods (default: ``None``, all routes, *added in version 4.3.0*)
+        """
         self._auto_route_holders.pop(path, None)
         routers = list(self._iter_routers())
         # check the raw routes first: building the effective routes of included routers is expensive
         if not any(path.endswith(route_path) for router in routers for route in router.routes
                    if isinstance(route_path := getattr(route, 'path', None), str)):
             return
-        removed = {id(route.original_route) for route in self._iter_routes() if route.path == path}
+        removed = {
+            id(route.original_route) for route in self._iter_routes()
+            if route.path == path
+            and (methods is None or not set(methods).isdisjoint(getattr(route.original_route, 'methods', None) or ()))
+        }
         for router in routers:
             if any(id(route) in removed for route in router.routes):
                 if sum(candidate is router for candidate in routers) > 1:

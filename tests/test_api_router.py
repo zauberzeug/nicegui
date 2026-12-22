@@ -128,7 +128,7 @@ async def test_router_page_does_not_remove_app_route(user: User):
     await user.should_see('Admin v3')
 
 
-async def test_router_page_preserves_other_http_methods(user: User):
+async def test_page_preserves_other_http_methods(user: User):
     router = APIRouter(prefix='/auth')
 
     @router.post('/login')
@@ -156,5 +156,20 @@ async def test_router_page_preserves_other_http_methods(user: User):
     await user.should_see('Login v2')
 
     response = await user.http_client.post('/auth/login')
+    assert response.status_code == 200
+    assert response.json() == {'ok': True}
+
+    @app.post('/login')
+    def do_app_login():
+        return {'ok': True}
+
+    @ui.page('/login')
+    def app_login():
+        ui.label('App login')
+
+    await user.open('/login')
+    await user.should_see('App login')
+
+    response = await user.http_client.post('/login')
     assert response.status_code == 200
     assert response.json() == {'ok': True}
