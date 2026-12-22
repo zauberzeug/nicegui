@@ -167,7 +167,9 @@ def test_replace_scene(screen: Screen):
     screen.open('/')
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'sphere')
 
+    old_scene = scene
     screen.click('Replace scene')
+    screen.wait_for(lambda: scene is not old_scene)
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'box')
 
 

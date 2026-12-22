@@ -109,6 +109,7 @@ def test_event_modifiers(screen: Screen):
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="B"]').send_keys('xy')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="C"]').send_keys('xx')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="D"]').send_keys('Xx')
+    screen.wait_for(lambda: len(events) >= 4)
     assert events == ['A', 'B', 'C', 'D']
 
 
@@ -149,14 +150,17 @@ def test_throttling(screen: Screen):
     screen.click('Test')
     screen.click('Test')
     screen.click('Test')
+    screen.wait_for(lambda: len(events) >= 4)
     assert events == [1, 2, 1, 1]
 
     screen.wait(1.1)
+    screen.wait_for(lambda: len(events) >= 5)
     assert events == [1, 2, 1, 1, 2]
 
     screen.click('Test')
     screen.click('Test')
     screen.click('Test')
+    screen.wait_for(lambda: len(events) >= 9)
     assert events == [1, 2, 1, 1, 2, 1, 2, 1, 1]
 
 
@@ -173,17 +177,20 @@ def test_throttling_variants(screen: Screen):
     screen.open('/')
     value = 1
     screen.click('Both')
+    screen.wait_for(lambda: len(events) >= 1)
     value = 2
     screen.click('Both')
     value = 3
     screen.click('Both')
     assert events == [1]
     screen.wait(1.1)
+    screen.wait_for(lambda: len(events) >= 2)
     assert events == [1, 3]
 
     events = []
     value = 1
     screen.click('Leading')
+    screen.wait_for(lambda: len(events) >= 1)
     value = 2
     screen.click('Leading')
     value = 3
@@ -201,6 +208,7 @@ def test_throttling_variants(screen: Screen):
     screen.click('Trailing')
     assert events == []  # pylint: disable=use-implicit-booleaness-not-comparison
     screen.wait(1.1)
+    screen.wait_for(lambda: len(events) >= 1)
     assert events == [3]
 
 
@@ -298,6 +306,7 @@ async def test_late_event_registration(screen: Screen):
     screen.open('/')
     screen.should_contain('Ready')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="Name"]').send_keys('ab')
+    screen.wait_for(lambda: len(events) >= 2)
     assert events == ['A', 'B']
     assert 'Event listeners changed after initial definition. Re-rendering affected elements.' in screen.render_js_logs()
     screen.assert_py_logger('WARNING',
