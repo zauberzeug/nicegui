@@ -119,4 +119,21 @@ def filter_nodes():
     ui.input('filter').bind_value_to(t, 'filter')
 
 
+@doc.demo('Lazy loading', '''
+    Nodes marked with `'lazy': True` load their children on demand.
+    When such a node is expanded for the first time, the `on_lazy_load` callback is called with the node
+    and returns its children, which are then stored in the node.
+    The callback can be async, e.g. to query a database or an API.
+    If it raises an exception, the node can be expanded again to retry.
+''')
+def lazy_loading():
+    import asyncio
+
+    async def load(e):
+        await asyncio.sleep(0.5)
+        return [{'id': f'{e.key}.{i}', 'lazy': True} for i in range(1, 4)]
+
+    ui.tree([{'id': 'A', 'lazy': True}, {'id': 'B', 'lazy': True}], label_key='id', on_lazy_load=load)
+
+
 doc.reference(ui.tree)

@@ -1,9 +1,19 @@
-from collections.abc import Iterator
+import asyncio
+import inspect
+from collections.abc import Awaitable, Callable, Iterator
 from typing import Literal, Self
 
 from ..defaults import DEFAULT_PROP, resolve_defaults
-from ..events import GenericEventArguments, Handler, ValueChangeEventArguments, handle_event
+from ..events import (
+    GenericEventArguments,
+    Handler,
+    TreeLazyLoadEventArguments,
+    ValueChangeEventArguments,
+    handle_event,
+)
 from .mixins.filter_element import FilterElement
+
+LazyLoadHandler = Callable[[TreeLazyLoadEventArguments], list[dict] | Awaitable[list[dict]]]
 
 
 class Tree(FilterElement):
@@ -18,6 +28,7 @@ class Tree(FilterElement):
                  on_expand: Handler[ValueChangeEventArguments[list[str]]] | None = None,
                  on_tick: Handler[ValueChangeEventArguments[list[str]]] | None = None,
                  tick_strategy: Literal['leaf', 'leaf-filtered', 'strict'] | None = DEFAULT_PROP | None,
+                 on_lazy_load: LazyLoadHandler | None = None,
                  ) -> None:
         """Tree
 
@@ -28,6 +39,9 @@ class Tree(FilterElement):
 
         To use checkboxes and ``on_tick``, set the ``tick_strategy`` parameter to "leaf", "leaf-filtered" or "strict".
 
+        To load children on demand, mark nodes with ``'lazy': True`` and pass an ``on_lazy_load`` callback.
+        It receives the expanded node and returns its children, which are then stored in the node.
+
         :param nodes: hierarchical list of node objects
         :param node_key: property name of each node object that holds its unique id (default: "id")
         :param label_key: property name of each node object that holds its label (default: "label")
@@ -36,6 +50,7 @@ class Tree(FilterElement):
         :param on_expand: callback which is invoked when the node expansion changes
         :param on_tick: callback which is invoked when a node is ticked or unticked
         :param tick_strategy: whether and how to use checkboxes ("leaf", "leaf-filtered" or "strict"; default: ``None``)
+        :param on_lazy_load: callback returning the children of a lazy node when it is expanded for the first time (*added in version 4.3.0*)
         """
         super().__init__(tag='q-tree', filter=None)
         self._props['nodes'] = nodes
@@ -52,6 +67,9 @@ class Tree(FilterElement):
         self._select_handlers = [on_select] if on_select else []
         self._expand_handlers = [on_expand] if on_expand else []
         self._tick_handlers = [on_tick] if on_tick else []
+        self._lazy_load_handler: LazyLoadHandler | None = None
+        if on_lazy_load:
+            self.on_lazy_load(on_lazy_load)
 
         # https://github.com/zauberzeug/nicegui/issues/1385
         self._props.add_warning('default-expand-all',
@@ -77,6 +95,38 @@ class Tree(FilterElement):
         self._props.setdefault('selected', None)
         self._select_handlers.append(callback)
         return self
+
+    def on_lazy_load(self, callback: LazyLoadHandler) -> Self:
+        """Set the callback returning the children of a lazy node when it is expanded for the first time.
+
+        *Added in version 4.3.0*
+        """
+        if self._lazy_load_handler is None:
+            # let the node hold the loading state instead of QTree, which would keep it when nodes are replaced
+            self.on('lazy-load', self._handle_lazy_load, js_handler='(e) => { e.fail(); emit({key: e.key}); }')
+        self._lazy_load_handler = callback
+        return self
+
+    async def _handle_lazy_load(self, e: GenericEventArguments) -> None:
+        key = e.args['key']
+        node = next((n for n in self.nodes() if n.get(self._props['node-key']) == key), None)
+        if node is None or node.get('lazy') is not True or self._lazy_load_handler is None:
+            return
+        node['lazy'] = 'loading'
+        try:
+            result = self._lazy_load_handler(TreeLazyLoadEventArguments(sender=self, client=self.client,
+                                                                        node=node, key=key))
+            children = await result if inspect.isawaitable(result) else result
+        except (Exception, asyncio.CancelledError):
+            node['lazy'] = True
+            self.update()
+            raise
+        if all(n is not node for n in self.nodes()):
+            return
+        node[self._props['children-key']] = children
+        del node['lazy']
+        self.update()
+        self.run_method('setExpanded', key, True)
 
     def select(self, node_key: str | None) -> Self:
         """Select the given node.

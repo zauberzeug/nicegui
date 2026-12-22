@@ -1,3 +1,5 @@
+import asyncio
+
 from nicegui import ui
 from nicegui.testing import Screen, User
 
@@ -179,3 +181,144 @@ async def test_nodes_visibility(user: User):
     assert ids(trees['incomplete'], visible=True) == [None, 'a']
     trees['incomplete'].expand()  # must skip the nodes without key
     await user.should_see('leaf')
+
+
+def test_lazy_load(screen: Screen):
+    calls: list[str] = []
+
+    @ui.page('/')
+    def page():
+        async def load(e):
+            calls.append(e.key)
+            if e.key in ('B', 'C') and calls.count(e.key) == 1:
+                raise RuntimeError(f'failed to load {e.key}')
+            return [{'id': f'{e.key}1', 'lazy': True}, {'id': f'{e.key}2'}]
+
+        ui.tree([{'id': 'A', 'lazy': True}, {'id': 'B', 'lazy': True, 'children': []}, {'id': 'C', 'lazy': True}],
+                label_key='id',
+                on_lazy_load=load, on_expand=lambda e: ui.label(f'Expanded: {sorted(e.value)}'))
+
+    screen.open('/')
+    screen.should_not_contain('A1')
+
+    screen.find_all_by_class('q-tree__arrow')[0].click()
+    screen.should_contain('A1')
+    screen.should_contain('A2')
+    screen.should_contain("Expanded: ['A']")
+    assert calls == ['A']
+
+    screen.find_all_by_class('q-tree__arrow')[1].click()
+    screen.should_contain('A11')
+    screen.should_contain("Expanded: ['A', 'A1']")
+    screen.should_contain('A2')
+    assert calls == ['A', 'A1']
+
+    for key in ['B', 'C']:  # with and without an empty children list
+        screen.find_all_by_class('q-tree__arrow')[-2 if key == 'B' else -1].click()
+        screen.wait(0.5)
+        screen.should_not_contain(f'{key}1')
+        screen.assert_py_logger('ERROR', f'failed to load {key}')
+        screen.find_all_by_class('q-tree__arrow')[-2 if key == 'B' else -1].click()
+        screen.should_contain(f'{key}1')
+    assert calls == ['A', 'A1', 'B', 'B', 'C', 'C']
+
+
+def test_lazy_load_returning_task(screen: Screen):
+    tasks: list[asyncio.Task] = []
+
+    @ui.page('/')
+    def page():
+        async def load(key: str):
+            if len(tasks) == 1:
+                await asyncio.sleep(60)
+            return [{'id': f'{key}1'}]
+
+        def start(e):
+            tasks.append(asyncio.create_task(load(e.key)))
+            return tasks[-1]
+
+        ui.tree([{'id': 'A', 'lazy': True}], label_key='id', on_lazy_load=start)
+        ui.button('Cancel', on_click=lambda: tasks[0].cancel())
+
+    screen.open('/')
+    screen.find_by_class('q-tree__arrow').click()
+    screen.click('Cancel')
+    screen.wait(0.5)
+    screen.find_by_class('q-tree__arrow').click()
+    screen.should_contain('A1')
+
+
+def test_lazy_load_ignores_expand_while_loading(screen: Screen):
+    calls: list[str] = []
+    loaded = asyncio.Event()
+
+    @ui.page('/')
+    def page():
+        async def load(e):
+            calls.append(e.key)
+            await loaded.wait()
+            return [{'id': f'{e.key}1'}]
+
+        tree = ui.tree([{'id': 'A', 'lazy': True}], label_key='id', on_lazy_load=load)
+        ui.button('Update', on_click=tree.update)
+        ui.button('Finish', on_click=loaded.set)
+
+    screen.open('/')
+    screen.selenium.execute_script('const a = document.querySelector(".q-tree__arrow"); a.click(); a.click();')
+    screen.click('Update')
+    screen.wait(0.5)
+    screen.find_by_class('q-spinner')
+    screen.click('A')
+    screen.click('Finish')
+    screen.should_contain('A1')
+    assert calls == ['A']
+
+
+def test_lazy_load_retry_with_placeholder_children(screen: Screen):
+    calls: list[str] = []
+
+    @ui.page('/')
+    def page():
+        def load(e):
+            calls.append(e.key)
+            if len(calls) == 1:
+                raise RuntimeError('failed to load')
+            return [{'id': f'{e.key}1'}]
+
+        ui.tree([{'id': 'A', 'lazy': True, 'children': [{'id': 'A0'}]}], label_key='id', on_lazy_load=load)
+
+    screen.open('/')
+    screen.find_by_class('q-tree__arrow').click()
+    screen.wait(0.5)
+    screen.assert_py_logger('ERROR', 'failed to load')
+    screen.find_by_class('q-tree__arrow').click()
+    screen.should_contain('A1')
+    assert calls == ['A', 'A']
+
+
+def test_lazy_load_after_nodes_were_replaced(screen: Screen):
+    calls: list[str] = []
+    loaded = asyncio.Event()
+
+    @ui.page('/')
+    def page():
+        async def load(e):
+            calls.append(e.key)
+            await loaded.wait()
+            return [{'id': f'{e.key}1'}]
+
+        tree = ui.tree([{'id': 'A', 'lazy': True}], label_key='id', on_lazy_load=load)
+        ui.button('Replace', on_click=lambda: tree.props.update(nodes=[{'id': 'A', 'lazy': True, 'children': []}]))
+        ui.button('Finish', on_click=loaded.set)
+
+    screen.open('/')
+    screen.find_by_class('q-tree__arrow').click()
+    screen.click('Replace')
+    screen.click('Finish')
+    screen.wait(0.5)
+    screen.should_not_contain('A1')
+    assert calls == ['A']
+
+    screen.find_by_class('q-tree__arrow').click()
+    screen.should_contain('A1')
+    assert calls == ['A', 'A']
