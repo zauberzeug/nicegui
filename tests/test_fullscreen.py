@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pytest
 
@@ -54,9 +54,11 @@ def test_fullscreen_methods(screen: Screen):
 
 def test_fullscreen_button_click(screen: Screen):
     values = []
+    fullscreen: ui.fullscreen
 
     @ui.page('/')
     def page():
+        nonlocal fullscreen
         fullscreen = ui.fullscreen(on_value_change=lambda e: values.append(e.value))
         ui.button('Enter Fullscreen', on_click=fullscreen.enter)
         ui.button('Exit Fullscreen', on_click=fullscreen.exit)
@@ -71,6 +73,8 @@ def test_fullscreen_button_click(screen: Screen):
     screen.wait_for(lambda: values == [True, False])
     screen.wait_for_js('Boolean(document.fullscreenElement)', False)
 
-    screen.click('Enter and Exit')  # exiting waits for the pending request
-    screen.wait_for(lambda: values == [True, False, True, False, True, False])
+    with patch.object(fullscreen, 'run_method', wraps=fullscreen.run_method) as mock_run:
+        screen.click('Enter and Exit')  # exiting waits for the pending request
+        screen.wait_for(lambda: values == [True, False, True, False, True, False])
+        assert mock_run.mock_calls == [call('enter'), call('exit')], 'client reports are not sent back'
     screen.wait_for_js('Boolean(document.fullscreenElement)', False)
