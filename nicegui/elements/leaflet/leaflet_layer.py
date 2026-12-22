@@ -16,8 +16,6 @@ if TYPE_CHECKING:
 @dataclass(kw_only=True, slots=True)
 class Layer:
     _current_leaflet: ClassVar[ContextVar[weakref.ref[Leaflet] | None]] = ContextVar('_current_leaflet', default=None)
-    _previous_leaflets: ClassVar[ContextVar[tuple[weakref.ref[Leaflet] | None, ...]]] = \
-        ContextVar('_previous_leaflets', default=())
     leaflet: Leaflet = field(init=False)
     id: str = field(init=False)
 

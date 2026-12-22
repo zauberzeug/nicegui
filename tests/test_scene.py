@@ -506,20 +506,6 @@ async def test_object_constructed_after_await_lands_in_own_scene(create_user: Ca
     assert results == [True]
 
 
-async def test_object_after_inner_scene_block_lands_in_outer_scene(user: User):
-    results: list[bool] = []
-
-    @ui.page('/')
-    def page():
-        with ui.scene() as outer:
-            with ui.scene():
-                pass
-            results.append(ui.scene.box().scene is outer)
-
-    await user.open('/')
-    assert results == [True]
-
-
 async def test_object_in_group_lands_in_group(user: User):
     results: list[bool] = []
 

@@ -223,13 +223,9 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         return SceneCamera(type='orthographic', params={'size': size, 'near': near, 'far': far})
 
     def __enter__(self) -> Self:
-        Object3D._enter_scene(self)
+        Object3D._current_scene.set(weakref.ref(self))
         super().__enter__()
         return self
-
-    def __exit__(self, *_) -> None:
-        super().__exit__(*_)
-        Object3D._exit_scene()
 
     def __getattribute__(self, name: str) -> Any:
         attribute = super().__getattribute__(name)

@@ -19,8 +19,6 @@ if TYPE_CHECKING:
 
 class Object3D:
     _current_scene: ClassVar[ContextVar[weakref.ref[Scene] | None]] = ContextVar('_current_scene', default=None)
-    _previous_scenes: ClassVar[ContextVar[tuple[weakref.ref[Scene] | None, ...]]] = \
-        ContextVar('_previous_scenes', default=())
     _component_url: ClassVar[str | None] = None
 
     def __init_subclass__(cls, *, component: str | Path | None = None) -> None:
@@ -85,26 +83,13 @@ class Object3D:
         self._name()
         return self
 
-    @staticmethod
-    def _enter_scene(scene: Scene) -> None:
-        Object3D._previous_scenes.set((*Object3D._previous_scenes.get(), Object3D._current_scene.get()))
-        Object3D._current_scene.set(weakref.ref(scene))
-
-    @staticmethod
-    def _exit_scene() -> None:
-        *previous_scenes, previous_scene = Object3D._previous_scenes.get()
-        Object3D._previous_scenes.set(tuple(previous_scenes))
-        if previous_scenes:  # inside an outer block; outside of all blocks the last scene stays current as before
-            Object3D._current_scene.set(previous_scene)
-
     def __enter__(self) -> Self:
-        Object3D._enter_scene(self.scene)
+        Object3D._current_scene.set(weakref.ref(self.scene))
         self.scene.stack.append(self)
         return self
 
     def __exit__(self, *_) -> None:
         self.scene.stack.pop()
-        Object3D._exit_scene()
 
     def _create(self) -> None:
         self.scene.run_method('create', self._component_url, self.id, self.parent.id, self.wireframe, *self.args)

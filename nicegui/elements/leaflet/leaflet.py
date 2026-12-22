@@ -72,26 +72,17 @@ class Leaflet(CancelableWaitElement, component='leaflet.js', esm={'nicegui-leafl
         self.on('map-moveend', self._handle_move_or_zoom_end)
         self.on('map-zoomend', self._handle_move_or_zoom_end)
 
-        with self:  # so that a map created inside another map's block does not replace it as the current map
-            self.tile_layer(
-                url_template=r'https://{s}.tile.osm.org/{z}/{x}/{y}.png',
-                options={'attribution': '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'},
-            )
+        self.tile_layer(
+            url_template=r'https://{s}.tile.osm.org/{z}/{x}/{y}.png',
+            options={'attribution': '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'},
+        )
 
     def _handles_event_while_ignoring(self, event_type: str) -> bool:
         return event_type == 'init'
 
     def __enter__(self) -> Self:
-        Layer._previous_leaflets.set((*Layer._previous_leaflets.get(), Layer._current_leaflet.get()))
         Layer._current_leaflet.set(weakref.ref(self))
         return super().__enter__()
-
-    def __exit__(self, *_) -> None:
-        super().__exit__(*_)
-        *previous_leaflets, previous_leaflet = Layer._previous_leaflets.get()
-        Layer._previous_leaflets.set(tuple(previous_leaflets))
-        if previous_leaflets:  # inside an outer block; outside of all blocks the last map stays current as before
-            Layer._current_leaflet.set(previous_leaflet)
 
     def __getattribute__(self, name: str) -> Any:
         attribute = super().__getattribute__(name)

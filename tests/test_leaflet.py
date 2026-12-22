@@ -150,17 +150,3 @@ async def test_layer_constructed_after_await_lands_in_own_map(create_user: Calla
 
     await asyncio.gather(create_user().open('/first'), create_user().open('/second'))
     assert results == [True]
-
-
-async def test_layer_after_inner_map_block_lands_in_outer_map(user: User):
-    results: list[bool] = []
-
-    @ui.page('/')
-    def page():
-        with ui.leaflet() as outer:
-            with ui.leaflet():
-                pass
-            results.append(ui.leaflet.marker(latlng=(51.5, -0.09)).leaflet is outer)
-
-    await user.open('/')
-    assert results == [True]
