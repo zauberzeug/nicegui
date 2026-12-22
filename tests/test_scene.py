@@ -122,7 +122,7 @@ def test_deleting_object_right_after_creation(screen: Screen):
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("warmup")?.type', 'Mesh')
     screen.click('Create and delete')
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("group")?.type', 'Group')
-    assert screen.selenium.execute_script(f'return scene_{scene.id}.getObjectByName("box")?.type ?? null') is None
+    screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.type', None)
 
 
 def test_moving_right_after_detaching(screen: Screen):
