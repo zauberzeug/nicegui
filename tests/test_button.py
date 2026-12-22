@@ -79,8 +79,7 @@ def test_enable_disable(screen: Screen):
 
     screen.open('/')
     screen.click('Button')
-    screen.wait_for(lambda: len(events) >= 1)
-    assert events == [1]
+    screen.wait_for(lambda: events == [1])
 
     screen.click('Disable')
     screen.wait_for(lambda: not screen.find_by_tag('button').is_enabled())
@@ -90,8 +89,7 @@ def test_enable_disable(screen: Screen):
     screen.click('Enable')
     screen.wait_for(screen.find_by_tag('button').is_enabled)
     screen.click('Button')
-    screen.wait_for(lambda: len(events) >= 2)
-    assert events == [1, 1]
+    screen.wait_for(lambda: events == [1, 1])
 
 
 async def test_clicked_is_cancelled_when_client_is_deleted(user: User):

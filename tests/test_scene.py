@@ -315,7 +315,7 @@ def test_no_cyclic_references(screen: Screen):
 
     screen.open('/')
     screen.click('Clear')
-    assert len(objects) == 0
+    screen.wait_for(lambda: len(objects) == 0)
 
 
 @pytest.mark.parametrize('control_type,constructor', [('map', 'MapControls'), ('trackball', 'TrackballControls')])

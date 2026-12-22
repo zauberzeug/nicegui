@@ -172,6 +172,7 @@ def test_app_timer(screen: Screen):
     screen.wait_for(lambda: counter.value > 0)
 
     screen.click('Deactivate')
+    screen.wait_for(lambda: not timer.active)
     value = counter.value
     screen.wait(0.5)
     assert counter.value == value, 'timer is not running anymore after deactivating it'
