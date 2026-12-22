@@ -376,6 +376,10 @@ async def test_categorical_datatypes(user: User):
                                                        categories=pd.Index([pd.Interval(0, 18), pd.Interval(10, 65)],
                                                                            dtype=object)),
             'Mixed_bytes_col': pd.Categorical([b'\xff', 'text', None]),
+            'Unused_interval_col': pd.Categorical([datetime(2020, 1, 1, 12), datetime(2020, 1, 2, 12), None],
+                                                  categories=pd.Index([datetime(2020, 1, 1, 12),
+                                                                       datetime(2020, 1, 2, 12),
+                                                                       pd.Interval(0, 18)], dtype=object)),
         })
         table = ui.table.from_pandas(df)
 
@@ -384,11 +388,13 @@ async def test_categorical_datatypes(user: User):
         {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1,
          'Mixed_interval_col': '(0, 18]', 'Mixed_timedelta_col': '1 day, 2:00:00', 'Mixed_custom_col': 'custom',
          'Mixed_complex_col': '(1+2j)', 'Mixed_path_col': 'a', 'Merged_interval_col': '(0, 18]',
-         'Overlapping_interval_col': '(0, 18]', 'Mixed_bytes_col': '\\xff'},
+         'Overlapping_interval_col': '(0, 18]', 'Mixed_bytes_col': '\\xff',
+         'Unused_interval_col': datetime(2020, 1, 1, 12)},
         {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a',
          'Mixed_interval_col': 'unknown', 'Mixed_timedelta_col': 'later', 'Mixed_custom_col': 'other',
          'Mixed_complex_col': 'real', 'Mixed_path_col': 'b', 'Merged_interval_col': '(0, 18]',
-         'Overlapping_interval_col': '(10, 65]', 'Mixed_bytes_col': 'text'},
+         'Overlapping_interval_col': '(10, 65]', 'Mixed_bytes_col': 'text',
+         'Unused_interval_col': datetime(2020, 1, 2, 12)},
     ]
     assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
 

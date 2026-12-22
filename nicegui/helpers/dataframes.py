@@ -117,10 +117,11 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         for col in mixed_categorical_cols:
             # mapping the values instead of renaming the categories also handles
             # categories which become identical strings when converted;
-            # passing a function keeps pandas from building an index of the categories,
-            # which fails for overlapping intervals
+            # building an object series keeps pandas from inferring a dtype for the result,
+            # which would e.g. turn datetimes into timestamps or integers next to missing values into floats
             mapping = {value: to_serializable_value(value) for value in df[col].cat.categories}
-            df[col] = df[col].astype(object).map(mapping.get, na_action='ignore')
+            df[col] = pd.Series([mapping.get(value, value) for value in df[col].astype(object)],
+                                index=df.index, dtype=object)
 
     return df.to_dict('records'), list(df.columns), list(labels)
 
