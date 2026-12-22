@@ -150,6 +150,7 @@ def test_resync_on_stream_resolution_change(screen: Screen):
     @ui.page('/')
     def page():
         ui.interactive_image('/stream', events=['mousedown'], on_mouse=lambda e: clicks.append((e.image_x, e.image_y)))
+        # NOTE: the image must fit into the viewport, because WebDriver clicks the center of its visible part
         ui.button('Change', on_click=lambda: frame.update(data=jpeg(450, 300)))
 
     screen.open('/')
