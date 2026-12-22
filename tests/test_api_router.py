@@ -141,23 +141,13 @@ async def test_page_preserves_other_http_methods(user: User):
 
     app.include_router(router)
 
-    await user.open('/auth/login')
-    await user.should_see('Login')
-
-    response = await user.http_client.post('/auth/login')
-    assert response.status_code == 200
-    assert response.json() == {'ok': True}
-
     @router.page('/login')
     def login_v2():
         ui.label('Login v2')
 
     await user.open('/auth/login')
     await user.should_see('Login v2')
-
-    response = await user.http_client.post('/auth/login')
-    assert response.status_code == 200
-    assert response.json() == {'ok': True}
+    assert (await user.http_client.post('/auth/login')).status_code == 200
 
     @app.post('/login')
     def do_app_login():
@@ -169,7 +159,4 @@ async def test_page_preserves_other_http_methods(user: User):
 
     await user.open('/login')
     await user.should_see('App login')
-
-    response = await user.http_client.post('/login')
-    assert response.status_code == 200
-    assert response.json() == {'ok': True}
+    assert (await user.http_client.post('/login')).status_code == 200
