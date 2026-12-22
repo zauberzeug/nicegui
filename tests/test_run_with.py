@@ -51,3 +51,9 @@ def test_run_with_api_endpoint_404_still_returns_json(nicegui_reset_globals):
     assert response.headers['content-type'].startswith('application/json'), \
         'API endpoints raising HTTPException(404) should keep getting JSON'
     assert response.json() == {'detail': 'item not found'}
+
+
+def test_run_with_discarding_global_ui(nicegui_reset_globals):
+    """Resetting the app must not fail because of the deleted client of discarded UI."""
+    ui.label('discarded')
+    ui.run_with(FastAPI())

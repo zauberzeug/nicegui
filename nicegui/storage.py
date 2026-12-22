@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import contextvars
 import os
 import uuid
@@ -19,6 +20,7 @@ from .context import context
 from .observables import ObservableDict
 from .persistence import FilePersistentDict, PersistentDict, ReadOnlyDict, RedisPersistentDict
 from .persistence.pseudo_persistent_dict import PseudoPersistentDict
+from .slot import Slot
 
 request_contextvar: contextvars.ContextVar[Request | None] = contextvars.ContextVar('request_var', default=None)
 
@@ -229,8 +231,9 @@ class Storage:
         self._general.clear()
         for storage in (*self._users.values(), *self._tabs.values()):
             storage.clear()  # only remove the content, because connected clients still use these objects
-        if not helpers.is_pytest():
-            context.client.storage.clear()
+        if Slot.get_stack():  # don't enter script mode by accessing `context.client`
+            with contextlib.suppress(RuntimeError):  # the client may be deleted already
+                context.client.storage.clear()
         for filepath in self.path.glob('storage-*.json'):
             helpers.unlink_with_retry(filepath, missing_ok=True)
         for tmp_path in self.path.glob('storage-*.json.tmp'):
