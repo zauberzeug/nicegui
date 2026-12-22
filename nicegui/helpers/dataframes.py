@@ -116,9 +116,11 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
             df[col] = df[col].cat.rename_categories(list(df[col].cat.categories.astype(str)))
         for col in mixed_categorical_cols:
             # mapping the values instead of renaming the categories also handles
-            # categories which become identical strings when converted
+            # categories which become identical strings when converted;
+            # passing a function keeps pandas from building an index of the categories,
+            # which fails for overlapping intervals
             mapping = {value: to_serializable_value(value) for value in df[col].cat.categories}
-            df[col] = df[col].astype(object).map(mapping)
+            df[col] = df[col].astype(object).map(mapping.get, na_action='ignore')
 
     return df.to_dict('records'), list(df.columns), list(labels)
 

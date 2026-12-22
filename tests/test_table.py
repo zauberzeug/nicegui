@@ -372,6 +372,10 @@ async def test_categorical_datatypes(user: User):
             'Mixed_complex_col': pd.Categorical([np.complex64(1 + 2j), 'real', None]),
             'Mixed_path_col': pd.Categorical([Path('a'), 'b', None]),
             'Merged_interval_col': pd.Categorical([pd.Interval(0, 18), '(0, 18]', None]),
+            'Overlapping_interval_col': pd.Categorical([pd.Interval(0, 18), pd.Interval(10, 65), None],
+                                                       categories=pd.Index([pd.Interval(0, 18), pd.Interval(10, 65)],
+                                                                           dtype=object)),
+            'Mixed_bytes_col': pd.Categorical([b'\xff', 'text', None]),
         })
         table = ui.table.from_pandas(df)
 
@@ -379,10 +383,12 @@ async def test_categorical_datatypes(user: User):
     assert table.rows[:2] == [
         {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1,
          'Mixed_interval_col': '(0, 18]', 'Mixed_timedelta_col': '1 day, 2:00:00', 'Mixed_custom_col': 'custom',
-         'Mixed_complex_col': '(1+2j)', 'Mixed_path_col': 'a', 'Merged_interval_col': '(0, 18]'},
+         'Mixed_complex_col': '(1+2j)', 'Mixed_path_col': 'a', 'Merged_interval_col': '(0, 18]',
+         'Overlapping_interval_col': '(0, 18]', 'Mixed_bytes_col': '\\xff'},
         {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a',
          'Mixed_interval_col': 'unknown', 'Mixed_timedelta_col': 'later', 'Mixed_custom_col': 'other',
-         'Mixed_complex_col': 'real', 'Mixed_path_col': 'b', 'Merged_interval_col': '(0, 18]'},
+         'Mixed_complex_col': 'real', 'Mixed_path_col': 'b', 'Merged_interval_col': '(0, 18]',
+         'Overlapping_interval_col': '(10, 65]', 'Mixed_bytes_col': 'text'},
     ]
     assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
 
