@@ -150,7 +150,7 @@ def test_resync_on_stream_resolution_change(screen: Screen):
     @ui.page('/')
     def page():
         ui.interactive_image('/stream', events=['mousedown'], on_mouse=lambda e: clicks.append((e.image_x, e.image_y)))
-        ui.button('Change', on_click=lambda: frame.update(data=jpeg(600, 400)))
+        ui.button('Change', on_click=lambda: frame.update(data=jpeg(450, 300)))
 
     screen.open('/')
 
@@ -165,7 +165,7 @@ def test_resync_on_stream_resolution_change(screen: Screen):
 
     assert click_when_width(300) == pytest.approx((150, 100), abs=2)
     screen.click('Change')  # the <img> resolution changes in place, without firing a new "load" event
-    assert click_when_width(600) == pytest.approx((300, 200), abs=2)
+    assert click_when_width(450) == pytest.approx((225, 150), abs=2)
 
 
 @pytest.mark.parametrize('size', [None, (640, 360)], ids=['image', 'size'])
