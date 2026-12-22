@@ -1,26 +1,10 @@
-import asyncio
-import copy
 from typing import Literal
 
 import pytest
 from selenium.webdriver import Keys
 
 from nicegui import ui
-from nicegui.outbox import Message, Outbox
 from nicegui.testing import Screen, User
-
-
-@pytest.fixture
-def slow_updates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Deliver element updates one second late, so the user can act before the server's answer arrives."""
-    emit = Outbox._emit  # pylint: disable=protected-access
-
-    async def emit_updates_late(self: Outbox, message: Message) -> None:
-        if message[1] == 'update':
-            message = copy.deepcopy(message)  # freeze the props as they were when the update was sent
-            await asyncio.sleep(1.0)
-        await emit(self, message)
-    monkeypatch.setattr(Outbox, '_emit', emit_updates_late)
 
 
 def test_select(screen: Screen):

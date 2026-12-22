@@ -8,6 +8,8 @@ from .mixins.validation_element import ValidationDict, ValidationElement, Valida
 
 
 class InputChips(LabelElement, ValidationElement[list[str]], DisableableElement):
+    # like in `ui.select`, QSelect derives a new value from its current one, so it must not wait for the server
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,
@@ -57,6 +59,15 @@ class InputChips(LabelElement, ValidationElement[list[str]], DisableableElement)
 
     def _event_args_to_value(self, e: GenericEventArguments) -> list[str]:
         return e.args or []
+
+    def _handle_client_change(self, e: GenericEventArguments) -> None:
+        client_value = list(e.args or [])  # a copy, because a change handler might edit the value in place
+        super()._handle_client_change(e)
+        if self.is_deleted:
+            return  # a change handler has deleted the element
+        self._client_value = client_value
+        if self._props[self.VALUE_PROP] != client_value:
+            self.update()  # a change handler replaced the value the client sent
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), *(self.value or [])]
