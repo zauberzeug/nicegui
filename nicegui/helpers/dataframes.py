@@ -2,6 +2,7 @@
 import itertools
 from typing import TYPE_CHECKING, Any
 
+from .. import json
 from .warnings import warn_once
 
 if TYPE_CHECKING:
@@ -17,8 +18,10 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     Column labels other than strings and numbers (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
     objects, periods and intervals) are converted to strings.
-    Categorical columns of such values (like the result of ``pd.cut``) get their categories converted instead,
-    apart from object categories, which are left as they are.
+    Categorical columns of such values (like the result of ``pd.cut``) get their categories converted instead.
+    Mixed object categories keep their serializable values,
+    while values which cannot be serialized to JSON (like intervals or timedeltas)
+    are converted to strings like in a plain object column.
     """
     import pandas as pd  # pylint: disable=import-outside-toplevel
 
@@ -76,14 +79,37 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     def is_special_categorical_dtype(dtype) -> bool:
         return isinstance(dtype, pd.CategoricalDtype) and is_unserializable_dtype(dtype.categories.dtype)
 
+    def to_serializable_value(value: Any) -> Any:
+        # ask the JSON serializer itself instead of listing the types it cannot handle,
+        # so that odd values like custom objects are covered as well
+        try:
+            json.dumps(value)
+            return value
+        except (TypeError, ValueError):
+            # format like a plain object column, but replace undecodable bytes instead of raising
+            return value.decode('utf-8', errors='backslashreplace') if isinstance(value, bytes) else str(value)
+
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
     special_categorical_cols = df.columns[df.dtypes.apply(is_special_categorical_dtype)]
-    if not special_cols.empty or not special_categorical_cols.empty:
+    mappings: dict[Any, dict] = {}
+    for name, dtype in df.dtypes.items():
+        if isinstance(dtype, pd.CategoricalDtype) and pd.api.types.is_object_dtype(dtype.categories.dtype):
+            mapping = {value: to_serializable_value(value) for value in dtype.categories}
+            if any(new is not old for old, new in mapping.items()):
+                mappings[name] = mapping
+    if not special_cols.empty or not special_categorical_cols.empty or mappings:
         df = df.copy()
         df[special_cols] = df[special_cols].astype(str)
         for col in special_categorical_cols:
             # converting the categories rather than the values keeps their format if values are missing
             df[col] = df[col].cat.rename_categories(list(df[col].cat.categories.astype(str)))
+        for name, mapping in mappings.items():
+            # mapping the values instead of renaming the categories also handles
+            # categories which become identical strings when converted;
+            # building an object series keeps pandas from inferring a dtype for the result,
+            # which would e.g. turn datetimes into timestamps or integers next to missing values into floats
+            df[name] = pd.Series([mapping.get(value, value) for value in df[name].astype(object)],
+                                 index=df.index, dtype=object)
 
     return df.to_dict('records'), list(df.columns), list(labels)
 
