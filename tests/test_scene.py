@@ -167,7 +167,9 @@ def test_replace_scene(screen: Screen):
     screen.open('/')
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'sphere')
 
+    old_scene = scene
     screen.click('Replace scene')
+    screen.wait_for(lambda: scene is not old_scene)
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'box')
 
 
@@ -313,7 +315,7 @@ def test_no_cyclic_references(screen: Screen):
 
     screen.open('/')
     screen.click('Clear')
-    assert len(objects) == 0
+    screen.wait_for(lambda: len(objects) == 0)
 
 
 @pytest.mark.parametrize('control_type,constructor', [('map', 'MapControls'), ('trackball', 'TrackballControls')])

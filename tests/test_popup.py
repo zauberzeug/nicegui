@@ -30,6 +30,7 @@ def test_popup(screen: Screen):
 
     screen.click('Alice Smith')  # re-open: the input still shows the current value (regression test for #2149)
     screen.should_contain_input('Alice Smith')
+    screen.wait_for(lambda: popup.value)
 
     popup.close()  # close and re-open from the server
     with screen.implicitly_wait(0.1):  # otherwise find_all_by_tag would stall for the full implicit wait once the input is gone
