@@ -1,7 +1,7 @@
 import httpx2
 
 from nicegui import APIRouter, app, ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_prefix(screen: Screen):
@@ -92,3 +92,37 @@ def test_link_to_page_of_included_routers(screen: Screen):
     screen.click('Go')
     screen.should_contain('the subpage')
     assert screen.current_path == '/v2/outer/middle/inner/sub'
+
+
+async def test_router_page_does_not_remove_app_route(user: User):
+    @ui.page('/')
+    def home():
+        ui.label('Home')
+
+    admin = APIRouter()
+
+    @admin.page('/')
+    def admin_v1():
+        ui.label('Admin v1')
+
+    @admin.page('/')
+    def admin_v2():
+        ui.label('Admin v2')
+
+    app.include_router(admin, prefix='/admin')
+
+    await user.open('/')
+    await user.should_see('Home')
+
+    await user.open('/admin/')
+    await user.should_see('Admin v2')
+
+    @admin.page('/')
+    def admin_v3():
+        ui.label('Admin v3')
+
+    await user.open('/')
+    await user.should_see('Home')
+
+    await user.open('/admin/')
+    await user.should_see('Admin v3')

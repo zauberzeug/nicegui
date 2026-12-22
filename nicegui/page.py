@@ -117,7 +117,12 @@ class page:
         return self.markdown if self.markdown is not None else core.app.config.markdown
 
     def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
-        core.app.remove_route(self.path)  # make sure only the latest route definition is used
+        if self.api_router is core.app.router:
+            core.app.remove_route(self.path)  # make sure only the latest route definition is used
+        elif any(getattr(route, 'path', None) == self.path for route in self.api_router.routes):
+            self.api_router.routes[:] = [route for route in self.api_router.routes
+                                         if getattr(route, 'path', None) != self.path]
+            core.app._mark_routes_changed([self.api_router])  # pylint: disable=protected-access
 
         if 'include_in_schema' not in self.kwargs:
             self.kwargs['include_in_schema'] = core.app.config.endpoint_documentation in {'page', 'all'}
