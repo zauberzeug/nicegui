@@ -507,27 +507,24 @@ async def test_object_constructed_after_await_lands_in_own_scene(create_user: Ca
 
 
 async def test_object_in_group_lands_in_group(user: User):
-    results: list[bool] = []
-
     @ui.page('/')
     def page():
         with ui.scene() as scene:
             group = scene.group()
         with ui.scene():
             pass
-        with group:
-            box = ui.scene.box()
-        results.append(box.scene is scene and box.parent is group)
 
-        def add() -> None:
+        def add(source: str) -> None:
             with group:
                 box = ui.scene.box()
-            results.append(box.scene is scene and box.parent is group)
-        ui.button('Add', on_click=add)
+            ui.label(f'{source}: {"in group" if box.scene is scene and box.parent is group else "elsewhere"}')
+        add('page')
+        ui.button('Add', on_click=lambda: add('handler'))
 
     await user.open('/')
+    await user.should_see('page: in group')
     user.find('Add').click()
-    assert results == [True, True]
+    await user.should_see('handler: in group')
 
 
 def test_context_loss_recovery_restores_objects(screen: Screen):
