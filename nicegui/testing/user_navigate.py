@@ -25,6 +25,8 @@ class UserNavigate:
 
     def back(self) -> None:
         """Navigate back in the history."""
+        if len(self.user.back_history) < 2:
+            return
         current = self.user.back_history.pop()
         self.user.forward_history.append(current)
         target = self.user.back_history.pop()
