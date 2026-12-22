@@ -502,7 +502,7 @@ async def test_toggle_elements_on_click(user: User, kind: type) -> None:
     await user.should_see(f'Clicked: {kind is ui.dropdown_button}')
 
 
-@pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror])
+@pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror, ui.date_input, ui.time_input, ui.color_input])
 async def test_input(user: User, kind: type) -> None:
     @ui.page('/')
     def page():

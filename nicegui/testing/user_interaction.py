@@ -89,7 +89,8 @@ class UserInteraction(Generic[T]):
                 if isinstance(element, ui.number):
                     current = element._value_to_model_value(element.value) or ''  # pylint: disable=protected-access
                     element.value = float(current + text)
-                elif isinstance(element, (ui.input, ui.editor, ui.codemirror)):
+                elif isinstance(element, (ui.input, ui.editor, ui.codemirror,
+                                          ui.date_input, ui.time_input, ui.color_input)):
                     element.value = (element.value or '') + text
                 else:
                     raise TypeError(f'Element of type {type(element)} does not support typing')
