@@ -5,7 +5,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from nicegui import Client, Event, app, background_tasks, ui
+from nicegui import Client, Event, app, background_tasks, binding, ui
 from nicegui.testing import Screen, User
 
 
@@ -326,6 +326,71 @@ async def test_ui_on_exception_from_subscriber_when_emitted_outside_ui(user: Use
     app.timer(0.01, event.emit, once=True)  # no UI context, like a data model would emit
     await asyncio.sleep(0.1)
     assert len(seen) == 1 and 'boom' in str(seen[0]), "the subscriber's page should see the exception"
+    assert len(caplog.records) == 1 and 'boom' in caplog.records[0].message
+    caplog.records.pop(0)
+
+
+@pytest.mark.parametrize('is_async', [False, True], ids=['sync', 'async'])
+async def test_ui_on_exception_from_ui_handler_triggered_outside_ui(user: User, caplog: pytest.LogCaptureFixture,
+                                                                    is_async: bool):
+    seen: list[Exception] = []
+    inp: ui.input | None = None
+
+    @ui.page('/')
+    def page():
+        nonlocal inp
+        ui.on_exception(seen.append)
+
+        def raise_sync():
+            raise RuntimeError('boom')
+
+        async def raise_async():
+            raise RuntimeError('boom')
+
+        inp = ui.input(on_change=raise_async if is_async else raise_sync)
+
+    await user.open('/')
+    assert inp is not None
+    app.timer(0.01, lambda: inp.set_value('x'), once=True)
+    await asyncio.sleep(0.1)
+    assert len(seen) == 1 and 'boom' in str(seen[0])
+    assert len(caplog.records) == 1 and 'boom' in caplog.records[0].message
+    caplog.records.pop(0)
+
+
+async def test_ui_on_exception_routes_to_owning_client_on_shared_binding(create_user: Callable[[], User],
+                                                                         caplog: pytest.LogCaptureFixture):
+    class Model:
+        v = binding.BindableProperty()
+
+        def __init__(self) -> None:
+            self.v = 'initial'
+
+    model = Model()
+    a_exceptions: list[Exception] = []
+    b_exceptions: list[Exception] = []
+
+    @ui.page('/a')
+    def page_a():
+        ui.on_exception(a_exceptions.append)
+
+        def raise_error():
+            raise RuntimeError('boom')
+
+        ui.input(value='initial', on_change=raise_error).bind_value(model, 'v')
+
+    @ui.page('/b')
+    def page_b():
+        ui.on_exception(b_exceptions.append)
+        ui.button('update', on_click=lambda: setattr(model, 'v', 'new'))
+
+    await create_user().open('/a')
+    user_b = create_user()
+    await user_b.open('/b')
+    user_b.find('update').click()
+    await asyncio.sleep(0.1)
+    assert len(a_exceptions) == 1 and 'boom' in str(a_exceptions[0])
+    assert not b_exceptions
     assert len(caplog.records) == 1 and 'boom' in caplog.records[0].message
     caplog.records.pop(0)
 
