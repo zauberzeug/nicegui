@@ -481,6 +481,8 @@ class App(FastAPI):
     def reset(self) -> None:
         """Reset app to its initial state. (Useful for testing.)"""
         self.storage.clear()
+        self.storage._users.clear()  # pylint: disable=protected-access
+        self.storage._tabs.clear()  # pylint: disable=protected-access
         self._startup_handlers.clear()
         self._shutdown_handlers.clear()
         self._connect_handlers.clear()
