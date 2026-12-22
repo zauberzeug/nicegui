@@ -506,6 +506,44 @@ async def test_object_constructed_after_await_lands_in_own_scene(create_user: Ca
     assert results == [True]
 
 
+async def test_object_after_inner_scene_block_lands_in_outer_scene(user: User):
+    results: list[bool] = []
+
+    @ui.page('/')
+    def page():
+        with ui.scene() as outer:
+            with ui.scene():
+                pass
+            results.append(ui.scene.box().scene is outer)
+
+    await user.open('/')
+    assert results == [True]
+
+
+async def test_object_in_group_lands_in_group(user: User):
+    results: list[bool] = []
+
+    @ui.page('/')
+    def page():
+        with ui.scene() as scene:
+            group = scene.group()
+        with ui.scene():
+            pass
+        with group:
+            box = ui.scene.box()
+        results.append(box.scene is scene and box.parent is group)
+
+        def add() -> None:
+            with group:
+                box = ui.scene.box()
+            results.append(box.scene is scene and box.parent is group)
+        ui.button('Add', on_click=add)
+
+    await user.open('/')
+    user.find('Add').click()
+    assert results == [True, True]
+
+
 def test_context_loss_recovery_restores_objects(screen: Screen):
     scene: ui.scene
 
