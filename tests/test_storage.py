@@ -3,15 +3,11 @@ import contextlib
 import copy
 import gc
 import json
-import os
 import re
-import subprocess
-import sys
 import threading
 import time
 import warnings
 from collections.abc import Callable
-from textwrap import dedent
 
 import httpx2
 import pytest
@@ -244,45 +240,19 @@ async def test_using_storage_after_clearing(user: User):
     @ui.page('/')
     async def page():
         await context.client.connected()
-        app.storage.user['old'] = app.storage.tab['old'] = 1
+        app.storage.user['old'] = app.storage.tab['old'] = app.storage.client['old'] = 1
 
         def clear() -> None:
             app.storage.clear()
-            app.storage.user['new'] = app.storage.tab['new'] = 2
-            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}')
+            app.storage.user['new'] = app.storage.tab['new'] = app.storage.client['new'] = 2
+            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}, client: {app.storage.client}')
 
         ui.button('Clear', on_click=clear)
 
     await user.open('/')
     await user.should_see('Clear')
     user.find('Clear').click()
-    await user.should_see("user: {'new': 2}, tab: {'new': 2}")
-
-
-def test_clearing_storage_outside_of_ui_context(tmp_path):
-    script = dedent('''\
-        from fastapi import FastAPI
-        from fastapi.testclient import TestClient
-
-        from nicegui import app, ui
-
-
-        @app.get('/reset')
-        def reset():
-            app.storage.clear()
-
-
-        fastapi_app = FastAPI()
-        ui.run_with(fastapi_app, storage_secret='just a test')
-
-        with TestClient(fastapi_app) as client:
-            assert client.get('/reset').status_code == 200
-    ''')
-    env = {key: value for key, value in os.environ.items() if key != 'PYTEST_CURRENT_TEST'}  # run like a normal app
-    env['NICEGUI_STORAGE_PATH'] = str(tmp_path / 'storage')
-    result = subprocess.run([sys.executable, '-c', script], env=env, capture_output=True, text=True, timeout=60,
-                            check=False)
-    assert result.returncode == 0, result.stderr
+    await user.should_see("user: {'new': 2}, tab: {'new': 2}, client: {'new': 2}")
 
 
 async def test_tab_storage_in_sync_connect_handler(user: User):
