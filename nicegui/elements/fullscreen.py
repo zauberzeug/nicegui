@@ -1,7 +1,7 @@
 from typing import Any, Self
 
 from ..defaults import DEFAULT_PROP, resolve_defaults
-from ..events import Handler, ValueChangeEventArguments
+from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .mixins.value_element import ValueElement
 
 
@@ -27,6 +27,7 @@ class Fullscreen(ValueElement[bool], component='fullscreen.js'):
         :param require_escape_hold: whether the user needs to long-press the escape key to exit fullscreen mode
         :param on_value_change: callback which is invoked when the fullscreen state changes
         """
+        self._client_is_fullscreen = False  # what the client has last reported or been told
         super().__init__(value=False, on_value_change=on_value_change)
         self._props['require-escape-hold'] = require_escape_hold
 
@@ -58,6 +59,12 @@ class Fullscreen(ValueElement[bool], component='fullscreen.js'):
         self.value = not self.value
         return self
 
+    def _handle_client_change(self, e: GenericEventArguments) -> None:
+        self._client_is_fullscreen = e.args
+        super()._handle_client_change(e)
+
     def _handle_value_change(self, value: Any) -> None:
         super()._handle_value_change(value)
-        self.run_method('enter' if value else 'exit')
+        if self.value != self._client_is_fullscreen:  # not `value`: a change handler may have changed it again
+            self._client_is_fullscreen = self.value
+            self.run_method('enter' if self.value else 'exit')
