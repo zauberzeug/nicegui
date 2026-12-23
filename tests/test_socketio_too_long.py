@@ -20,6 +20,7 @@ def test_socketio_too_long(screen: Screen, transport: Literal['websocket', 'poll
     screen.type(Keys.TAB)
     for _ in range(5):
         screen.type('y')
+    screen.wait_for(lambda: len(screen.caplog.records) == 3)
 
     assert events == ['changed'] * 2, 'two more characters are ok'
     assert len([log for log in screen.selenium.get_log('browser') if 'Payload size' in log['message']]) == 3
