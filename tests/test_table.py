@@ -409,7 +409,8 @@ async def test_nested_polars_datatypes(user: User):
             'Binary_list': [[b'hello', None]],
             'Duration_list': [[timedelta(days=1)]],
             'Struct': [{'binary': b'world', 'duration': timedelta(days=2), 'count': 3}],
-        })
+            'Int128': [2**70],
+        }, schema_overrides={'Int128': pl.Int128})
         table = ui.table.from_polars(df)
 
     await user.open('/')
@@ -417,7 +418,23 @@ async def test_nested_polars_datatypes(user: User):
         'Binary_list': ['hello', None],
         'Duration_list': ['1 day, 0:00:00'],
         'Struct': {'binary': 'world', 'duration': '2 days, 0:00:00', 'count': 3},
+        'Int128': str(2**70),
     }]
+
+
+async def test_bytes_datatypes(user: User):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        table = ui.table.from_pandas(pd.DataFrame(
+            {'data': [b'abc', b'\xff', None], b'\xfe': [1, 2, 3]}))
+
+    await user.open('/')
+    assert table.rows[0] == {'data': 'abc', '\\xfe': 1}
+    assert table.rows[1] == {'data': '\\xff', '\\xfe': 2}
+    assert pd.isna(table.rows[2]['data']), 'missing values should stay missing'
 
 
 def test_table_computed_props(screen: Screen):
