@@ -40,7 +40,7 @@ jobs:
         run: uv sync --locked
       - name: ${{ matrix.python }} / ${{ matrix.scope }}
         if: matrix.scope == 'pytest'
-        run: uv run pytest
+        run: uv run pytest -n 4
       - name: ${{ matrix.python }} / examples/pytests
         if: matrix.scope == 'pytest'
         run: uv run --project ../.. pytest
