@@ -342,7 +342,7 @@ function renderRecursively(elements, id, propsContext) {
 function runJavascript(code, request_id) {
   new Promise((resolve) => resolve(eval(code)))
     .catch((reason) => {
-      if (reason instanceof SyntaxError) return eval(`(async() => {${code}})()`);
+      if (reason instanceof SyntaxError) return eval(`(async() => {${code}\n})()`); // newline ends a trailing comment
       else throw reason;
     })
     .then((result) => {
