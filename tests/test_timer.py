@@ -172,6 +172,7 @@ def test_app_timer(screen: Screen):
     screen.wait_for(lambda: counter.value > 0)
 
     screen.click('Deactivate')
+    screen.wait_for(lambda: not timer.active)
     value = counter.value
     screen.wait(0.5)
     assert counter.value == value, 'timer is not running anymore after deactivating it'
@@ -275,17 +276,18 @@ def test_no_leak_when_client_deleted(screen: Screen):
 
 @pytest.mark.parametrize('kwargs', [{}, {'once': True}, {'immediate': False}], ids=['repeating', 'once', 'delayed'])
 async def test_no_error_when_timer_is_deleted_while_waiting_for_connection(user: User, kwargs: dict):
-    containers: list[ui.column] = []
+    container: ui.column = None  # type: ignore[assignment]
 
     @ui.page('/')
     def page():
+        nonlocal container
         with ui.column() as container:
             ui.timer(0.2, lambda: None, **kwargs)
-        containers.append(container)
 
     await user.http_client.get('/')  # request the page without ever opening the websocket
     await asyncio.sleep(0)
-    containers.pop().delete()  # delete the timer and drop the last reference to its parent slot
+    container.delete()  # delete the timer
+    del container  # drop the last reference to the timer's parent slot
     Client.prune_instances(client_age_threshold=0)  # delete the client, waking up connected()
     gc.collect()
     await asyncio.sleep(0.3)

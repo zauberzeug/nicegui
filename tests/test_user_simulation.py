@@ -115,21 +115,36 @@ async def test_navigation(user: User) -> None:
     def page():
         ui.label('Main page')
         ui.button('go to other', on_click=lambda: ui.navigate.to('/other'))
+        ui.button('back', on_click=ui.navigate.back)
         ui.button('forward', on_click=ui.navigate.forward)
 
     @ui.page('/other')
     def other():
         ui.label('Other page')
+        ui.button('go to third', on_click=lambda: ui.navigate.to('/third'))
+        ui.button('back', on_click=ui.navigate.back)
+        ui.button('forward', on_click=ui.navigate.forward)
+
+    @ui.page('/third')
+    def third():
+        ui.label('Third page')
         ui.button('back', on_click=ui.navigate.back)
 
     await user.open('/')
     await user.should_see('Main page')
+    user.find('back').click()  # there is nothing to go back to
     user.find('go to other').click()
+    await user.should_see('Other page')
+    user.find('go to third').click()
+    await user.should_see('Third page')
+    user.find('back').click()
     await user.should_see('Other page')
     user.find('back').click()
     await user.should_see('Main page')
     user.find('forward').click()
     await user.should_see('Other page')
+    user.find('forward').click()
+    await user.should_see('Third page')
 
 
 async def test_multi_user_navigation(create_user: Callable[[], User]) -> None:
@@ -313,6 +328,82 @@ async def test_click_in_dropdown_button_closes_it_when_auto_close_is_set(user: U
     assert button.value is False
 
 
+@pytest.mark.parametrize('props', ['no-parent-event', 'target="#other"'])
+async def test_menu_parent_click_respects_anchor_props(user: User, props: str) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor'):
+            with ui.menu().props(props) as menu:
+                ui.label('Menu content')
+        ui.button('Open menu', on_click=menu.open)
+
+    await user.open('/')
+    user.find('Anchor').click()
+    await user.should_not_see('Menu content')
+    user.find('Open menu').click()
+    await user.should_see('Menu content')
+
+
+@pytest.mark.parametrize('method', ['open', 'toggle'])
+async def test_menu_toggles_on_parent_click_despite_click_handler(user: User, method: str) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor') as anchor:
+            with ui.menu() as menu:
+                ui.label('Menu content')
+        anchor.on_click(getattr(menu, method))
+
+    await user.open('/')
+    user.find('Anchor').click()
+    await user.should_see('Menu content')
+    user.find('Anchor').click()
+    await user.should_not_see('Menu content')
+
+
+async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
+    @ui.page('/')
+    def page():
+        with ui.dropdown_button('Dropdown'):
+            with ui.button():
+                ui.label('Anchor')
+                with ui.menu():
+                    with ui.menu_item('Menu content', auto_close=False):
+                        with ui.menu().props('auto-close'):
+                            ui.item('Submenu content')
+
+    await user.open('/')
+    user.find('Dropdown').click()
+    user.find('Anchor').click()
+    await user.should_see('Menu content')
+    await user.should_not_see('Submenu content')
+    user.find('Menu content').click()
+    await user.should_see('Submenu content')
+    user.find('Submenu content').click()  # "auto-close" closes the menus and the dropdown button around the submenu
+    await user.should_not_see('Anchor')
+    user.find('Dropdown').click()
+    await user.should_not_see('Menu content')
+
+
+@pytest.mark.parametrize('event', ['contextmenu', 'contextmenu.prevent'])
+@pytest.mark.parametrize('create_menu', [ui.context_menu, lambda: ui.menu().props('context-menu')])
+async def test_context_menu_opens_only_on_context_click(user: User, create_menu: Callable, event: str) -> None:
+    @ui.page('/')
+    def page():
+        with ui.card():
+            ui.label('Anchor')
+            with create_menu():
+                ui.menu_item('Menu content')
+
+    await user.open('/')
+    await user.should_not_see('Menu content')
+    user.find('Anchor').click()
+    await user.should_not_see('Menu content')
+    user.find('Anchor').trigger(event)
+    await user.should_see('Menu content')
+    user.find(ui.menu_item).click()
+    await user.should_not_see('Menu content')
+
+
 @pytest.mark.parametrize('stepper_props, step_props, expected_value', [
     ('', '', 'One'),  # QStepper has no header navigation by default
     ('header-nav', '', 'Two'),
@@ -334,6 +425,52 @@ async def test_clicking_a_step_header_selects_it(user: User,
     await user.open('/')
     user.find('Second').click()
     assert stepper.value == expected_value
+
+
+@pytest.mark.parametrize('container, item', [(ui.stepper, ui.step), (ui.carousel, ui.carousel_slide)])
+@pytest.mark.parametrize('infinite', [False, True])
+async def test_next_and_previous_skip_disabled_steps_and_slides(user: User,
+                                                                container: type, item: type, infinite: bool) -> None:
+    parent: ui.stepper | ui.carousel
+
+    @ui.page('/')
+    def page():
+        nonlocal parent
+        with container().props('infinite' if infinite else '') as parent:
+            with item('one'):
+                ui.label('Content one')
+                ui.button('Next', on_click=parent.next)
+                ui.button('Previous', on_click=parent.previous)
+            with item('two').disable():
+                ui.label('Content two')
+            with item('three'):
+                ui.label('Content three')
+                ui.button('Next', on_click=parent.next)
+                ui.button('Previous', on_click=parent.previous)
+
+    await user.open('/')
+    await user.should_see('Content one')
+    await user.should_not_see('Content three')
+    user.find('Next').click()
+    await user.should_see('Content three')
+    await user.should_not_see('Content one')
+    await user.should_not_see('Content two')
+    user.find('Next').click()
+    if infinite:
+        await user.should_see('Content one')
+    else:
+        await user.should_see('Content three')
+    user.find('Previous').click()
+    if infinite:
+        await user.should_see('Content three')
+    else:
+        await user.should_see('Content one')
+    parent.value = 'unknown'
+    parent.previous()
+    await user.should_not_see('Content one')
+    await user.should_not_see('Content three')
+    parent.next()
+    await user.should_see('Content one')
 
 
 async def test_expansion_group_closes_the_other_expansions(user: User) -> None:
@@ -380,7 +517,7 @@ async def test_toggle_elements_on_click(user: User, kind: type) -> None:
     await user.should_see(f'Clicked: {kind is ui.dropdown_button}')
 
 
-@pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror])
+@pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror, ui.date_input, ui.time_input, ui.color_input])
 async def test_input(user: User, kind: type) -> None:
     @ui.page('/')
     def page():

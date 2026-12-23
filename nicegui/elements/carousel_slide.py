@@ -21,3 +21,7 @@ class CarouselSlide(DisableableElement, default_classes='nicegui-carousel-slide'
         self._props['name'] = name
         if self.carousel.value is None:
             self.carousel.value = name
+
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        shown = self.carousel.props.get('model-value') == self._props['name']
+        return shown and self.enabled and super()._is_visible_for_filter(slot)

@@ -7,6 +7,7 @@ from nicegui import ui
 from nicegui.testing import Screen
 
 
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of two quick entries
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle'])
 def test_add_new_values(screen: Screen, new_value_mode: Literal['add', 'add-unique', 'toggle']):
     @ui.page('/')
@@ -17,19 +18,26 @@ def test_add_new_values(screen: Screen, new_value_mode: Literal['add', 'add-uniq
     screen.open('/')
     screen.should_contain('value = []')
 
-    screen.find_by_tag('input').send_keys('x' + Keys.ENTER)
-    screen.wait(0.5)
+    for value in ['x', 'y', 'z', 'y']:
+        screen.find_by_tag('input').send_keys(value + Keys.ENTER)
 
-    for _ in range(2):
-        screen.find_by_tag('input').send_keys('y' + Keys.ENTER)
-        screen.wait(0.5)
+    expected = {'add': ['x', 'y', 'z', 'y'], 'add-unique': ['x', 'y', 'z'], 'toggle': ['x', 'z']}[new_value_mode]
+    screen.should_contain(f'value = {expected}')
+    assert len(screen.find_all_by_class('q-chip')) == len(expected)
 
-    if new_value_mode == 'add':
-        screen.should_contain("value = ['x', 'y', 'y']")
-    elif new_value_mode == 'add-unique':
-        screen.should_contain("value = ['x', 'y']")
-    elif new_value_mode == 'toggle':
-        screen.should_contain("value = ['x']")
+
+def test_changing_value_in_change_handler(screen: Screen):
+    @ui.page('/')
+    def page():
+        def split_values() -> None:
+            chips.value = [word for part in chips.value for word in part.split(',')]
+
+        chips = ui.input_chips(on_change=split_values)
+
+    screen.open('/')
+    screen.find_by_tag('input').send_keys('x,y' + Keys.ENTER)
+    screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 2)
+    screen.should_not_contain('x,y')
 
 
 @pytest.mark.parametrize('auto_validation', [True, False])

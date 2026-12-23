@@ -236,22 +236,23 @@ def test_tab_storage_is_auto_removed(screen: Screen, monkeypatch: pytest.MonkeyP
     screen.should_contain('1')
 
 
-def test_clear_tab_storage(screen: Screen):
+async def test_using_storage_after_clearing(user: User):
     @ui.page('/')
     async def page():
         await context.client.connected()
-        app.storage.tab['test'] = '123'
-        ui.button('clear', on_click=app.storage.clear)
+        app.storage.user['old'] = app.storage.tab['old'] = 1
 
-    screen.open('/')
-    screen.should_contain('clear')
+        def clear() -> None:
+            app.storage.clear()
+            app.storage.user['new'] = app.storage.tab['new'] = 2
+            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}')
 
-    tab_storages = app.storage._tabs  # pylint: disable=protected-access
-    assert len(tab_storages) == 1
-    assert next(iter(tab_storages.values())) == {'test': '123'}
+        ui.button('Clear', on_click=clear)
 
-    screen.click('clear')
-    screen.wait_for(lambda: not tab_storages)
+    await user.open('/')
+    await user.should_see('Clear')
+    user.find('Clear').click()
+    await user.should_see("user: {'new': 2}, tab: {'new': 2}")
 
 
 async def test_tab_storage_in_sync_connect_handler(user: User):
@@ -553,9 +554,9 @@ async def test_cancelled_backup_does_not_leak_a_file_handle(user: User, tmp_path
     cancelled = 0
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        # cancel while the write is in flight, a few dozen microseconds after the task starts;
-        # the spread keeps this reliable on slower machines too
-        for i, delay in enumerate([0.00002, 0.00005, 0.0001, 0.0002]):
+        # cancel while the write is in flight: after a delay of 0 the task is always still awaiting it;
+        # the other delays also try a few dozen microseconds later, which a slower machine may miss
+        for i, delay in enumerate([0, 0.00002, 0.00005, 0.0001, 0.0002]):
             for j in range(10):
                 d = FilePersistentDict(tmp_path / f'storage-{i}-{j}.json', encoding='utf-8')
                 d['key'] = 'value'  # schedules the async backup task

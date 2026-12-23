@@ -48,13 +48,13 @@ def test_with_tab_objects(screen: Screen):
 
     screen.click('One')
     screen.should_contain('First tab')
-    assert tab_events == ['Two', 'One']
-    assert tab_panel_events == ['One']
+    screen.wait_for(lambda: tab_events == ['Two', 'One'])
+    screen.wait_for(lambda: tab_panel_events == ['One'])
 
     screen.click('Switch to Two')
     screen.should_contain('Second tab')
-    assert tab_events == ['Two', 'One', 'Two']
-    assert tab_panel_events == ['One', 'Two']
+    screen.wait_for(lambda: tab_events == ['Two', 'One', 'Two'])
+    screen.wait_for(lambda: tab_panel_events == ['One', 'Two'])
 
 
 def test_updating_offscreen_elements_with_update_method(screen: Screen):

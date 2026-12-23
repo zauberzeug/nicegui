@@ -952,6 +952,29 @@ async def test_string_annotations(user: User):
     await user.should_see('tag:x')
 
 
+async def test_refreshable_as_page_builder(user: User):
+    class Shop:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        @ui.refreshable_method
+        def item(self, item_id: int) -> None:
+            ui.label(f'{self.name} {item_id!r}')
+
+    @ui.refreshable
+    def item(item_id: int) -> None:
+        ui.label(f'function {item_id!r}')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/function/{item_id}': item, '/a/{item_id}': Shop('A').item, '/b/{item_id}': Shop('B').item})
+
+    for path, text in {'/function/1': 'function 1', '/a/2': 'A 2', '/b/3': 'B 3'}.items():
+        await user.open(path)
+        await user.should_see(text)
+
+
 @pytest.mark.parametrize('open_with', ['url', 'link', 'navigate_to', 'prefixed_url'])
 @pytest.mark.parametrize('path, name, query', [
     ('/user/John%20Doe', 'John Doe', ''),
@@ -998,7 +1021,7 @@ def test_sub_pages_with_url_fragments(screen: Screen):
     def main():
         calls['main'] += 1
         ui.label('Main page')
-        ui.link('Go to bottom', '/page#bottom')
+        ui.link('Go to bottom', '/page#the%20bottom')
         # extend content of main page so we can verify that scroll positions are reset when doing cross-page navigation
         for i in range(100):
             ui.label(f'Line {i}')
@@ -1007,10 +1030,10 @@ def test_sub_pages_with_url_fragments(screen: Screen):
         calls['targets'] += 1
         ui.link_target('top')
         ui.label('Top target content')
-        ui.link('Go to bottom', '/page#bottom')
+        ui.link('Go to bottom', '/page#the%20bottom')
         for i in range(100):
             ui.label(f'Line {i}')
-        ui.link_target('bottom')
+        ui.link_target('the bottom')
         ui.label('Bottom target content')
         ui.link('Go to top', '/page#top')
         ui.link('Back to main', '/')
@@ -1024,9 +1047,9 @@ def test_sub_pages_with_url_fragments(screen: Screen):
         return scroll_y() == y_before  # clicking while a smooth scroll is still moving the page would miss its target
 
     # Test 1: Direct navigation with fragment should work
-    screen.open('/page#bottom')
+    screen.open('/page#the%20bottom')
     screen.should_contain('Bottom target content')
-    assert screen.current_path == '/page#bottom'
+    assert screen.current_path == '/page#the%20bottom'
     screen.wait_for(lambda: scroll_y() > 500)
     screen.wait_for(scroll_has_settled)
     scroll_y_bottom = scroll_y()
@@ -1052,7 +1075,7 @@ def test_sub_pages_with_url_fragments(screen: Screen):
     # Test 4: Cross-page fragment navigation
     screen.click('Go to bottom')
     screen.should_contain('Bottom target content')
-    assert screen.current_path == '/page#bottom'
+    assert screen.current_path == '/page#the%20bottom'
     screen.wait_for(lambda: scroll_y() > 0)
     screen.wait_for(scroll_has_settled)
     assert calls == {'index': 1, 'main': 1, 'targets': 2}
@@ -1527,6 +1550,26 @@ def test_navigate_from_sub_pages_to_page_with_query_or_fragment(screen: Screen, 
     screen.click('Go to other page')
     screen.should_contain('Other')
     assert screen.current_path == f'/other{suffix}'
+
+
+@pytest.mark.parametrize('route, path', [
+    ('/my page', '/my%20page'),
+    ('/über', '/%C3%BCber'),
+    ('/über/', '/%C3%BCber'),
+])
+async def test_navigate_from_sub_pages_to_page_with_percent_encoded_path(user: User, route: str, path: str):
+    @ui.page(route)
+    def other_page():
+        ui.label('Other')
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index')})
+        ui.link('Go to other page', path)
+
+    await user.open('/')
+    user.find('Go to other page').click()
+    await user.should_see('Other')
 
 
 def test_remaining_path_for_wildcard_routing(screen: Screen):

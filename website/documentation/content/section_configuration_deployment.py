@@ -313,7 +313,27 @@ doc.text('', '''
 
     You may also have a look at [our demo for using a custom FastAPI app](https://github.com/zauberzeug/nicegui/tree/main/examples/fastapi).
     This will allow you to do very flexible deployments as described in the [FastAPI documentation](https://fastapi.tiangolo.com/deployment/).
-    Note that there are additional steps required to allow multiple workers.
+''')
+
+
+doc.text('Running multiple instances', '''
+    NiceGUI runs in a single process and does not support multiple Uvicorn or Gunicorn workers.
+    Thanks to async/await, this is sufficient for most apps.
+    If you need more computing power, you can run multiple instances of your app behind a load balancer:
+
+    - The load balancer needs to support sticky sessions,
+        because a browser has to stay connected to the instance that created the page.
+        [Traefik](https://doc.traefik.io/traefik/), [NGINX](https://nginx.org/) and [HAProxy](https://www.haproxy.org/) can do this.
+    - Global variables are not shared between instances.
+        Use [Redis storage](/documentation/storage#redis_storage) or a database instead.
+
+    Our [Redis storage example](https://github.com/zauberzeug/nicegui/tree/main/examples/redis_storage)
+    contains a complete setup with Traefik and two instances.
+
+    The same applies to cloud platforms that start instances automatically.
+    On Google Cloud Run, for example, use `--session-affinity` to enable sticky sessions
+    and `--no-cpu-throttling` to keep the app running between requests.
+    If you don't share data between instances, set `--max-instances=1`.
 ''')
 
 doc.text('Package for Installation', '''

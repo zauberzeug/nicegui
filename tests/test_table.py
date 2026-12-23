@@ -1,7 +1,9 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
@@ -349,6 +351,54 @@ def test_problematic_datatypes(screen: Screen, df_type: str):
         screen.should_contain('hällo')
 
 
+async def test_categorical_datatypes(user: User):
+    table: ui.table
+
+    class CustomValue:
+        def __str__(self) -> str:
+            return 'custom'
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        df = pd.DataFrame({
+            'Interval_col': pd.cut([5, 30, 500], bins=[0, 18, 65]),
+            'Datetime_col': pd.Categorical([datetime(2020, 1, 1), datetime(2020, 1, 2), None]),
+            'String_col': pd.Categorical(['a', 'b', None]),
+            'Mixed_col': pd.Categorical([1, 'a', None]),
+            'Mixed_interval_col': pd.Categorical([pd.Interval(0, 18), 'unknown', None]),
+            'Mixed_timedelta_col': pd.Categorical([timedelta(days=1, hours=2), 'later', None]),
+            'Mixed_custom_col': pd.Categorical([CustomValue(), 'other', None]),
+            'Mixed_complex_col': pd.Categorical([np.complex64(1 + 2j), 'real', None]),
+            'Mixed_path_col': pd.Categorical([Path('a'), 'b', None]),
+            'Merged_interval_col': pd.Categorical([pd.Interval(0, 18), '(0, 18]', None]),
+            'Overlapping_interval_col': pd.Categorical([pd.Interval(0, 18), pd.Interval(10, 65), None],
+                                                       categories=pd.Index([pd.Interval(0, 18), pd.Interval(10, 65)],
+                                                                           dtype=object)),
+            'Mixed_bytes_col': pd.Categorical([b'\xff', 'text', None]),
+            'Unused_interval_col': pd.Categorical([datetime(2020, 1, 1, 12), datetime(2020, 1, 2, 12), None],
+                                                  categories=pd.Index([datetime(2020, 1, 1, 12),
+                                                                       datetime(2020, 1, 2, 12),
+                                                                       pd.Interval(0, 18)], dtype=object)),
+        })
+        table = ui.table.from_pandas(df)
+
+    await user.open('/')
+    assert table.rows[:2] == [
+        {'Interval_col': '(0, 18]', 'Datetime_col': '2020-01-01', 'String_col': 'a', 'Mixed_col': 1,
+         'Mixed_interval_col': '(0, 18]', 'Mixed_timedelta_col': '1 day, 2:00:00', 'Mixed_custom_col': 'custom',
+         'Mixed_complex_col': '(1+2j)', 'Mixed_path_col': 'a', 'Merged_interval_col': '(0, 18]',
+         'Overlapping_interval_col': '(0, 18]', 'Mixed_bytes_col': '\\xff',
+         'Unused_interval_col': datetime(2020, 1, 1, 12)},
+        {'Interval_col': '(18, 65]', 'Datetime_col': '2020-01-02', 'String_col': 'b', 'Mixed_col': 'a',
+         'Mixed_interval_col': 'unknown', 'Mixed_timedelta_col': 'later', 'Mixed_custom_col': 'other',
+         'Mixed_complex_col': 'real', 'Mixed_path_col': 'b', 'Merged_interval_col': '(0, 18]',
+         'Overlapping_interval_col': '(10, 65]', 'Mixed_bytes_col': 'text',
+         'Unused_interval_col': datetime(2020, 1, 2, 12)},
+    ]
+    assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
+
+
 def test_table_computed_props(screen: Screen):
     all_rows = rows()
     filtered_rows = [row for row in all_rows if 'e' in row['name']]
@@ -575,14 +625,14 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
 ], ids=['repeated_column', 'multilevel_index', 'unnamed_level', 'repeated_level', 'missing_column_label',
         'forbidden_duplicates'])
 async def test_pandas_with_index_name(user: User, df: pd.DataFrame, expected_rows: list[dict]):
-    tables: list[ui.table] = []
+    table: ui.table
 
     @ui.page('/')
     def page():
-        tables.append(ui.table.from_pandas(df))
+        nonlocal table
+        table = ui.table.from_pandas(df)
 
     await user.open('/')
-    table, = tables
     assert table.rows == expected_rows
     assert [column['field'] for column in table.columns] == list(expected_rows[0])
 

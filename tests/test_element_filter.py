@@ -307,6 +307,120 @@ async def test_find_only_visible(user: User):
     await user.open('/')
 
 
+@pytest.mark.parametrize('kind', [ui.menu, ui.popup, ui.color_picker])
+async def test_openable_content_visibility(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with ui.button('Anchor'):
+            with kind() as panel:
+                ui.label('Panel content')
+                ui.button('Close panel', on_click=panel.close)
+        ui.button('Open panel', on_click=panel.open)
+
+    await user.open('/')
+    await user.should_not_see('Panel content')
+    await user.should_see('Anchor')
+    user.find('Open panel' if kind is ui.color_picker else 'Anchor').click()
+    await user.should_see('Panel content')
+    user.find(kind).click()  # a click on the panel itself does not reach its parent
+    await user.should_see('Panel content')
+    user.find('Close panel').click()
+    await user.should_not_see('Panel content')
+    await user.should_see('Anchor')
+
+
+@pytest.mark.parametrize('kind', [ui.expansion, ui.dropdown_button, ui.fab])
+async def test_closed_body_preserves_visible_controls(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with kind(icon='settings').mark('panel') as panel:
+            with ui.row():
+                ui.label('Panel content')
+            with ui.menu():
+                ui.label('Menu content')
+        if kind is ui.expansion:
+            with panel.add_slot('header'):
+                ui.label('Custom panel header')
+
+    await user.open('/')
+    await user.should_see(marker='panel')
+    await user.should_not_see('Panel content')
+    if kind is ui.expansion:
+        await user.should_see('Custom panel header')
+    user.find(marker='panel').click()
+    await user.should_see('Panel content')
+    await user.should_not_see('Menu content')  # a click on the header does not reach a menu in the content
+    user.find(marker='panel').click()
+    await user.should_not_see('Panel content')
+
+
+@pytest.mark.parametrize('kind', [ui.left_drawer, ui.right_drawer, ui.header, ui.footer])
+async def test_hidden_layout_visibility(user: User, kind: type) -> None:
+    @ui.page('/')
+    def page():
+        with kind(value=False).mark('panel') as panel:
+            ui.label('Panel content')
+        ui.button('Show panel', on_click=panel.show)
+
+    await user.open('/')
+    await user.should_not_see(marker='panel')
+    await user.should_not_see('Panel content')
+    user.find('Show panel').click()
+    await user.should_see(marker='panel')
+    await user.should_see('Panel content')
+
+
+async def test_inactive_tabs_carousel_and_stepper_hide_their_content(user: User) -> None:
+    panel_b: ui.tab_panel
+    slide_one: ui.carousel_slide
+    step_one: ui.step
+
+    @ui.page('/')
+    def page():
+        nonlocal panel_b, slide_one, step_one
+        with ui.tabs() as tabs:
+            ui.tab('A')
+            ui.tab('B')
+        with ui.tab_panels(tabs, value='A'):
+            with ui.tab_panel('A'):
+                ui.label('Panel A')
+            with ui.tab_panel('B').mark('panel-b') as panel_b:
+                ui.label('Panel B')
+        with ui.carousel(value='first'):
+            with ui.carousel_slide('first') as slide_one:
+                ui.label('Slide one')
+            with ui.carousel_slide('second').mark('slide-two'):
+                ui.label('Slide two')
+        with ui.stepper(value='one'):
+            with ui.step('one') as step_one:
+                ui.label('Step one')
+            with ui.step('two').mark('step-two'):
+                ui.label('Step two')
+
+    await user.open('/')
+    await user.should_see('A')
+    await user.should_see('B')
+    await user.should_see('Panel A')
+    await user.should_not_see('Panel B')
+    await user.should_not_see(marker='panel-b')
+    await user.should_see('Slide one')
+    await user.should_not_see('Slide two')
+    await user.should_not_see(marker='slide-two')
+    await user.should_see('Step one')
+    await user.should_not_see('Step two')
+    await user.should_see(marker='step-two')  # the header of an inactive step remains visible
+    user.find('B').click()
+    await user.should_see('Panel B')
+    await user.should_see(marker='panel-b')
+    await user.should_not_see('Panel A')
+    panel_b.disable()
+    slide_one.disable()
+    step_one.disable()
+    await user.should_not_see('Panel B')  # a disabled panel is not rendered, even if it is the active one
+    await user.should_not_see('Slide one')
+    await user.should_see('Step one')  # unlike a panel or slide, a disabled step still renders its content
+
+
 async def test_setting_classes(user: User):
     @ui.page('/')
     def page():

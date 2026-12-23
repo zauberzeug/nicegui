@@ -25,6 +25,8 @@ class UserNavigate:
 
     def back(self) -> None:
         """Navigate back in the history."""
+        if len(self.user.back_history) < 2:
+            return
         current = self.user.back_history.pop()
         self.user.forward_history.append(current)
         target = self.user.back_history.pop()
@@ -34,8 +36,7 @@ class UserNavigate:
         """Navigate forward in the history."""
         if not self.user.forward_history:
             return
-        target = self.user.forward_history[0]
-        del self.user.forward_history[0]
+        target = self.user.forward_history.pop()
         background_tasks.create(self._open(target, clear_forward_history=False), name=f'navigate forward to {target}')
 
     def reload(self) -> None:

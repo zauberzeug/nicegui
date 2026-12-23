@@ -69,6 +69,7 @@ class ElementFilter(Generic[T]):
         :param content: filter for elements which contain ``content`` in one of their content attributes like ``.text``, ``.value``, ``.source``, ...; can be a single string or a list of strings which all must match
         :param local_scope: if ``True``, only elements within the current scope are returned; by default the whole page is searched (this default behavior can be changed with ``ElementFilter.DEFAULT_LOCAL_SCOPE = True``)
         :param only_visible: if ``True``, filter out elements that are not visible or whose ancestors are not visible
+            (*since version 4.3.0*: also filters out closed dialogs and menus, the content of closed expansions, etc.)
         """
         if local_scope is None:
             local_scope = self.DEFAULT_LOCAL_SCOPE
@@ -112,9 +113,9 @@ class ElementFilter(Generic[T]):
                 if any(needle in str(haystack) for haystack in element_contents for needle in self._exclude_content):
                     continue
 
-            ancestors = set(element.ancestors())
-            if self._only_visible and not all(e.visible for e in (element, *ancestors)):
+            if self._only_visible and not self._is_visible(element):
                 continue
+            ancestors = set(element.ancestors())
             if self._within_instances and not ancestors.issuperset(self._within_instances):
                 continue
             if self._not_within_instances and not ancestors.isdisjoint(self._not_within_instances):
@@ -130,6 +131,16 @@ class ElementFilter(Generic[T]):
                 continue
 
             yield element  # type: ignore[misc]
+
+    @staticmethod
+    def _is_visible(element: Element) -> bool:
+        slot_name: str | None = None
+        while element._is_visible_for_filter(slot_name):  # pylint: disable=protected-access
+            slot = element.parent_slot
+            if slot is None:
+                return True
+            element, slot_name = slot.parent, slot.name
+        return False
 
     def within(self, *,
                kind: type[Element] | None = None,
