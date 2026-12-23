@@ -1,12 +1,16 @@
+import copy
 from typing import Any
 
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
-from ..events import Handler, ValueChangeEventArguments
+from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
 
 
 class Date(ValueElement[Any], DisableableElement):
+    # with the `multiple` prop, QDate derives the new selection from the current one, so it must not wait
+    # for the server's echo before showing the next change (see #6592 and #6651 for the same race)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,
@@ -33,3 +37,13 @@ class Date(ValueElement[Any], DisableableElement):
         """
         super().__init__(tag='q-date', value=value, on_value_change=on_change)
         self._props['mask'] = mask
+
+    def _handle_client_change(self, e: GenericEventArguments) -> None:
+        client_value = copy.deepcopy(e.args)  # a copy, because a change handler might edit the selection in place
+        try:
+            super()._handle_client_change(e)
+        finally:  # even if e.g. a validation function raises, the client must not keep a value that was replaced
+            if not self.is_deleted:  # a change handler might have deleted the element
+                self._client_value = client_value
+                if self._props[self.VALUE_PROP] != client_value:
+                    self.update()  # a change handler replaced the value the client sent
