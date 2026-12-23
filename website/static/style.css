@@ -1,0 +1,117 @@
+/* ========== Base ========== */
+html {
+  background: #fafbfc !important;
+  scroll-behavior: smooth;
+  max-width: 100%;
+  overflow-x: hidden;
+  --q-dark-page: #222;
+}
+html:has(.body--dark) {
+  background: #0f1117 !important;
+}
+body {
+  background: #fafbfc !important;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    sans-serif !important;
+  color: #1a1d26;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+body.body--dark {
+  background: #0f1117 !important;
+  color: #edeff3;
+}
+
+/* ========== Typography ========== */
+.browser-window {
+  font-family:
+    Roboto,
+    -apple-system,
+    "Helvetica Neue",
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+.code-window code {
+  font-family:
+    "Fira Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* ========== Links ========== */
+a:link:not(.browser-window *),
+a:visited:not(.browser-window *) {
+  color: inherit !important;
+  text-decoration: none;
+}
+a:hover:not(.browser-window *),
+a:active:not(.browser-window *) {
+  opacity: 0.85;
+}
+.nicegui-markdown a:any-link:not(.browser-window *),
+.nicegui-markdown a:any-link:not(.browser-window *) * {
+  color: #5898d4 !important;
+}
+.nicegui-markdown a:hover:not(.browser-window *) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* ========== Documentation tables ========== */
+.rst-param-tables table {
+  text-align: left;
+  table-layout: auto;
+}
+.rst-param-tables table th,
+.rst-param-tables table td {
+  border-width: 0;
+  padding: 0;
+}
+.rst-param-tables table th {
+  padding-right: 1em;
+}
+
+/* ========== Mascot blink animation ========== */
+.hero-mascot .svg_eye {
+  transform-origin: center 38px;
+  animation: blink 5s ease-in-out infinite;
+}
+@keyframes blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.05);
+  }
+}
+
+/* ========== Scroll Reveal ========== */
+@media not print {
+  .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 0.5s ease-out,
+      transform 0.5s ease-out;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========== Reduced Motion ========== */
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+  * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

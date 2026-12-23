@@ -1,0 +1,50 @@
+app = "nicegui"
+primary_region = "lhr"
+kill_signal = "SIGTERM"
+kill_timeout = "5s"
+swap_size_mb = 2048
+
+[build]
+  dockerfile = "fly.dockerfile"
+
+[deploy]
+  strategy = "canary"
+
+[processes]
+  app = ""
+
+[[services]]
+  protocol = "tcp"
+  internal_port = 8080
+  processes = ["app"]
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [services.concurrency]
+    type = "requests"
+    hard_limit = 400
+    soft_limit = 70
+
+  [[services.tcp_checks]]
+    interval = "10s"
+    timeout = "5s"
+    grace_period = "30s"
+
+  [[services.http_checks]]
+    interval = "20s"
+    timeout = "10s"
+    grace_period = "1m0s"
+    method = "get"
+    path = "/status"
+    protocol = "http"
+    tls_skip_verify = false

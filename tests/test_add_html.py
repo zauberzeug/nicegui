@@ -1,0 +1,69 @@
+import asyncio
+
+import pytest
+
+from nicegui import ui
+from nicegui.testing import Screen
+
+
+def test_add_head_html(screen: Screen) -> None:
+    @ui.page('/')
+    def page():
+        ui.add_head_html(r'<style>.my-label {background: rgb(0, 0, 255)}</style>')
+        ui.label('Label').classes('my-label')
+        ui.button('Green', on_click=lambda: ui.add_head_html(r'<style>.my-label {background: rgb(0, 255, 0)}</style>'))
+
+    screen.open('/')
+    assert screen.find('Label').value_of_css_property('background-color') == 'rgba(0, 0, 255, 1)'
+
+    screen.click('Green')
+    screen.wait_for(lambda: screen.find('Label').value_of_css_property('background-color') == 'rgba(0, 255, 0, 1)')
+
+
+@pytest.mark.parametrize('shared', [False, True])
+@pytest.mark.parametrize('delayed', [False, True])
+def test_css(screen: Screen, shared: bool, delayed: bool):
+    @ui.page('/')
+    async def page():
+        if delayed:
+            await ui.context.client.connected()
+        ui.add_css('''
+            .red {
+                color: red;
+            }
+        ''', shared=shared)
+        ui.label('This is red with CSS.').classes('red')
+
+    screen.open('/')
+    label = screen.find('This is red with CSS.')
+    screen.wait_for(lambda: label.value_of_css_property('color') == 'rgba(255, 0, 0, 1)')
+
+
+def test_add_body_html_and_css_after_await_in_async_sub_page(screen: Screen):
+    async def sub():
+        ui.add_body_html('<div>early body html</div>')
+        await asyncio.sleep(0)  # resumes after the response is built, before the socket connects
+        ui.add_css('.late { color: rgb(255, 0, 0); }')
+        ui.label('late label').classes('late')
+        ui.add_body_html('<div>late body html</div>')
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': sub})
+
+    screen.open('/')
+    screen.should_contain('late body html')  # enqueued last, so the CSS has been applied once this arrives
+    assert len(screen.find_all('early body html')) == 1, 'build-time HTML should not be injected a second time via JS'
+    assert len(screen.find_all('late body html')) == 1, 'late HTML should be injected exactly once'
+    assert screen.find('late label').value_of_css_property('color') == 'rgba(255, 0, 0, 1)'
+
+
+def test_add_css_with_script(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.add_css("</style></script><script>document.write('XSS');</script>")
+        ui.label('Hello, World!')
+
+    screen.open('/')
+    screen.should_contain('Hello, World!')
+    screen.should_not_contain('XSS')
