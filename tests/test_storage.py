@@ -240,19 +240,19 @@ async def test_using_storage_after_clearing(user: User):
     @ui.page('/')
     async def page():
         await context.client.connected()
-        app.storage.user['old'] = app.storage.tab['old'] = 1
+        app.storage.user['old'] = app.storage.tab['old'] = app.storage.client['old'] = 1
 
         def clear() -> None:
             app.storage.clear()
-            app.storage.user['new'] = app.storage.tab['new'] = 2
-            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}')
+            app.storage.user['new'] = app.storage.tab['new'] = app.storage.client['new'] = 2
+            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}, client: {app.storage.client}')
 
         ui.button('Clear', on_click=clear)
 
     await user.open('/')
     await user.should_see('Clear')
     user.find('Clear').click()
-    await user.should_see("user: {'new': 2}, tab: {'new': 2}")
+    await user.should_see("user: {'new': 2}, tab: {'new': 2}, client: {'new': 2}")
 
 
 async def test_tab_storage_in_sync_connect_handler(user: User):

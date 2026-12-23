@@ -519,7 +519,7 @@ class App(FastAPI):
 
         :param path: string to filter clients by (or ``None`` to get all clients, *added in version 3.9.0*)
         """
-        for client in Client.instances.values():
+        for client in list(Client.instances.values()):  # a snapshot, because clients may come and go while iterating
             if path is None or client.page.path == path:
                 yield client
 
