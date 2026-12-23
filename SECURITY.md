@@ -42,6 +42,11 @@ what the framework guarantees and what the application must do — while this li
   The margins do shrink as more IDs are issued, but realistic deployments stay far below either bound:
   at a billion IDs the collision probability is around 10^-19, and a blind guess against a million live sessions succeeds with probability around 10^-31.
   Assuming such an ID can simply be guessed is not a finding — a leak path, predictable generation, or a route that treats a public ID as authority **is**.
+- **Browser-side limits of `ui.upload`** (`max_file_size`, `max_total_size`, `max_files`, `multiple`).
+  These restrict the file selection in the browser and are not enforced on the server.
+  A client can always send more requests or reload the page, so they are no protection against a malicious client.
+  Validating uploads in the event handler and limiting request sizes and rates in front of the application
+  is the application's responsibility, as the [security documentation](https://nicegui.io/documentation/section_security) explains.
 - **Code in `examples/` and `website/`.**
   Neither the examples nor the website with its documentation demos are part of the `nicegui` package.
   They demonstrate one mechanism in the smallest runnable form and may intentionally omit hardening,

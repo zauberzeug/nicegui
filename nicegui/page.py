@@ -117,7 +117,17 @@ class page:
         return self.markdown if self.markdown is not None else core.app.config.markdown
 
     def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
-        core.app.remove_route(self.path)  # make sure only the latest route definition is used
+        # make sure only the latest route definition is used, but keep routes for other HTTP methods on the same path
+        if self.api_router is core.app.router:
+            core.app.remove_route(self.path, methods={'GET'})
+        else:
+            # the router may be included with another prefix later, so its page must not remove routes of the app
+            path = self.api_router.prefix + self._path
+            self.api_router.routes[:] = [
+                route for route in self.api_router.routes
+                if getattr(route, 'path', None) != path
+                or ((methods := getattr(route, 'methods', ())) is not None and 'GET' not in methods)  # None: all methods
+            ]
 
         if 'include_in_schema' not in self.kwargs:
             self.kwargs['include_in_schema'] = core.app.config.endpoint_documentation in {'page', 'all'}
