@@ -107,6 +107,9 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     def is_safe_dtype(dtype) -> bool:
         # these dtypes only produce values the JSON serializer always accepts,
         # so ordinary tables do not pay for checking every value
+        if isinstance(dtype, pd.CategoricalDtype):
+            categories = list(dtype.categories)
+            return _to_serializable(categories) is categories  # checks every category once instead of every value
         return isinstance(dtype, pd.StringDtype) or (isinstance(dtype, np.dtype) and dtype.kind in 'iufb')
 
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
@@ -148,7 +151,8 @@ def polars_to_records(df: 'pl.DataFrame') -> tuple[list[dict], list[str]]:
     # these dtypes only produce values the JSON serializer always accepts,
     # so ordinary tables do not pay for checking every value
     safe_dtypes = (pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64,
-                   pl.Float32, pl.Float64, pl.Boolean, pl.String)
+                   pl.Float32, pl.Float64, pl.Boolean, pl.String,
+                   pl.Date, pl.Datetime, pl.Categorical, pl.Enum, pl.Null)
     rows = df.to_dicts()
     for name, dtype in df.schema.items():
         if dtype not in safe_dtypes:
