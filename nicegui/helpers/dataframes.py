@@ -45,6 +45,10 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                 for label in df.columns]
     special: pd.Index = pd.Index([label for label, plain in zip(df.columns, is_plain, strict=True) if not plain],
                                  tupleize_cols=False)
+    if any(isinstance(label, bytes) for label in special):
+        # astype(str) would raise on undecodable bytes; decode them like categorical and Polars values below
+        special = pd.Index([label.decode('utf-8', errors='backslashreplace') if isinstance(label, bytes) else label
+                            for label in special], tupleize_cols=False)
     strings: pd.Index = special.astype(str)
     formatted = iter(strings.where(strings.notna(), special.map(str)))  # NaT and NaN become "NaT" and "nan"
     # object dtype keeps e.g. an int label next to a float label exact instead of coercing both to float
@@ -99,6 +103,11 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                 mappings[name] = mapping
     if not special_cols.empty or not special_categorical_cols.empty or mappings:
         df = df.copy()
+        for name in special_cols:
+            if pd.api.types.is_object_dtype(df[name].dtype):
+                # astype(str) would raise on undecodable bytes; decode them like categorical and Polars values
+                df[name] = df[name].map(lambda value: value.decode('utf-8', errors='backslashreplace')
+                                        if isinstance(value, bytes) else value)
         df[special_cols] = df[special_cols].astype(str)
         for col in special_categorical_cols:
             # converting the categories rather than the values keeps their format if values are missing
