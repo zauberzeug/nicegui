@@ -238,8 +238,9 @@ class Table(FilterElement, component='table.js'):
         """Create a table from a Polars DataFrame.
 
         Note:
-        If the DataFrame contains non-serializable columns of type ``Binary``, ``Duration`` or ``Object``,
-        they will be converted to strings.
+        If the DataFrame contains values which cannot be serialized to JSON
+        (like ``Binary`` or ``Duration`` values, also nested inside lists, arrays and structs, or integers beyond 64 bits),
+        they will be converted to strings, while serializable values are kept as they are.
         To use a different conversion, convert the DataFrame manually before passing it to this method.
 
         *Added in version 2.7.0*

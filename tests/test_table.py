@@ -399,6 +399,46 @@ async def test_categorical_datatypes(user: User):
     assert all(pd.isna(value) for value in table.rows[2].values()), 'missing values should stay missing'
 
 
+async def test_nested_polars_datatypes(user: User):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        df = pl.DataFrame({
+            'Binary_list': [[b'hello', None]],
+            'Duration_list': [[timedelta(days=1)]],
+            'Struct': [{'binary': b'world', 'duration': timedelta(days=2), 'count': 3}],
+            'Int128': [2**70],
+            'Object': pl.Series([{'set': {1, 2}, 'count': 5}], dtype=pl.Object),
+        }, schema_overrides={'Int128': pl.Int128})
+        table = ui.table.from_polars(df)
+
+    await user.open('/')
+    assert table.rows == [{
+        'Binary_list': ['hello', None],
+        'Duration_list': ['1 day, 0:00:00'],
+        'Struct': {'binary': 'world', 'duration': '2 days, 0:00:00', 'count': 3},
+        'Int128': str(2**70),
+        'Object': {'set': '{1, 2}', 'count': 5},
+    }]
+
+
+async def test_bytes_datatypes(user: User):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        table = ui.table.from_pandas(pd.DataFrame(
+            {'data': [b'abc', b'\xff', None], b'\xfe': [1, 2, 3]}))
+
+    await user.open('/')
+    assert table.rows[0] == {'data': 'abc', '\\xfe': 1}
+    assert table.rows[1] == {'data': '\\xff', '\\xfe': 2}
+    assert pd.isna(table.rows[2]['data']), 'missing values should stay missing'
+
+
 def test_table_computed_props(screen: Screen):
     all_rows = rows()
     filtered_rows = [row for row in all_rows if 'e' in row['name']]
