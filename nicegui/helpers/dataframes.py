@@ -1,5 +1,6 @@
 """Conversion of Pandas and Polars DataFrames into records for table-like elements."""
 import itertools
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from .. import json
@@ -17,6 +18,11 @@ def _decode(value: Any) -> Any:
 
 def _to_serializable(value: Any) -> Any:
     """Convert only those parts of a value to strings which the JSON serializer rejects."""
+    # bytes and timedeltas are never serializable, so there is no need to ask the serializer
+    if isinstance(value, bytes):
+        return _decode(value)
+    if isinstance(value, timedelta):
+        return str(value)
     # ask the JSON serializer itself instead of listing the types it cannot handle,
     # so that odd values like nested binary data or integers beyond 64 bits are covered as well
     try:
@@ -27,8 +33,7 @@ def _to_serializable(value: Any) -> Any:
             return {key: _to_serializable(item) for key, item in value.items()}
         if isinstance(value, (list, tuple)):
             return [_to_serializable(item) for item in value]
-        # format like a plain object column, but replace undecodable bytes instead of raising
-        return _decode(value) if isinstance(value, bytes) else str(value)
+        return str(value)  # format like a plain object column
 
 
 def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[Any]]:
@@ -104,13 +109,17 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     def is_special_categorical_dtype(dtype) -> bool:
         return isinstance(dtype, pd.CategoricalDtype) and is_unserializable_dtype(dtype.categories.dtype)
 
+    safe_extension_dtypes = (pd.StringDtype, pd.BooleanDtype, pd.Float32Dtype, pd.Float64Dtype,
+                             pd.Int8Dtype, pd.Int16Dtype, pd.Int32Dtype, pd.Int64Dtype,
+                             pd.UInt8Dtype, pd.UInt16Dtype, pd.UInt32Dtype, pd.UInt64Dtype)
+
     def is_safe_dtype(dtype) -> bool:
         # these dtypes only produce values the JSON serializer always accepts,
         # so ordinary tables do not pay for checking every value
         if isinstance(dtype, pd.CategoricalDtype):
             categories = list(dtype.categories)
             return _to_serializable(categories) is categories  # checks every category once instead of every value
-        return isinstance(dtype, pd.StringDtype) or (isinstance(dtype, np.dtype) and dtype.kind in 'iufb')
+        return isinstance(dtype, safe_extension_dtypes) or (isinstance(dtype, np.dtype) and dtype.kind in 'iufb')
 
     special_cols = df.columns[df.dtypes.apply(is_special_dtype)]
     special_categorical_cols = df.columns[df.dtypes.apply(is_special_categorical_dtype)]
@@ -134,8 +143,12 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
     converted = set(special_cols) | set(special_categorical_cols)
     for name, dtype in df.dtypes.items():
         if name not in converted and not is_safe_dtype(dtype):
-            for record in records:
-                record[name] = _to_serializable(record[name])
+            # checking all values at once is much cheaper than checking each value on its own
+            values = [record[name] for record in records]
+            serializable = _to_serializable(values)
+            if serializable is not values:
+                for record, value in zip(records, serializable, strict=True):
+                    record[name] = value
     return records, list(df.columns), list(labels)
 
 
@@ -152,10 +165,14 @@ def polars_to_records(df: 'pl.DataFrame') -> tuple[list[dict], list[str]]:
     # so ordinary tables do not pay for checking every value
     safe_dtypes = (pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64,
                    pl.Float32, pl.Float64, pl.Boolean, pl.String,
-                   pl.Date, pl.Datetime, pl.Categorical, pl.Enum, pl.Null)
+                   pl.Date, pl.Datetime, pl.Time, pl.Decimal, pl.Categorical, pl.Enum, pl.Null)
     rows = df.to_dicts()
     for name, dtype in df.schema.items():
         if dtype not in safe_dtypes:
-            for row in rows:
-                row[name] = _to_serializable(row[name])
+            # checking all values at once is much cheaper than checking each value on its own
+            values = [row[name] for row in rows]
+            serializable = _to_serializable(values)
+            if serializable is not values:
+                for row, value in zip(rows, serializable, strict=True):
+                    row[name] = value
     return rows, list(df.columns)
