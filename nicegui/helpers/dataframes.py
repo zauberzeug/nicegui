@@ -165,7 +165,7 @@ def polars_to_records(df: 'pl.DataFrame') -> tuple[list[dict], list[str]]:
     # so ordinary tables do not pay for checking every value
     safe_dtypes = (pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64,
                    pl.Float32, pl.Float64, pl.Boolean, pl.String,
-                   pl.Date, pl.Datetime, pl.Time, pl.Decimal, pl.Categorical, pl.Enum, pl.Null)
+                   pl.Date, pl.Datetime, pl.Categorical, pl.Enum, pl.Null)
     rows = df.to_dicts()
     for name, dtype in df.schema.items():
         if dtype not in safe_dtypes:
