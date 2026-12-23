@@ -116,10 +116,12 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
         try:
             df[special_cols] = df[special_cols].astype(str)
         except UnicodeDecodeError:  # raised for bytes which are not valid UTF-8
-            for name in special_cols[df[special_cols].dtypes == object]:
+            for column in special_cols:
+                if df[column].dtype.kind != 'O':
+                    continue
                 # dtype=object keeps pandas from inferring a dtype for the result,
                 # which would e.g. turn [1, None] into '1.0' instead of '1'
-                df[name] = pd.Series([_decode(value) for value in df[name]], index=df.index, dtype=object)
+                df[column] = pd.Series([_decode(value) for value in df[column]], index=df.index, dtype=object)
             df[special_cols] = df[special_cols].astype(str)
         for col in special_categorical_cols:
             # converting the categories rather than the values keeps their format if values are missing
