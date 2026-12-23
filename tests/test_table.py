@@ -410,6 +410,7 @@ async def test_nested_polars_datatypes(user: User):
             'Duration_list': [[timedelta(days=1)]],
             'Struct': [{'binary': b'world', 'duration': timedelta(days=2), 'count': 3}],
             'Int128': [2**70],
+            'Object': pl.Series([{'set': {1, 2}, 'count': 5}], dtype=pl.Object),
         }, schema_overrides={'Int128': pl.Int128})
         table = ui.table.from_polars(df)
 
@@ -419,6 +420,7 @@ async def test_nested_polars_datatypes(user: User):
         'Duration_list': ['1 day, 0:00:00'],
         'Struct': {'binary': 'world', 'duration': '2 days, 0:00:00', 'count': 3},
         'Int128': str(2**70),
+        'Object': {'set': '{1, 2}', 'count': 5},
     }]
 
 
