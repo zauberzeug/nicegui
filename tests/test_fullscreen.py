@@ -76,5 +76,5 @@ def test_fullscreen_button_click(screen: Screen):
     with patch.object(fullscreen, 'run_method', wraps=fullscreen.run_method) as mock_run:
         screen.click('Enter and Exit')  # exiting waits for the pending request
         screen.wait_for(lambda: values == [True, False, True, False, True, False])
+        screen.wait_for_js('Boolean(document.fullscreenElement)', False)
         assert mock_run.mock_calls == [call('enter'), call('exit')], 'client reports are not sent back'
-    screen.wait_for_js('Boolean(document.fullscreenElement)', False)

@@ -65,6 +65,6 @@ class Fullscreen(ValueElement[bool], component='fullscreen.js'):
 
     def _handle_value_change(self, value: Any) -> None:
         super()._handle_value_change(value)
-        if self.value != self._client_is_fullscreen:
+        if self.value != self._client_is_fullscreen:  # not `value`: a change handler may have changed it again
             self._client_is_fullscreen = self.value
             self.run_method('enter' if self.value else 'exit')
