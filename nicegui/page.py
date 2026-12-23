@@ -122,9 +122,11 @@ class page:
             core.app.remove_route(self.path, methods={'GET'})
         else:
             # the router may be included with another prefix later, so its page must not remove routes of the app
+            path = self.api_router.prefix + self._path
             self.api_router.routes[:] = [
                 route for route in self.api_router.routes
-                if getattr(route, 'path', None) != self.path or 'GET' not in (getattr(route, 'methods', None) or ())
+                if getattr(route, 'path', None) != path
+                or ((methods := getattr(route, 'methods', ())) is not None and 'GET' not in methods)  # None: all methods
             ]
 
         if 'include_in_schema' not in self.kwargs:

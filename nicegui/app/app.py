@@ -412,10 +412,15 @@ class App(FastAPI):
         if not any(path.endswith(route_path) for router in routers for route in router.routes
                    if isinstance(route_path := getattr(route, 'path', None), str)):
             return
+        if methods is not None:
+            methods = {method.upper() for method in methods}
         removed = {
             id(route.original_route) for route in self._iter_routes()
-            if route.path == path
-            and (methods is None or not set(methods).isdisjoint(getattr(route.original_route, 'methods', None) or ()))
+            if route.path == path and (
+                methods is None
+                or (route_methods := getattr(route.original_route, 'methods', ())) is None  # serves all methods
+                or not methods.isdisjoint(route_methods)
+            )
         }
         for router in routers:
             if any(id(route) in removed for route in router.routes):
