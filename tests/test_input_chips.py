@@ -21,12 +21,9 @@ def test_add_new_values(screen: Screen, new_value_mode: Literal['add', 'add-uniq
     for value in ['x', 'y', 'z', 'y']:
         screen.find_by_tag('input').send_keys(value + Keys.ENTER)
 
-    if new_value_mode == 'add':
-        screen.should_contain("value = ['x', 'y', 'z', 'y']")
-    elif new_value_mode == 'add-unique':
-        screen.should_contain("value = ['x', 'y', 'z']")
-    elif new_value_mode == 'toggle':
-        screen.should_contain("value = ['x', 'z']")
+    expected = {'add': ['x', 'y', 'z', 'y'], 'add-unique': ['x', 'y', 'z'], 'toggle': ['x', 'z']}[new_value_mode]
+    screen.should_contain(f'value = {expected}')
+    assert len(screen.find_all_by_class('q-chip')) == len(expected)
 
 
 def test_changing_value_in_change_handler(screen: Screen):
