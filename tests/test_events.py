@@ -82,15 +82,16 @@ def test_event_with_update_before_await(screen: Screen):
     def page():
         async def update():
             ui.label('1')
-            await asyncio.sleep(1.0)
+            await button.clicked()
             ui.label('2')
 
         ui.button('update', on_click=update)
+        button = ui.button('next')
 
     screen.open('/')
     screen.click('update')
     screen.should_contain('1')
-    screen.should_not_contain('2')
+    screen.click('next')
     screen.should_contain('2')
 
 

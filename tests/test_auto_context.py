@@ -57,19 +57,17 @@ def test_adding_elements_with_async_await(screen: Screen):
 
 
 def test_autoupdate_after_connected(screen: Screen):
-    proceed = asyncio.Semaphore(0)
-
     @ui.page('/')
     async def page():
-        ui.button('next', on_click=proceed.release)
+        button = ui.button('next')
         ui.label('before connected')
         await ui.context.client.connected()
         ui.label('after connected')
-        await proceed.acquire()
+        await button.clicked()
         ui.label('one')
-        await proceed.acquire()
+        await button.clicked()
         ui.label('two')
-        await proceed.acquire()
+        await button.clicked()
         ui.label('three')
 
     screen.open('/')
@@ -84,16 +82,14 @@ def test_autoupdate_after_connected(screen: Screen):
 
 
 def test_autoupdate_on_async_event_handler(screen: Screen):
-    proceed = asyncio.Semaphore(0)
-
     @ui.page('/')
     def page():
         async def open_dialog():
             with ui.dialog() as dialog, ui.card():
                 label = ui.label('This should be visible')
-                ui.button('next', on_click=proceed.release)
+                button = ui.button('next')
             dialog.open()
-            await proceed.acquire()
+            await button.clicked()
             label.text = 'New text'
 
         ui.button('Dialog', on_click=open_dialog)
@@ -106,17 +102,15 @@ def test_autoupdate_on_async_event_handler(screen: Screen):
 
 
 def test_autoupdate_on_async_timer_callback(screen: Screen):
-    proceed = asyncio.Semaphore(0)
-
     @ui.page('/')
     def page():
         async def update():
             ui.label('1')
-            await proceed.acquire()
+            await button.clicked()
             ui.label('2')
         ui.label('0')
         ui.button('start', on_click=lambda: ui.timer(0, update, once=True))
-        ui.button('next', on_click=proceed.release)
+        button = ui.button('next')
 
     screen.open('/')
     screen.click('start')

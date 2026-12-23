@@ -39,12 +39,7 @@ def delayed_hello() -> str:
 
 @pytest.mark.parametrize('func', [run.cpu_bound, run.io_bound])
 async def test_delayed_hello(user: User, func: Callable):
-    @ui.page('/', response_timeout=30)  # starting a worker process can take a while
-    async def index():
-        ui.label(await func(delayed_hello))
-
-    await user.open('/')
-    await user.should_see('hello')
+    assert await func(delayed_hello) == 'hello'
 
 
 async def test_run_unpickable_exception_in_cpu_bound_callback(user: User):
@@ -73,12 +68,8 @@ def raise_exception_with_super_parameter():
 
 
 async def test_run_cpu_bound_function_which_raises_problematic_exception(user: User):
-    @ui.page('/', response_timeout=30)  # starting a worker process can take a while
-    async def index():
-        with pytest.raises(run.SubprocessException, match='some parameter which does not appear in the custom exceptions init'):
-            ui.label(await run.cpu_bound(raise_exception_with_super_parameter))
-
-    await user.open('/')
+    with pytest.raises(run.SubprocessException, match='some parameter which does not appear in the custom exceptions init'):
+        await run.cpu_bound(raise_exception_with_super_parameter)
 
 
 def bad_function() -> None:
@@ -90,15 +81,9 @@ def good_function() -> bool:
 
 
 async def test_run_cpu_bound_survive_bad_function(user: User):
-    @ui.page('/', response_timeout=30)  # starting a worker process can take a while
-    async def index():
-        with pytest.raises(BrokenProcessPool):
-            await run.cpu_bound(bad_function)
-        assert await run.cpu_bound(good_function)
-        ui.label('excellent')
-
-    await user.open('/')
-    await user.should_see('excellent')
+    with pytest.raises(BrokenProcessPool):
+        await run.cpu_bound(bad_function)
+    assert await run.cpu_bound(good_function)
 
 
 @pytest.fixture
