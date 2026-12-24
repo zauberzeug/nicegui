@@ -506,6 +506,36 @@ def test_default_column_parameters(screen: Screen):
     assert len(screen.find_all_by_class('sortable')) == 2
 
 
+async def test_changing_column_defaults(user: User):
+    table: ui.table | None = None
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        table = ui.table(rows=[], columns=[
+            {'name': 'a', 'field': 'a'},
+            {'name': 'b', 'field': 'b', 'align': 'left'},
+            {'name': 'c', 'field': 'c'},
+        ], column_defaults={'align': 'left', 'sortable': True})
+
+    await user.open('/')
+    assert table is not None
+    table.columns[2]['align'] = 'center'
+
+    table.column_defaults = {'align': 'right'}
+    assert table.columns == [
+        {'name': 'a', 'field': 'a', 'align': 'right'},
+        {'name': 'b', 'field': 'b', 'align': 'left'},
+        {'name': 'c', 'field': 'c', 'align': 'center'},
+    ]
+
+    table.update_from_pandas(pd.DataFrame({'a': [1]}), column_defaults={'align': 'center'})
+    assert table.columns[0] == {'name': 'a', 'field': 'a', 'align': 'center'}
+
+    table.column_defaults = None
+    assert table.columns[0] == {'name': 'a', 'field': 'a'}
+
+
 @pytest.mark.parametrize('df_type', ['pandas', 'polars'])
 def test_columns_from_df(screen: Screen, df_type: str):
     @ui.page('/')

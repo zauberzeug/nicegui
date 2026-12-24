@@ -161,7 +161,11 @@ class Table(FilterElement, component='table.js'):
         return self
 
     def _normalize_columns(self, columns: list[dict]) -> list[dict]:
-        return [{**self._column_defaults, **column} for column in columns] if self._column_defaults else columns
+        defaults = self._column_defaults or {}
+        self._filled_in_defaults = {
+            column.get('name'): {key: value for key, value in defaults.items() if key not in column} for column in columns
+        }
+        return [{**defaults, **column} for column in columns] if defaults else columns
 
     @classmethod
     def from_pandas(cls,
@@ -319,7 +323,7 @@ class Table(FilterElement, component='table.js'):
         """Helper function to update the table."""
         self.rows[:] = rows
         if column_defaults is not None:
-            self._column_defaults = column_defaults
+            self.column_defaults = column_defaults
         if columns or self._use_columns_from_df:
             self.columns[:] = self._normalize_columns(columns or columns_from_df)
         if clear_selection:
@@ -367,8 +371,13 @@ class Table(FilterElement, component='table.js'):
 
     @column_defaults.setter
     def column_defaults(self, value: dict | None) -> None:
+        # remove the old defaults, but keep values which have been set explicitly or changed since
+        columns = [
+            dict(item for item in column.items() if item not in self._filled_in_defaults.get(column.get('name'), {}).items())
+            for column in self.columns
+        ]
         self._column_defaults = value
-        self.columns = self.columns  # re-normalize columns
+        self.columns = columns
 
     @property
     def row_key(self) -> str:
