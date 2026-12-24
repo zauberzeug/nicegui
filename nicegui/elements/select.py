@@ -136,8 +136,11 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             return  # a change handler has deleted the element
         shown_value = [] if self.multiple and e.args is None else e.args  # the client shows an empty list after clearing
         if json.loads(json.dumps(self._props[self.VALUE_PROP])) != shown_value:  # the client shows enums as strings
-            self._forget_client_value()  # the client shows typed text, outdated labels or a value replaced by a handler
-            self.update()
+            if self._props.get('new-value-mode') in {'add', 'toggle'}:
+                self._forget_client_value()  # the client still shows the typed text, which must not be handled twice
+                self.update()
+            else:
+                self._answer()  # the client shows typed text, outdated labels or a value replaced by a handler
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:

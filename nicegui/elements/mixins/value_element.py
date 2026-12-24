@@ -54,6 +54,7 @@ class ValueElement(Element, Generic[ValueT]):
         self._send_update_on_value_change = True
         self._client_value: Any = _NO_CLIENT_VALUE  # the model value the client has sent or is about to get
         self._value_revision = 0  # incremented whenever the server sets a value the client does not know yet
+        self._answered_revision = self._answer_revision = -1  # the value revisions before and after the latest answers
         self._previous_values: list[Any] = []
         self.set_value(value)
         self._change_handlers: list[tuple[Handler[ValueChangeEventArguments[ValueT]], bool | None]] = []
@@ -156,10 +157,24 @@ class ValueElement(Element, Generic[ValueT]):
         return self
 
     def _handle_event(self, msg: dict) -> None:
-        if msg.get('value_revision', self._value_revision) < self._value_revision:
+        revision = msg.get('value_revision', self._value_revision)
+        # an answer to the client's own change is not a new value from the server, so the next change still counts
+        is_missing_answer = self._answered_revision <= revision < self._answer_revision == self._value_revision
+        if revision < self._value_revision and not is_missing_answer:
             self.update()  # in case the update with the server's value got lost
             return  # the client made this change before it got the server's value, which is about to replace it
         super()._handle_event(msg)
+        if is_missing_answer and not self.is_deleted:
+            self._answer()  # because the previous answer is about to replace this change on the client
+
+    def _answer(self) -> None:
+        """Send the value the server made of the client's change, without outranking the client's next change."""
+        if self._value_revision != self._answer_revision:
+            self._answered_revision = self._value_revision
+        self._value_revision += 1
+        self._answer_revision = self._value_revision
+        self._client_value = self._props[self.VALUE_PROP]
+        self.update()
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""

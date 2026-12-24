@@ -145,8 +145,14 @@ def test_click_while_server_changes_value(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')
-@pytest.mark.parametrize('mode', ['add', 'toggle'])
-def test_click_after_adding_new_value(screen: Screen, mode: Literal['add', 'toggle']):
+@pytest.mark.parametrize('mode, expected', [
+    ('add', ['Carol']),  # the click is ignored because the client still shows the typed text (#6603)
+    ('add-unique', ['Carol', 'Alice']),
+    ('toggle', ['Carol']),
+])
+def test_click_after_adding_new_value(
+    screen: Screen, mode: Literal['add', 'add-unique', 'toggle'], expected: list[str],
+):
     @ui.page('/')
     def page():
         s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode=mode)
@@ -156,10 +162,30 @@ def test_click_after_adding_new_value(screen: Screen, mode: Literal['add', 'togg
     screen.open('/')
     screen.find_by_class('q-select').click()
     screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)
-    screen.click('Alice')  # ignored because the server's answer to the typed text is still on its way (#6603)
+    screen.click('Alice')  # the server's answer to the typed text is still on its way
     screen.wait(1.5)
-    screen.should_contain("value = ['Carol']")
+    screen.should_contain(f'value = {expected}')
     screen.should_contain('3 options')
+    assert screen.find_by_class('q-field__native').text == ', '.join(expected)
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_click_after_rejected_selection(screen: Screen):
+    @ui.page('/')
+    def page():
+        def reject_alice(e) -> None:
+            if e.value == 'Alice':
+                e.sender.value = 'Bob'
+        s = ui.select(['Alice', 'Bob', 'Carol'], value='Bob', on_change=reject_alice)
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.click('Alice')
+    screen.find_by_class('q-select').click()
+    screen.click('Carol')  # the update that puts back "Bob" is still on its way
+    screen.should_contain('value = Carol')  # arrives together with the last update of the select element
+    assert screen.find_by_class('q-field__native').text == 'Carol'
 
 
 def test_changing_options(screen: Screen):

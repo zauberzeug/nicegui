@@ -26,6 +26,7 @@ def test_add_new_values(screen: Screen, new_value_mode: Literal['add', 'add-uniq
     assert len(screen.find_all_by_class('q-chip')) == len(expected)
 
 
+@pytest.mark.usefixtures('slow_updates')
 def test_changing_value_in_change_handler(screen: Screen):
     @ui.page('/')
     def page():
@@ -36,7 +37,8 @@ def test_changing_value_in_change_handler(screen: Screen):
 
     screen.open('/')
     screen.find_by_tag('input').send_keys('x,y' + Keys.ENTER)
-    screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 2)
+    screen.find_by_tag('input').send_keys('z' + Keys.ENTER)  # the server's answer to "x,y" is still on its way
+    screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 3)
     screen.should_not_contain('x,y')
 
 
