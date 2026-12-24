@@ -63,6 +63,7 @@ def test_timer_on_private_page(screen: Screen):
     screen.wait_for(lambda: counter.value > 0)
 
     screen.close()
+    screen.wait_for(lambda: not Client.instances)
     count = counter.value
     screen.wait(0.5)
     assert counter.value == count, 'timer is not running anymore after closing the page'
@@ -156,7 +157,7 @@ async def test_cleanup(user: User):
     assert count() > 0, 'there are timer objects in memory'
     await asyncio.sleep(0.1)
     gc.collect()
-    assert count() == 1, 'only current timer object is in memory'
+    assert 1 <= count() <= 2, 'only the current timer and possibly the one creating it are in memory'
 
 
 def test_app_timer(screen: Screen):

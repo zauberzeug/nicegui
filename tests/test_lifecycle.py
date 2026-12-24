@@ -151,8 +151,8 @@ def test_startup_and_shutdown_handlers(screen: Screen):
 
     screen.allowed_js_errors.append('ERR_CONNECTION_REFUSED')  # the browser tries to reconnect to the stopped server
     app.shutdown()
-    # the first cpu_bound call spawns a worker process, which takes a while
-    screen.wait_for(lambda: 'shutdown' in events)
+    assert screen.server_thread is not None
+    screen.server_thread.join(timeout=30)  # the first cpu_bound call spawns a worker process, which takes a while
     assert events == ['startup', 'startup_async', 'shutdown_async', 'shutdown_cpu_bound', 'shutdown']
 
 
