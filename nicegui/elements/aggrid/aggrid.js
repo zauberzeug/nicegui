@@ -43,7 +43,7 @@ export default {
           balham: AgGrid.themeBalham,
           material: AgGrid.themeMaterial,
           alpine: AgGrid.themeAlpine,
-        }[this.options.theme].withPart(AgGrid.colorSchemeVariable),
+        }[this.options.theme ?? "quartz"].withPart(AgGrid.colorSchemeVariable),
       };
 
       for (const column of this.htmlColumns) {
