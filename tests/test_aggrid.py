@@ -56,6 +56,31 @@ def test_add_row(screen: Screen):
     screen.should_contain('21')
 
 
+def test_options_without_theme(screen: Screen):
+    @ui.page('/')
+    def page():
+        grid = ui.aggrid({'columnDefs': [{'field': 'name'}], 'rowData': [{'name': 'Alice'}]})
+
+        def replace_options() -> None:
+            grid.options = {'columnDefs': [{'field': 'name'}], 'rowData': [{'name': 'Bob'}]}
+
+        def reset_theme() -> None:
+            grid.theme = None
+            grid.options['rowData'].append({'name': 'Carol'})
+
+        ui.button('Replace options', on_click=replace_options)
+        ui.button('Reset theme', on_click=reset_theme)
+
+    screen.open('/')
+    screen.should_contain('Alice')
+
+    screen.click('Replace options')
+    screen.should_contain('Bob')
+
+    screen.click('Reset theme')
+    screen.should_contain('Carol')
+
+
 def test_click_cell(screen: Screen):
     @ui.page('/')
     def page():
