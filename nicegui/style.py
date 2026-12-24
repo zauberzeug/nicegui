@@ -18,15 +18,16 @@ DOUBLE_QUOTED_STRING = r'''"[^"\\]*(?:\\.[^"\\]*)*"'''  # may contain escaped ch
 DECLARATION_PATTERN = re.compile(rf'''
 # A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes and parentheses
 (?:
-    [^;'"(]                 # an ordinary character
+    \\.                     # an escaped character like "\;", which does not end the declaration
+    | [^;'"(\\]             # an ordinary character
     | {SINGLE_QUOTED_STRING}  # a string in single quotes
     | {DOUBLE_QUOTED_STRING}  # a string in double quotes
     | \(                    # a parenthesized group like "url(data:image/png;base64,...)"
         (?:                 # which may contain quoted strings with ")"
-            [^)'"] | {SINGLE_QUOTED_STRING} | {DOUBLE_QUOTED_STRING}
+            \\. | [^)'"\\] | {SINGLE_QUOTED_STRING} | {DOUBLE_QUOTED_STRING}
         )*
       \)
-    | ['"(]                 # an unmatched quote or parenthesis, taken as an ordinary character
+    | ['"(\\]               # an unmatched quote, parenthesis or backslash, taken as an ordinary character
 )+
 ''', re.VERBOSE | re.DOTALL)
 
@@ -109,6 +110,12 @@ class Style(ObservableDict[str, str], Generic[T]):
         for word in DECLARATION_PATTERN.findall(text):
             word = word.strip()  # noqa: PLW2901
             if word:
-                key, value = word.split(':', 1)
+                # the separator is the first colon that is not escaped, like in "--a\:b: red"
+                index = 0
+                while index < len(word) and word[index] != ':':
+                    index += 2 if word[index] == '\\' else 1
+                key, value = word[:index], word[index + 1:] if index < len(word) else None
+                if value is None:
+                    raise ValueError(f'Invalid style declaration: {word!r}')
                 result[key.strip()] = value.strip()
         return result
