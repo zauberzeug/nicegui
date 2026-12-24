@@ -266,7 +266,7 @@ function renderRecursively(elements, id, propsContext) {
       }
       try {
         try {
-          props[key.substring(1)] = new Function("props", `return (${value})`)(propsContext);
+          props[key.substring(1)] = new Function("props", `return (${value}\n)`)(propsContext);
         } catch (e) {
           props[key.substring(1)] = eval(value);
         }
