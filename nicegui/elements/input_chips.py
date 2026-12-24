@@ -68,7 +68,7 @@ class InputChips(LabelElement, ValidationElement[list[str]], DisableableElement)
             if not self.is_deleted:  # a change handler might have deleted the element
                 self._client_value = client_value
                 if self._props[self.VALUE_PROP] != client_value:
-                    self.update()  # a change handler replaced the value the client sent
+                    self._answer()  # a change handler replaced the value the client sent
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), *(self.value or [])]

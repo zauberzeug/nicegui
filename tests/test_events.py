@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from typing import Literal
 
 import pytest
@@ -8,7 +9,7 @@ from selenium.webdriver.common.actions.mouse_button import MouseButton
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
-from nicegui import events, ui
+from nicegui import Client, events, ui
 from nicegui.testing import Screen
 
 
@@ -319,3 +320,28 @@ def test_late_global_event_registration(screen: Screen):
         'the page must not be re-rendered (see #6248)'
     screen.selenium.execute_script('emitEvent("some_event")')
     screen.wait_for(lambda: events == ['fired'])
+
+
+def test_order_of_events_before_handshake(screen: Screen, monkeypatch: pytest.MonkeyPatch):
+    texts = []
+    typing_done = threading.Event()
+    handle_handshake = Client.handle_handshake
+
+    async def handle_handshake_after_typing(*args) -> None:
+        await asyncio.to_thread(typing_done.wait, timeout=10.0)
+        await handle_handshake(*args)
+    monkeypatch.setattr(Client, 'handle_handshake', handle_handshake_after_typing)
+
+    @ui.page('/')
+    def page():
+        ui.input('Text', on_change=lambda e: texts.append(e.value))
+
+    screen.start_server()
+    screen.selenium.get(screen.url)  # in contrast to `screen.open`, this doesn't wait for the connection
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    for letter in 'abcdefgh':
+        element.send_keys(letter)
+    assert not texts
+    typing_done.set()
+    screen.wait_for(lambda: len(texts) == 8)
+    assert texts == ['a', 'ab', 'abc', 'abcd', 'abcde', 'abcdef', 'abcdefg', 'abcdefgh']

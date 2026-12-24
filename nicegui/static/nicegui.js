@@ -206,6 +206,7 @@ function stringifyEventArgs(args, event_args) {
   return result;
 }
 
+const pendingEmitters = []; // events triggered before the handshake, in the order in which the server should get them
 const waitingCallbacks = new Map();
 function throttle(callback, time, leading, trailing, id) {
   if (time <= 0) {
@@ -289,20 +290,26 @@ function renderRecursively(elements, id, propsContext) {
     event.specials.forEach((s) => (event_name += s[0].toLocaleUpperCase() + s.substring(1)));
 
     const emit = (...args) => {
+      // the server ignores the change if it has set another value since this revision (#6603)
+      const isValueChange = event.listener_id === element.value_listener_id;
+      const revision = isValueChange ? { value_revision: element.value_revision } : {};
       const emitter = () =>
         window.socket.emit("event", {
           id: id,
           client_id: window.clientId,
           listener_id: event.listener_id,
           args: stringifyEventArgs(args, event.args),
+          ...revision,
         });
       const delayed_emitter = () => {
         if (window.did_handshake) emitter();
-        else setTimeout(delayed_emitter, 10);
+        else pendingEmitters.push(emitter);
       };
       throttle(delayed_emitter, event.throttle, event.leading_events, event.trailing_events, event.listener_id);
       if (element.props["loopback"] === False && event.type == "update:modelValue") {
         element.props["model-value"] = args[0];
+      } else if (isValueChange) {
+        Vue.toRaw(element).client_value = args[0]; // the component already shows it and only needs it when remounted
       }
     };
 
@@ -477,6 +484,7 @@ function createApp(elements, options) {
               window.location.reload();
             }
             window.did_handshake = true;
+            pendingEmitters.splice(0).forEach((emitter) => emitter());
             document.getElementById("popup").ariaHidden = true;
           }
 
@@ -531,18 +539,19 @@ function createApp(elements, options) {
           msg.components.forEach((c, i) => app.component(c.tag, imports[i].default));
         },
         update: async (msg) => {
-          let eventListenersChanged = false;
+          const remountedElements = {};
           for (const [id, element] of Object.entries(msg)) {
             if (element === null) continue;
             if (!(id in this.elements)) continue;
             if (id === "0") continue; // the layout's event props are refreshed without remounting (see #6248)
             const oldListenerIds = new Set((this.elements[id]?.events || []).map((ev) => ev.listener_id));
             if (element.events?.some((e) => !oldListenerIds.has(e.listener_id))) {
+              const old = (remountedElements[id] = this.elements[id]);
+              if (old.client_value !== undefined) old.props[old.value_prop] = old.client_value;
               delete this.elements[id];
-              eventListenersChanged = true;
             }
           }
-          if (eventListenersChanged) {
+          if (Object.keys(remountedElements).length > 0) {
             logAndEmit("warning", "Event listeners changed after initial definition. Re-rendering affected elements.");
             await this.$nextTick();
           }
@@ -559,13 +568,21 @@ function createApp(elements, options) {
               }
             }
             delete element.preserved_props;
+            const previous = this.elements[id] ?? remountedElements[id];
+            if (element.value_prop && previous?.value_revision >= element.value_revision) {
+              // the server has not set another value, so keep the one of the client, which might be newer
+              element.value_revision = previous.value_revision; // an update repeated after a reconnect can be older
+              element.client_value = previous.client_value;
+              element.props[element.value_prop] = previous.props[element.value_prop];
+              if (element.update_method === "updateValue") element.update_method = null; // other methods might do more than set the value
+            }
             this.elements[id] = element;
           }
 
           await this.$nextTick();
           for (const [id, element] of Object.entries(msg)) {
             if (element?.update_method) {
-              getElement(id)?.[element.update_method]();
+              runMethod(id, element.update_method, []);
             }
           }
         },

@@ -72,7 +72,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         if self._props.get('min') == value:
             return
         self._props.set_optional('min', value)
-        self.sanitize()
+        if self.out_of_limits:
+            self.sanitize()
 
     @property
     def max(self) -> float:
@@ -84,7 +85,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         if self._props.get('max') == value:
             return
         self._props.set_optional('max', value)
-        self.sanitize()
+        if self.out_of_limits:
+            self.sanitize()
 
     @property
     def precision(self) -> int | None:

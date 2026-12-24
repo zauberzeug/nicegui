@@ -148,7 +148,7 @@ async def test_submit_and_delete_dialog_in_same_handler(user: User):
 
 
 @pytest.mark.parametrize('element_factory,selector,text', [
-    (lambda: ui.input('Input'), '//*[@aria-label="Input"]', 'input'),
+    (lambda: ui.input('Input', validation={'Too long': lambda x: len(x) < 5}), '//*[@aria-label="Input"]', 'input'),
     (lambda: ui.textarea('Textarea'), '//*[@aria-label="Textarea"]', 'textarea'),
     (lambda: ui.color_input('Color'), '//*[@aria-label="Color"]', '#ff0000'),
     (lambda: ui.date_input('Date'), '//*[@aria-label="Date"]', '2025-12-31'),
@@ -181,6 +181,26 @@ def test_reopening_dialog_with_various_inputs(element_factory: Callable, selecto
     def element_has_expected_content():
         element = screen.selenium.find_element(By.XPATH, selector)
         return element.get_attribute('value') or element.text == text
+
+
+def test_setting_value_while_closing_dialog(screen: Screen):
+    @ui.page('/')
+    def page():
+        with ui.dialog(value=True) as dialog, ui.card():
+            text = ui.input('Input')
+            ui.button('Submit', on_click=lambda: (dialog.close(), text.set_value('empty')))
+        ui.label().bind_text_from(dialog, 'value', lambda x: 'Dialog open' if x else 'Dialog closed')
+        ui.button('Edit', on_click=dialog.open)
+
+    screen.open('/')
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Input"]').send_keys('draft')
+    screen.click('Submit')
+    screen.should_contain('Dialog closed')
+
+    screen.click('Edit')
+    screen.should_contain('Dialog open')
+    screen.wait_for(
+        lambda: screen.selenium.find_element(By.XPATH, '//*[@aria-label="Input"]').get_attribute('value') == 'empty')
 
 
 async def test_dialog_awaited_twice(user: User):
