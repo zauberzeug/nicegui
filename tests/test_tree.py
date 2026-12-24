@@ -144,13 +144,14 @@ async def test_nodes_visibility(user: User):
         trees['collapsed'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id').collapse()
         trees['deep'] = ui.tree([{'id': 'A', 'children': [{'id': 'B', 'children': [{'id': 'C'}]}]}],
                                 label_key='id').expand(['B'])
-        trees['filtered'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}, {'id': 'Cherry'}]}],
-                                    label_key='id').expand().set_filter('a')
+        trees['filtered'] = ui.tree([{'id': 'fruits', 'children': [
+            {'id': 'Apple'}, {'id': 'Banana'}, {'id': 'Cherry', 'children': None},
+        ]}], label_key='id').expand().set_filter('a')
         trees['filtered_parent'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}]}],
                                            label_key='id').expand().set_filter('fruit')
         trees['incomplete'] = ui.tree([  # no ids, no label on a
             {'label': 'orphan'},
-            {'id': 'a', 'children': [{'label': 'leaf'}]},
+            {'id': 'a', 'children': [{'label': 'leaf', 'children': None}]},
         ])
 
     await user.open('/')

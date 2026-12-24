@@ -1218,7 +1218,7 @@ async def test_tree_with_accordion(user: User) -> None:
     def page():
         ui.tree([
             {'id': 'A', 'children': [
-                {'id': 'A1', 'children': [{'id': 'A11'}]},
+                {'id': 'A1', 'children': [{'id': 'A11', 'children': None}]},
                 {'id': 'A2', 'children': [{'id': 'A21'}]},
                 {'id': 'A3', 'children': [{'id': 'A31'}], 'expandable': False},
             ]},
