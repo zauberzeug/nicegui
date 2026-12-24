@@ -1,3 +1,5 @@
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen, User
 
@@ -179,3 +181,86 @@ async def test_nodes_visibility(user: User):
     assert ids(trees['incomplete'], visible=True) == [None, 'a']
     trees['incomplete'].expand()  # must skip the nodes without key
     await user.should_see('leaf')
+
+
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose quick consecutive tree actions (#6652)
+def test_quick_consecutive_actions_on_slow_connection(screen: Screen):
+    selected_events: list[str | None] = []
+
+    @ui.page('/')
+    def page():
+        tree = ui.tree([
+            {'id': 'a', 'label': 'Alpha', 'children': [{'id': 'a1', 'label': 'Alpha 1'}]},
+            {'id': 'b', 'label': 'Beta', 'children': [{'id': 'b1', 'label': 'Beta 1'}]},
+            {'id': 'c', 'label': 'Gamma', 'children': [{'id': 'c1', 'label': 'Gamma 1'}]},
+        ], tick_strategy='leaf', on_expand=lambda _: None, on_select=lambda e: selected_events.append(e.value))
+        ui.label().bind_text_from(tree.props, 'expanded', lambda x: f'Expanded: {sorted(x)}')
+        ui.label().bind_text_from(tree.props, 'ticked', lambda x: f'Ticked: {sorted(x)}')
+        ui.label().bind_text_from(tree.props, 'selected', lambda x: f'Selected: {x}')
+
+    screen.open('/')
+    for arrow in screen.find_all_by_class('q-tree__arrow'):
+        arrow.click()
+    screen.should_contain("Expanded: ['a', 'b', 'c']")
+    screen.should_contain('Alpha 1')
+    screen.should_contain('Beta 1')
+    screen.should_contain('Gamma 1')
+
+    for checkbox in screen.find_all_by_class('q-checkbox')[1::2]:  # the three leaf nodes
+        checkbox.click()
+    screen.should_contain("Ticked: ['a1', 'b1', 'c1']")
+    assert len(screen.find_all_by_class('q-checkbox__inner--truthy')) == 6  # 3 leaves + 3 parents
+
+    label = screen.find('Alpha')
+    label.click()
+    label.click()
+    screen.should_contain('Selected: None')
+    assert selected_events == ['a', None]
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_tree_preserves_newer_client_props_on_unrelated_update(screen: Screen):
+    tree_ref: list[ui.tree] = []
+
+    @ui.page('/')
+    def page():
+        tree = ui.tree([
+            {'id': '1', 'label': 'One'},
+            {'id': '2', 'label': 'Two'},
+        ], tick_strategy='leaf')
+        tree_ref.append(tree)
+        ui.button('Restyle', on_click=lambda: tree.classes('text-bold'))
+        ui.label().bind_text_from(tree.props, 'ticked', lambda x: f'Ticked: {sorted(x)}')
+
+    screen.open('/')
+    checkboxes = screen.find_all_by_class('q-checkbox')
+    checkboxes[0].click()
+    # wait until the server processed the first tick, before the delayed DOM update would arrive
+    screen.wait_for(lambda: bool(tree_ref and tree_ref[0].props['ticked'] == ['1']))
+    screen.find_by_tag('button').click()
+    checkboxes[1].click()
+    # confirm the delayed Restyle update has landed without reverting the second tick
+    screen.wait_for(lambda: 'text-bold' in (screen.find_by_class('q-tree').get_attribute('class') or ''))
+    screen.should_contain("Ticked: ['1', '2']")
+    assert len(screen.find_all_by_class('q-checkbox__inner--truthy')) == 2
+
+
+def test_tree_change_handlers_replace_client_props(screen: Screen):
+    @ui.page('/')
+    def page():
+        def forbid_two(e) -> None:
+            if '2' in e.value:
+                tree.untick(['2'])
+
+        tree = ui.tree([
+            {'id': '1', 'label': 'One'},
+            {'id': '2', 'label': 'Two'},
+        ], tick_strategy='leaf', on_tick=forbid_two)
+        ui.label().bind_text_from(tree.props, 'ticked', lambda x: f'Ticked: {sorted(x)}')
+
+    screen.open('/')
+    checkboxes = screen.find_all_by_class('q-checkbox')
+    checkboxes[0].click()
+    checkboxes[1].click()
+    screen.should_contain("Ticked: ['1']")
+    screen.wait_for(lambda: len(screen.find_all_by_class('q-checkbox__inner--truthy')) == 1)
