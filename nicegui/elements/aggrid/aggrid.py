@@ -166,9 +166,9 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
         self._props['html-columns'] = value[:]
 
     @property
-    def theme(self) -> Literal['quartz', 'balham', 'material', 'alpine'] | None:
+    def theme(self) -> Literal['quartz', 'balham', 'material', 'alpine']:
         """The AG Grid theme."""
-        return self._props['options'].get('theme')
+        return self._props['options'].get('theme') or 'quartz'
 
     @theme.setter
     def theme(self, value: Literal['quartz', 'balham', 'material', 'alpine'] | None) -> None:
