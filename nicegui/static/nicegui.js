@@ -248,12 +248,20 @@ function renderRecursively(elements, id, propsContext) {
     return;
   }
 
+  // a string for plain HTML elements, also in Vue's production build, where isNativeTag is always false
+  const component = app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag);
+  // Plain HTML elements get a string, so Vue only writes it when it changes and client-side changes survive (#6657).
+  // Components keep the object, because Vue would split a string at semicolons inside quotes or parentheses (#6584).
+  let style = Object.keys(element.style).length ? element.style : undefined;
+  if (typeof component === "string" && style) {
+    style = Object.entries(element.style).reduce((str, [p, val]) => `${str}${p}:${val};`, "");
+  }
   const props = {
     id: HTML_ID_PREFIX + id,
     ref: "r" + id,
     key: id, // HACK: workaround for #600 and #898
     class: element.class.join(" ") || undefined,
-    style: Object.keys(element.style).length ? element.style : undefined,
+    style: style,
     ...element.props,
   };
   Object.entries(props).forEach(([key, value]) => {
@@ -336,7 +344,7 @@ function renderRecursively(elements, id, propsContext) {
       return rendered;
     };
   });
-  return Vue.h(app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag), props, slots);
+  return Vue.h(component, props, slots);
 }
 
 function runJavascript(code, request_id) {

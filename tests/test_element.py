@@ -194,6 +194,14 @@ def test_style(screen: Screen):
     button.style("font-family: 'a;b', serif")
     screen.selenium.find_element(By.XPATH, '//button[normalize-space(@style)=\'font-family: "a;b", serif;\']')
 
+    # client-side style changes on plain HTML elements survive re-renders (#6657)
+    screen.selenium.execute_script(f'getHtmlElement({label.id}).style.color = "green"')
+    label.classes('client-style-check')
+    screen.selenium.find_element(By.XPATH, '//*[contains(@class, "client-style-check")]')
+    assert_style('text-decoration: underline; color: green;')
+    label.style('color: blue')
+    assert_style('text-decoration: underline; color: blue;')
+
 
 def test_props(screen: Screen):
     input_: ui.input
