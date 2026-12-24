@@ -166,7 +166,7 @@ class Tree(FilterElement):
             label = node.get(LABEL_KEY)
             if label is not None and filter_ in str(label).lower():
                 return True
-            return any(matches_filter(child) for child in node.get(CHILDREN_KEY, []))
+            return any(matches_filter(child) for child in node.get(CHILDREN_KEY) or [])
 
         def iterate_nodes(nodes: list[dict], parent_is_visible: bool = True) -> Iterator[dict]:
             for node in nodes:
@@ -174,7 +174,7 @@ class Tree(FilterElement):
                 if visible is None or visible == is_visible:
                     yield node
                 is_expanded = node.get(NODE_KEY) in expanded
-                yield from iterate_nodes(node.get(CHILDREN_KEY, []), is_visible and is_expanded)
+                yield from iterate_nodes(node.get(CHILDREN_KEY) or [], is_visible and is_expanded)
         return iterate_nodes(self._props['nodes'])
 
     def _find_node_keys(self, node_keys: list[str] | None = None) -> set[str]:

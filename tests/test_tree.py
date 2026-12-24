@@ -150,7 +150,7 @@ async def test_nodes_visibility(user: User):
                                            label_key='id').expand().set_filter('fruit')
         trees['incomplete'] = ui.tree([  # no ids, no label on a
             {'label': 'orphan'},
-            {'id': 'a', 'children': [{'label': 'leaf'}]},
+            {'id': 'a', 'children': [{'label': 'leaf', 'children': None}]},
         ])
 
     await user.open('/')
