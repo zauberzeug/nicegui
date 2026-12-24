@@ -248,15 +248,10 @@ function renderRecursively(elements, id, propsContext) {
     return;
   }
 
-  // Plain HTML elements are recognized by app.config.isNativeTag in Vue's development build, but
-  // it is always false in the production build, where resolveComponent returns the tag name itself
-  // for them instead. Checking isNativeTag first keeps resolveComponent away from native tags in
-  // development, where it would log a "Failed to resolve component" warning for them.
+  // a string for plain HTML elements, also in Vue's production build, where isNativeTag is always false
   const component = app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag);
-  // Plain HTML elements get the style as a string, so Vue only writes it when it changes and
-  // client-side style changes survive re-renders (#6657). Components keep the object, because Vue
-  // would re-parse a string when merging it with the component's own style, splitting values at
-  // semicolons inside quotes or parentheses (#6584).
+  // Plain HTML elements get a string, so Vue only writes it when it changes and client-side changes survive (#6657).
+  // Components keep the object, because Vue would split a string at semicolons inside quotes or parentheses (#6584).
   let style = Object.keys(element.style).length ? element.style : undefined;
   if (typeof component === "string" && style) {
     style = Object.entries(element.style).reduce((str, [p, val]) => `${str}${p}:${val};`, "");
