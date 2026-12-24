@@ -257,7 +257,7 @@ def test_removed_list_items_are_detached():
 def test_items_from_failed_list_operations_are_not_observed():
     reset_counter()
     data: ObservableList[dict[str, int]] = ObservableList([{}, {}], on_change=increment_counter)
-    orphans: list[ObservableDict[str, int]] = [ObservableDict(), ObservableDict(), ObservableDict()]
+    orphans: list[ObservableDict[str, int]] = [ObservableDict(), ObservableDict(), ObservableDict(), ObservableDict()]
 
     def failing_iterable():
         yield orphans[0]
@@ -269,6 +269,8 @@ def test_items_from_failed_list_operations_are_not_observed():
         data[:] = failing_iterable()  # type: ignore[assignment]
     with pytest.raises(ValueError, match='attempt to assign sequence of size 2 to extended slice of size 1'):
         data[::2] = [orphans[1], orphans[2]]
+    with pytest.raises(TypeError, match='cannot be interpreted as an integer'):
+        data.insert('a', orphans[3])  # type: ignore[arg-type]
     assert count == 0
 
     for orphan in orphans:

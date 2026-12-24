@@ -302,7 +302,12 @@ class ObservableList(ObservableCollection, list[_T]):
         self._handle_change()
 
     def insert(self, index: SupportsIndex, obj: _T) -> None:
-        super().insert(index, self._observe(obj))
+        item = self._observe(obj)
+        try:
+            super().insert(index, item)
+        except Exception:
+            self._unobserve(item)  # e.g. an invalid index type
+            raise
         self._handle_change()
 
     def remove(self, value: _T) -> None:
