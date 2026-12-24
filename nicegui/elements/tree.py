@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from typing import Any, Literal, Self
+from typing import Literal, Self
 
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments, handle_event
@@ -52,7 +52,6 @@ class Tree(FilterElement):
         self._select_handlers = [on_select] if on_select else []
         self._expand_handlers = [on_expand] if on_expand else []
         self._tick_handlers = [on_tick] if on_tick else []
-        self._client_values: dict[str, Any] = {}
 
         # https://github.com/zauberzeug/nicegui/issues/1385
         self._props.add_warning('default-expand-all',
@@ -62,26 +61,15 @@ class Tree(FilterElement):
         def register_change_handlers(name: str, handlers: list[Handler]) -> None:
             def handle(e: GenericEventArguments) -> None:
                 previous_value = self._props.get(name)
-                client_value = list(e.args) if isinstance(e.args, list) else e.args
-                try:
-                    if self._props.get(name) != e.args:
-                        with self._props.suspend_updates():
-                            self._props[name] = e.args
-                    args = ValueChangeEventArguments(sender=self, client=self.client,
-                                                     value=e.args, previous_value=previous_value)
-                    for handler in handlers:
-                        handle_event(handler, args)
-                finally:
-                    if not self.is_deleted:
-                        self._client_values[name] = client_value
-                        if self._props.get(name) != client_value:
-                            self.update()
+                if self._props.get(name) != e.args:
+                    self._props[name] = e.args
+                args = ValueChangeEventArguments(sender=self, client=self.client,
+                                                 value=e.args, previous_value=previous_value)
+                for handler in handlers:
+                    handle_event(handler, args)
             # apply the new prop immediately on the client so quick consecutive actions do not overwrite each other
             self.on(f'update:{name}', handle,
-                    js_handler=f'(value) => {{ '
-                               f'const el = mounted_app.elements[{self.id}]; '
-                               f'if (el) el.props["{name}"] = value; '
-                               f'emit(value); }}')
+                    js_handler=f'(value) => {{ mounted_app.elements[{self.id}].props["{name}"] = value; emit(value); }}')
         register_change_handlers('selected', self._select_handlers)
         register_change_handlers('expanded', self._expand_handlers)
         register_change_handlers('ticked', self._tick_handlers)
@@ -190,15 +178,6 @@ class Tree(FilterElement):
                 is_expanded = node.get(NODE_KEY) in expanded
                 yield from iterate_nodes(node.get(CHILDREN_KEY, []), is_visible and is_expanded)
         return iterate_nodes(self._props['nodes'])
-
-    def _to_dict(self) -> dict[str, Any]:
-        dict_ = super()._to_dict()
-        for name, client_value in list(self._client_values.items()):
-            if self._props.get(name) == client_value and not self.is_ignoring_events:
-                dict_.setdefault('preserved_props', []).append(name)
-            else:
-                del self._client_values[name]  # the client is about to show the new value
-        return dict_
 
     def _find_node_keys(self, node_keys: list[str] | None = None) -> set[str]:
         if node_keys is not None:
