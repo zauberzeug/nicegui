@@ -566,7 +566,7 @@ function createApp(elements, options) {
               element.value_revision = previous.value_revision; // an update repeated after a reconnect can be older
               element.client_value = previous.client_value;
               element.props[element.value_prop] = previous.props[element.value_prop];
-              element.update_method = null;
+              if (element.update_method === "updateValue") element.update_method = null; // other methods might do more than set the value
             }
             this.elements[id] = element;
           }
