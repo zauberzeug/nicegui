@@ -254,6 +254,28 @@ def test_removed_list_items_are_detached():
     assert count == n, 'detached items should not fire change events anymore'
 
 
+def test_items_from_failed_list_operations_are_not_observed():
+    reset_counter()
+    data: ObservableList[dict[str, int]] = ObservableList([{}, {}], on_change=increment_counter)
+    orphans: list[ObservableDict[str, int]] = [ObservableDict(), ObservableDict(), ObservableDict()]
+
+    def failing_iterable():
+        yield orphans[0]
+        raise RuntimeError('boom')
+
+    with pytest.raises(RuntimeError, match='boom'):
+        data.extend(failing_iterable())
+    with pytest.raises(RuntimeError, match='boom'):
+        data[:] = failing_iterable()  # type: ignore[assignment]
+    with pytest.raises(ValueError, match='attempt to assign sequence of size 2 to extended slice of size 1'):
+        data[::2] = [orphans[1], orphans[2]]
+    assert count == 0
+
+    for orphan in orphans:
+        orphan['x'] = 1
+    assert count == 0, 'items which were never added should not fire change events'
+
+
 def test_multiplying_list_in_place():
     reset_counter()
     data: ObservableList[dict[str, int]] = ObservableList([{}], on_change=increment_counter)
