@@ -90,7 +90,8 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
         Editor signals report the focus, visible line range and geometry,
         and ``reveal_line`` scrolls a given line into view.
 
-        :param value: initial value of the editor (default: "")
+        :param value: initial value of the editor (default: "");
+            like any value assigned later, its line breaks are normalized to LF, so ``value`` can differ from the assigned string
         :param on_change: callback to be executed when the value changes (default: ``None``)
         :param keymap: mapping of CodeMirror key strings (e.g. "Mod-s", "F5") to handlers, optionally wrapped with ``KeyBinding`` (default: ``None``, *added in version 3.14.0*)
         :param on_selection_change: callback when the selection changes (throttled to 50 ms) (*added in version 4.1.0*)
