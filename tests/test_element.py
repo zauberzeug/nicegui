@@ -199,6 +199,8 @@ def test_style(screen: Screen):
     label.classes('client-style-check')
     screen.selenium.find_element(By.XPATH, '//*[contains(@class, "client-style-check")]')
     assert_style('text-decoration: underline; color: green;')
+    label.style('color: blue')
+    assert_style('text-decoration: underline; color: blue;')
 
 
 def test_props(screen: Screen):
