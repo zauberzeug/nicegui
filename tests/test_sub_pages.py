@@ -53,6 +53,7 @@ def test_switching_between_sub_pages(screen: Screen):
     screen.should_not_contain('Page A')
     assert calls == {'index': 1, 'a': 1, 'b': 1}
 
+    screen.wait_for(lambda: screen.current_path == '/b')
     screen.selenium.back()
     screen.should_contain('Index')
     screen.should_contain('Page A')
@@ -376,11 +377,11 @@ def test_parameterized_sub_pages(screen: Screen):
 
     screen.click('Go to one')
     screen.should_contain('one-1-True')
-    assert screen.current_path == '/one-1'
+    screen.wait_for(lambda: screen.current_path == '/one-1')
 
     screen.click('Go to two')
     screen.should_contain('two-two')
-    assert screen.current_path == '/two/two'
+    screen.wait_for(lambda: screen.current_path == '/two/two')
     assert calls == {'index': 1, 'main': 1}
 
     screen.click('Go to wrong match')
@@ -388,7 +389,7 @@ def test_parameterized_sub_pages(screen: Screen):
     screen.should_not_contain('one-1-True')
     screen.should_not_contain('two-two')
     screen.should_contain('404: sub page /two-3 not found')
-    assert screen.current_path == '/two-3'
+    screen.wait_for(lambda: screen.current_path == '/two-3')
 
     assert calls == {'index': 1, 'main': 2}, 'main re-evaluates to determine if a nested sub page might handle the path'
 
@@ -507,7 +508,7 @@ def test_adding_sub_pages_after_initialization(screen: Screen):
     screen.open('/')
     screen.click('Go to sub')
     screen.should_contain('404: sub page /sub not found')
-    assert screen.current_path == '/sub'
+    screen.wait_for(lambda: screen.current_path == '/sub')
 
     screen.click('Add sub page')
     screen.should_contain('sub-content')  # because browser points to /sub we see the sub page content
@@ -538,7 +539,7 @@ def test_direct_access_to_sub_page_which_was_added_after_initialization(screen: 
 
     screen.click('Go to main')
     screen.should_contain('Go to sub')
-    assert screen.current_path == '/'
+    screen.wait_for(lambda: screen.current_path == '/')
     assert calls == {'sub_content': 1}
 
 
@@ -563,19 +564,19 @@ def test_starting_on_non_root_path(screen: Screen, page_route: str):
 
     screen.click('Go to main')
     screen.should_contain('main-content')
-    assert screen.current_path == '/foo'
+    screen.wait_for(lambda: screen.current_path == '/foo')
 
     screen.click('Go to sub')
     screen.should_contain('sub-content')
-    assert screen.current_path.rstrip('/') == '/foo/sub'
+    screen.wait_for(lambda: screen.current_path.rstrip('/') == '/foo/sub')
 
     screen.click('Go to main')
     screen.should_contain('main-content')
-    assert screen.current_path == '/foo'
+    screen.wait_for(lambda: screen.current_path == '/foo')
 
     screen.click('Go to sub')
     screen.should_contain('sub-content')
-    assert screen.current_path.rstrip('/') == '/foo/sub'
+    screen.wait_for(lambda: screen.current_path.rstrip('/') == '/foo/sub')
 
 
 @pytest.mark.parametrize('root_path', ['/admin', '/admin/', '/admin;v1'])
@@ -655,7 +656,7 @@ def test_links_pointing_to_path_which_is_not_a_sub_page(screen: Screen, show_404
     screen.click('Go to sub')
     screen.should_contain('sub page')
     assert calls == {'index': 1, 'main': 1, 'sub': 1, 'other': 0}
-    assert screen.current_path == '/sub'
+    screen.wait_for(lambda: screen.current_path == '/sub')
 
     screen.click('Go to other')
     screen.should_contain('other page')
@@ -685,7 +686,7 @@ def test_navigate_to_path_which_is_not_a_sub_page(screen: Screen):
     screen.open('/')
     screen.click('Go to sub')
     screen.should_contain('sub page')
-    assert screen.current_path == '/sub'
+    screen.wait_for(lambda: screen.current_path == '/sub')
 
     screen.click('Go to other')
     screen.should_contain('other page')
@@ -810,6 +811,7 @@ def test_sub_page_with_query_parameters(screen: Screen, use_page_arguments: bool
     screen.should_contain('access: link')
     assert calls == {'index': 1, 'main_content': 4}, 'Should not rebuild when clicking same link again'
 
+    screen.wait_for(lambda: screen.current_path == '/?access=link')
     screen.selenium.back()
     screen.should_contain('access: button')
     assert calls == {'index': 1, 'main_content': 5}
@@ -1068,14 +1070,14 @@ def test_sub_pages_with_url_fragments(screen: Screen):
     screen.wait_for(scroll_has_settled)
     screen.click('Back to main')
     screen.should_contain('Main page')
-    assert screen.current_path == '/'
+    screen.wait_for(lambda: screen.current_path == '/')
     assert calls == {'index': 1, 'main': 1, 'targets': 1}
     screen.wait_for_js('window.scrollY', 0)
 
     # Test 4: Cross-page fragment navigation
     screen.click('Go to bottom')
     screen.should_contain('Bottom target content')
-    assert screen.current_path == '/page#the%20bottom'
+    screen.wait_for(lambda: screen.current_path == '/page#the%20bottom')
     screen.wait_for(lambda: scroll_y() > 0)
     screen.wait_for(scroll_has_settled)
     assert calls == {'index': 1, 'main': 1, 'targets': 2}
