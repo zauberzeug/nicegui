@@ -87,7 +87,8 @@ def test_dialog_scroll_behavior(screen: Screen):
 
     screen.type(Keys.ESCAPE)
     screen.wait(0.3)
-    assert not screen.selenium.execute_script('return document.documentElement.classList.contains("nicegui-dialog-open")')
+    assert not screen.selenium.execute_script(
+        'return document.documentElement.classList.contains("nicegui-dialog-open")')
     assert screen.selenium.execute_script('return window.scrollY') == position
 
 
