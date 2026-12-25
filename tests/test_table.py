@@ -676,9 +676,8 @@ def test_list_cells_follow_column_settings(screen: Screen):
                  rows=[{'id': 0, 'tags': ['a', 'b']}])
 
     screen.open('/')
-    classes = (screen.find('a, b').get_attribute('class') or '').split()
-    assert 'text-left' in classes
-    assert 'text-red' in classes
+    assert screen.find('a, b').value_of_css_property('text-align') == 'left'
+    assert screen.find('a, b').value_of_css_property('color') == 'rgba(244, 67, 54, 1)'
     screen.assert_py_logger('WARNING', re.compile('Found list in column "tags"'))
 
 
