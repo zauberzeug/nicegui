@@ -122,3 +122,20 @@ def test_changing_value_in_change_handler(screen: Screen):
     screen.wait(0.5)
     screen.should_contain('Mon, Jan 2')  # the client shows the value that the change handler set
     screen.should_not_contain('Jan 15')
+
+
+@pytest.mark.usefixtures('slow_updates')  # the answer to a replaced value must not outrank the next click
+def test_date_with_sorted_selection_on_slow_connection(screen: Screen):
+    elements: list = []
+
+    @ui.page('/')
+    def page():
+        d = ui.date(on_change=lambda e: e.sender.set_value(sorted(e.value or [])))
+        d.props('multiple default-year-month=2023/01')
+        elements.append(d)
+
+    screen.open('/')
+    for day in ['19', '16', '25']:
+        screen.click(day)
+    screen.should_contain('3 days')
+    screen.wait_for(lambda: elements and sorted(elements[0].value) == ['2023-01-16', '2023-01-19', '2023-01-25'])

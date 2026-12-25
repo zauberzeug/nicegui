@@ -46,4 +46,4 @@ class Date(ValueElement[Any], DisableableElement):
             if not self.is_deleted:  # a change handler might have deleted the element
                 self._client_value = client_value
                 if self._props[self.VALUE_PROP] != client_value:
-                    self.update()  # a change handler replaced the value the client sent
+                    self._answer()  # answer a replaced value without outranking the client's next change
