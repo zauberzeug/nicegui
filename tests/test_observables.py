@@ -277,6 +277,14 @@ def test_items_from_failed_list_operations_are_not_observed():
         orphan['x'] = 1
     assert count == 0, 'items which were never added should not fire change events'
 
+    with pytest.raises(TypeError):
+        data.insert('a', data[0])  # type: ignore[arg-type]
+    data[0]['x'] = 1
+    with pytest.raises(ValueError):
+        data[::2] = [data[0], data[1]]
+    data[0]['y'] = 2
+    assert count == 2, 'items which are still contained should fire change events'
+
 
 def test_multiplying_list_in_place():
     reset_counter()
