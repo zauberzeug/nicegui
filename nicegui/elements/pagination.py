@@ -5,6 +5,9 @@ from .mixins.disableable_element import DisableableElement
 
 
 class Pagination(BoundedValueElement[int | None, int], DisableableElement):
+    # the direction links derive the next page from the current one, so they must not wait for the server (#6652)
+    LOOPBACK = False
+    ANSWER_REPLACED_VALUE = True
 
     @resolve_defaults
     def __init__(self,

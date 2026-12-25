@@ -7,6 +7,9 @@ from .mixins.value_element import ValueElement
 
 
 class Carousel(ValueElement[str | CarouselSlide | None]):
+    # the arrows derive the next slide from the current one, so they must not wait for the server (#6652)
+    LOOPBACK = False
+    ANSWER_REPLACED_VALUE = True
 
     @resolve_defaults
     def __init__(self, *,
