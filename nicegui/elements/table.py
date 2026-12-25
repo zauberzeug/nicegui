@@ -125,9 +125,9 @@ class Table(FilterElement, component='table.js'):
                         'NiceGUI is intervening by adding a slot template to display the list as comma-separated values.'
                     )
                     self.add_slot(f'body-cell-{name}', '''
-                        <td class="text-right" :props="props">
+                        <q-td :props="props">
                             {{ Array.isArray(props.value) ? props.value.join(', ') : props.value }}
-                        </td>
+                        </q-td>
                     ''')
                     break
 
