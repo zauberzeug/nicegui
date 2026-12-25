@@ -20,3 +20,27 @@ def test_clipboard(screen: Screen):
 
     screen.click('Read from clipboard')
     screen.should_contain('Clipboard: Hello, World!')
+
+
+def test_read_image_copied_from_web_page(screen: Screen):
+    @ui.page('/')
+    def page():
+        async def read_image():
+            image = await ui.clipboard.read_image()
+            ui.label(f'Image size: {image.size if image else None}')
+        ui.button('Read image', on_click=read_image)
+
+    screen.open('/')
+    screen.selenium.set_permissions('clipboard-read', 'granted')
+    screen.selenium.set_permissions('clipboard-write', 'granted')
+    screen.selenium.execute_async_script('''
+        const canvas = new OffscreenCanvas(3, 2);
+        canvas.getContext('2d');
+        navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob(['<img src="image.png">'], {type: 'text/html'}),
+            'image/png': canvas.convertToBlob(),
+        })]).then(arguments[0]);
+    ''')
+
+    screen.click('Read image')
+    screen.should_contain('Image size: (3, 2)')

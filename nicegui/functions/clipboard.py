@@ -61,9 +61,9 @@ async def read_image() -> PIL_Image.Image | None:
         if (navigator.clipboard) {
             const items = await navigator.clipboard.read();
             for (const item of items) {
-                if (item.types.length > 0 && /^image/.test(item.types[0])) {
-                    return await item.getType(item.types[0]);
-                }
+                // an image copied from a web page also has an HTML type, which is listed first; Pillow cannot open SVGs
+                const type = item.types.find((t) => t.startsWith('image/') && t !== 'image/svg+xml');
+                if (type) return await item.getType(type);
             }
         }
         else {
