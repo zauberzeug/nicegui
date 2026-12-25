@@ -8,8 +8,8 @@ export default {
   `,
   methods: {
     addClass() {
-      // prevent the page from scrolling when the dialog is closed (#5031)
       openDialogs.add(this);
+      // prevent the page from scrolling when the dialog is closed (#5031)
       document.documentElement.classList.add("nicegui-dialog-open");
     },
     removeClass() {
