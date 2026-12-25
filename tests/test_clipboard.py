@@ -1,3 +1,5 @@
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen
 
@@ -22,7 +24,8 @@ def test_clipboard(screen: Screen):
     screen.should_contain('Clipboard: Hello, World!')
 
 
-def test_read_image_copied_from_web_page(screen: Screen):
+@pytest.mark.parametrize('with_html', [False, True])  # an image copied from a web page comes with its HTML
+def test_read_image(screen: Screen, with_html: bool):
     @ui.page('/')
     def page():
         async def read_image():
@@ -33,14 +36,15 @@ def test_read_image_copied_from_web_page(screen: Screen):
     screen.open('/')
     screen.selenium.set_permissions('clipboard-read', 'granted')
     screen.selenium.set_permissions('clipboard-write', 'granted')
-    screen.selenium.execute_async_script('''
+    error = screen.selenium.execute_async_script('''
+        const [withHtml, done] = arguments;
         const canvas = new OffscreenCanvas(3, 2);
         canvas.getContext('2d');
-        navigator.clipboard.write([new ClipboardItem({
-            'text/html': new Blob(['<img src="image.png">'], {type: 'text/html'}),
-            'image/png': canvas.convertToBlob(),
-        })]).then(arguments[0]);
-    ''')
+        const html = withHtml ? {'text/html': new Blob(['<img src="image.png">'], {type: 'text/html'})} : {};
+        navigator.clipboard.write([new ClipboardItem({...html, 'image/png': canvas.convertToBlob()})])
+            .then(() => done(null), (error) => done(String(error)));
+    ''', with_html)
+    assert error is None, 'writing the image to the clipboard should succeed'
 
     screen.click('Read image')
     screen.should_contain('Image size: (3, 2)')
