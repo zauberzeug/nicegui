@@ -1,3 +1,6 @@
+import math
+import numbers
+from collections.abc import Iterable
 from typing import Any, Literal, Self
 
 from .pyplot import Pyplot
@@ -71,9 +74,9 @@ class LinePlot(Pyplot):
 
         if isinstance(x_limits, tuple):
             self.fig.gca().set_xlim(*x_limits)
-        elif x_limits == 'auto' and self.x:
-            min_x = min(self.x)
-            max_x = max(self.x)
+        elif x_limits == 'auto' and (x_values := _remove_gaps(self.x)):
+            min_x = min(x_values)
+            max_x = max(x_values)
             if min_x != max_x:
                 pad_x = 0.01 * (max_x - min_x)
                 self.fig.gca().set_xlim(min_x - pad_x, max_x + pad_x)
@@ -81,7 +84,7 @@ class LinePlot(Pyplot):
         if isinstance(y_limits, tuple):
             self.fig.gca().set_ylim(*y_limits)
         elif y_limits == 'auto':
-            flat_y = [y_i for y in self.Y for y_i in y]
+            flat_y = _remove_gaps(y_i for y in self.Y for y_i in y)
             if flat_y:
                 min_y = min(flat_y)
                 max_y = max(flat_y)
@@ -101,3 +104,8 @@ class LinePlot(Pyplot):
             line.set_data([], [])
         self._convert_to_html()
         return self
+
+
+def _remove_gaps(values: Iterable[Any]) -> list[Any]:
+    """Remove ``None``, NaN and infinity, which Matplotlib draws as gaps."""
+    return [v for v in values if v is not None and (not isinstance(v, numbers.Real) or math.isfinite(v))]
