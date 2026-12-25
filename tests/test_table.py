@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -666,6 +667,19 @@ def test_pandas_with_index(screen: Screen, index: Any, expected: list[str], unex
         screen.should_contain(item)
     for item in unexpected:
         screen.should_not_contain(item)
+
+
+def test_list_cells_follow_column_settings(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.table(columns=[{'name': 'tags', 'label': 'Tags', 'field': 'tags', 'align': 'left', 'classes': 'text-red'}],
+                 rows=[{'id': 0, 'tags': ['a', 'b']}])
+
+    screen.open('/')
+    classes = (screen.find('a, b').get_attribute('class') or '').split()
+    assert 'text-left' in classes
+    assert 'text-red' in classes
+    screen.assert_py_logger('WARNING', re.compile('Found list in column "tags"'))
 
 
 @pytest.mark.parametrize('df,expected_rows', [
