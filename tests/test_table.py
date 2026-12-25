@@ -507,7 +507,7 @@ def test_default_column_parameters(screen: Screen):
 
 
 async def test_update_from_pandas_with_column_defaults(user: User):
-    table: ui.table | None = None
+    table: ui.table
 
     @ui.page('/')
     def page():
@@ -518,7 +518,6 @@ async def test_update_from_pandas_with_column_defaults(user: User):
         ])
 
     await user.open('/')
-    assert table is not None
     table.update_from_pandas(pd.DataFrame({'a': [1], 'b': [2]}), column_defaults={'align': 'right'})
     assert table.columns == [
         {'name': 'a', 'field': 'a', 'align': 'right'},

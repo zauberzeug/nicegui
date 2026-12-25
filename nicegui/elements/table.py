@@ -319,9 +319,11 @@ class Table(FilterElement, component='table.js'):
         """Helper function to update the table."""
         self.rows[:] = rows
         if column_defaults is not None:
-            self.column_defaults = column_defaults
+            self._column_defaults = column_defaults
         if columns or self._use_columns_from_df:
             self.columns[:] = self._normalize_columns(columns or columns_from_df)
+        elif column_defaults is not None:
+            self.columns[:] = self._normalize_columns(self.columns)
         if clear_selection:
             self.selected.clear()
 
