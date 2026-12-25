@@ -77,38 +77,27 @@ def test_date_with_filter(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of several quick selections
-def test_date_with_multi_selection_on_slow_connection(screen: Screen):
-    values: list = []
-
-    @ui.page('/')
-    def page():
-        d = ui.date().props('multiple default-year-month=2023/01')
-        d.on_value_change(lambda e: values.append(e.value))
-
-    screen.open('/')
-    for day in ['16', '19', '25']:
-        screen.click(day)
-    screen.should_contain('3 days')
-    screen.wait_for(lambda: values and values[-1] == ['2023-01-16', '2023-01-19', '2023-01-25'])
-
-
-@pytest.mark.usefixtures('slow_updates')
-def test_date_with_multiple_ranges_on_slow_connection(screen: Screen):
-    values: list = []
-
-    @ui.page('/')
-    def page():
-        d = ui.date().props('range multiple default-year-month=2023/01')
-        d.on_value_change(lambda e: values.append(e.value))
-
-    screen.open('/')
-    for day in ['16', '19', '25', '28']:
-        screen.click(day)
-    screen.should_contain('8 days')
-    screen.wait_for(lambda: values and values[-1] == [
+@pytest.mark.parametrize('props, days, title, expected_value', [
+    ('multiple', ['16', '19', '25'], '3 days', ['2023-01-16', '2023-01-19', '2023-01-25']),
+    ('range multiple', ['16', '19', '25', '28'], '8 days', [
         {'from': '2023-01-16', 'to': '2023-01-19'},
         {'from': '2023-01-25', 'to': '2023-01-28'},
-    ])
+    ]),
+])
+def test_date_with_multi_selection_on_slow_connection(screen: Screen,
+                                                      props: str, days: list[str], title: str, expected_value: list):
+    values: list = []
+
+    @ui.page('/')
+    def page():
+        d = ui.date().props(f'{props} default-year-month=2023/01')
+        d.on_value_change(lambda e: values.append(e.value))
+
+    screen.open('/')
+    for day in days:
+        screen.click(day)
+    screen.should_contain(title)
+    screen.wait_for(lambda: values and values[-1] == expected_value)
 
 
 def test_changing_value_in_change_handler(screen: Screen):
@@ -119,7 +108,6 @@ def test_changing_value_in_change_handler(screen: Screen):
 
     screen.open('/')
     screen.click('15')
-    screen.wait(0.5)
     screen.should_contain('Mon, Jan 2')  # the client shows the value that the change handler set
     screen.should_not_contain('Jan 15')
 
@@ -138,4 +126,4 @@ def test_date_with_sorted_selection_on_slow_connection(screen: Screen):
     for day in ['19', '16', '25']:
         screen.click(day)
     screen.should_contain('3 days')
-    screen.wait_for(lambda: elements and sorted(elements[0].value) == ['2023-01-16', '2023-01-19', '2023-01-25'])
+    screen.wait_for(lambda: elements and elements[0].value == ['2023-01-16', '2023-01-19', '2023-01-25'])
