@@ -12,7 +12,7 @@ export function convertDynamicProperties(obj, recursive, skipKeys = new Set()) {
     if (attr.startsWith(":")) {
       try {
         try {
-          obj[attr.slice(1)] = new Function(`return (${value}\n)`)();
+          obj[attr.slice(1)] = new Function(`return (${value}\n)`)(); // newline ends a comment
         } catch (e) {
           obj[attr.slice(1)] = eval(value);
         }

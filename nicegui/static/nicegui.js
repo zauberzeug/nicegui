@@ -266,7 +266,7 @@ function renderRecursively(elements, id, propsContext) {
       }
       try {
         try {
-          props[key.substring(1)] = new Function("props", `return (${value}\n)`)(propsContext);
+          props[key.substring(1)] = new Function("props", `return (${value}\n)`)(propsContext); // newline ends a comment
         } catch (e) {
           props[key.substring(1)] = eval(value);
         }
@@ -342,7 +342,8 @@ function renderRecursively(elements, id, propsContext) {
 function runJavascript(code, request_id) {
   new Promise((resolve) => resolve(eval(code)))
     .catch((reason) => {
-      if (reason instanceof SyntaxError) return eval(`(async() => {${code}\n})()`); // newline ends a trailing comment
+      if (reason instanceof SyntaxError)
+        return eval(`(async() => {${code}\n})()`); // newline ends a comment
       else throw reason;
     })
     .then((result) => {

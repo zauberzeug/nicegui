@@ -45,7 +45,7 @@ export default {
       if (this.editor) {
         if (name.startsWith(":")) {
           name = name.slice(1);
-          args = args.map((arg) => new Function(`return (${arg}\n)`)());
+          args = args.map((arg) => new Function(`return (${arg}\n)`)()); // newline ends a comment
         }
         return runMethod(this.editor, name, args);
       }
