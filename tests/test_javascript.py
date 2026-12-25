@@ -61,11 +61,12 @@ def test_response_from_javascript(screen: Screen):
     screen.should_contain('42')
 
 
-def test_async_javascript(screen: Screen):
+@pytest.mark.parametrize('comment', ['', '  // the answer'])
+def test_async_javascript(screen: Screen, comment: str):
     @ui.page('/')
     def page():
         async def run():
-            result = await ui.run_javascript('await new Promise(r => setTimeout(r, 100)); return 42')
+            result = await ui.run_javascript('await new Promise(r => setTimeout(r, 100)); return 42' + comment)
             ui.label(result)
 
         ui.button('run', on_click=run)
