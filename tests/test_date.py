@@ -66,7 +66,7 @@ def test_date_with_multi_selection(screen: Screen, props: str, days: list[str], 
     for day in days:
         screen.click(day)
     screen.should_contain(title)
-    screen.wait_for(lambda: values and values[-1] == expected_value)
+    screen.wait_for(lambda: values[-1:] == [expected_value])
 
 
 def test_changing_value_in_change_handler(screen: Screen):
@@ -95,4 +95,4 @@ def test_date_with_sorted_selection_on_slow_connection(screen: Screen):
     for day in ['19', '16', '25']:
         screen.click(day)
     screen.should_contain('3 days')
-    screen.wait_for(lambda: elements and elements[0].value == ['2023-01-16', '2023-01-19', '2023-01-25'])
+    screen.wait_for(lambda: elements[0].value == ['2023-01-16', '2023-01-19', '2023-01-25'])
