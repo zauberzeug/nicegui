@@ -3,6 +3,7 @@ import gc
 import math
 import pickle
 import weakref
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -421,6 +422,29 @@ async def test_changing_bound_value_during_propagation(user: User):
 
     model.value = 50
     await user.should_see('Label: 10')
+
+
+async def test_new_binding_keeps_values_of_other_clients(create_user: Callable[[], User]):
+    @binding.bindable_dataclass
+    class Defaults:
+        name: str = 'Anonymous'
+
+    defaults = Defaults()
+
+    @ui.page('/')
+    def page():
+        ui.input('Name').bind_value_from(defaults, 'name')
+
+    user = create_user()
+    await user.open('/')
+    await user.should_see('Anonymous')
+
+    user.find('Name').clear().type('Alice')
+    await create_user().open('/')
+    await user.should_see('Alice')
+
+    defaults.name = 'Bob'
+    await user.should_see('Bob')
 
 
 async def test_previous_value_of_nested_assignment(user: User):
