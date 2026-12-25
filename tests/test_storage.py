@@ -614,6 +614,14 @@ async def test_clearing_storage_removes_leftover_temp_files(user: User):
     assert not Storage.path.exists(), 'temp files should be swept so the storage directory can be removed'
 
 
+def test_clearing_storage_keeps_other_files(nicegui_reset_globals, tmp_path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(Storage, 'path', tmp_path)
+    (tmp_path / 'storage-general.json').touch()
+    (tmp_path / 'database.sqlite').touch()
+    app.storage.clear()  # used to raise OSError because the directory is not empty
+    assert [path.name for path in tmp_path.iterdir()] == ['database.sqlite']
+
+
 @pytest.mark.parametrize('sync', [True, False])
 async def test_loading_storage_does_not_write_the_file_back(user: User, tmp_path, sync: bool):
     @ui.page('/')

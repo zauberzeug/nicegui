@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import contextvars
 import os
 import uuid
@@ -235,7 +236,7 @@ class Storage:
             helpers.unlink_with_retry(filepath, missing_ok=True)
         for tmp_path in self.path.glob('storage-*.json.tmp'):
             helpers.unlink_with_retry(tmp_path, missing_ok=True)  # an in-flight backup releases it from a worker thread
-        if self.path.exists():
+        with contextlib.suppress(OSError):  # e.g. if it contains other files or is a mounted volume
             self.path.rmdir()
 
     async def on_shutdown(self) -> None:
