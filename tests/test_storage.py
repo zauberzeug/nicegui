@@ -614,18 +614,12 @@ async def test_clearing_storage_removes_leftover_temp_files(user: User):
     assert not Storage.path.exists(), 'temp files should be swept so the storage directory can be removed'
 
 
-async def test_clearing_storage_keeps_other_files(user: User):
-    @ui.page('/')
-    def page():
-        ui.label('ok')
-
-    await user.open('/')  # needed to ensure NiceGUI's event loop is running
-    Storage.path.mkdir(exist_ok=True)
-    other_file = Storage.path / 'database.sqlite'
-    other_file.touch()
+def test_clearing_storage_keeps_other_files(nicegui_reset_globals, tmp_path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(Storage, 'path', tmp_path)
+    (tmp_path / 'storage-general.json').touch()
+    (tmp_path / 'database.sqlite').touch()
     app.storage.clear()  # used to raise OSError because the directory is not empty
-    assert other_file.exists()
-    other_file.unlink()
+    assert [path.name for path in tmp_path.iterdir()] == ['database.sqlite']
 
 
 @pytest.mark.parametrize('sync', [True, False])
