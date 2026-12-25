@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, cast
 
@@ -520,18 +520,25 @@ def handle_event(handler: Handler[EventT] | None, arguments: EventT, *, expect_a
         return
     try:
         parent_slot: Slot | nullcontext
+        client_context: AbstractContextManager
         if isinstance(arguments, UiEventArguments):
             parent_slot = arguments.sender.parent_slot or arguments.sender.client.layout.default_slot
+            client_context = arguments.client
         else:
             parent_slot = nullcontext()
+            client_context = nullcontext()
 
-        with parent_slot:
-            if expect_args is None:
-                expect_args = helpers.expects_arguments(handler)
-            if expect_args:
-                result = cast(Callable[[EventT], Any], handler)(arguments)
-            else:
-                result = cast(Callable[[], Any], handler)()
+        with client_context, parent_slot:
+            try:
+                if expect_args is None:
+                    expect_args = helpers.expects_arguments(handler)
+                if expect_args:
+                    result = cast(Callable[[EventT], Any], handler)(arguments)
+                else:
+                    result = cast(Callable[[], Any], handler)()
+            except Exception as e:
+                core.app.handle_exception(e)
+                return
         if helpers.should_await(result):
             background_tasks.create_or_defer(result, name=str(handler), context=parent_slot)
     except Exception as e:

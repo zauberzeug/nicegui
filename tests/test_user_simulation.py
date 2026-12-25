@@ -115,21 +115,36 @@ async def test_navigation(user: User) -> None:
     def page():
         ui.label('Main page')
         ui.button('go to other', on_click=lambda: ui.navigate.to('/other'))
+        ui.button('back', on_click=ui.navigate.back)
         ui.button('forward', on_click=ui.navigate.forward)
 
     @ui.page('/other')
     def other():
         ui.label('Other page')
+        ui.button('go to third', on_click=lambda: ui.navigate.to('/third'))
+        ui.button('back', on_click=ui.navigate.back)
+        ui.button('forward', on_click=ui.navigate.forward)
+
+    @ui.page('/third')
+    def third():
+        ui.label('Third page')
         ui.button('back', on_click=ui.navigate.back)
 
     await user.open('/')
     await user.should_see('Main page')
+    user.find('back').click()  # there is nothing to go back to
     user.find('go to other').click()
+    await user.should_see('Other page')
+    user.find('go to third').click()
+    await user.should_see('Third page')
+    user.find('back').click()
     await user.should_see('Other page')
     user.find('back').click()
     await user.should_see('Main page')
     user.find('forward').click()
     await user.should_see('Other page')
+    user.find('forward').click()
+    await user.should_see('Third page')
 
 
 async def test_multi_user_navigation(create_user: Callable[[], User]) -> None:
@@ -502,7 +517,7 @@ async def test_toggle_elements_on_click(user: User, kind: type) -> None:
     await user.should_see(f'Clicked: {kind is ui.dropdown_button}')
 
 
-@pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror])
+@pytest.mark.parametrize('kind', [ui.input, ui.editor, ui.codemirror, ui.date_input, ui.time_input, ui.color_input])
 async def test_input(user: User, kind: type) -> None:
     @ui.page('/')
     def page():
@@ -1203,7 +1218,7 @@ async def test_tree_with_accordion(user: User) -> None:
     def page():
         ui.tree([
             {'id': 'A', 'children': [
-                {'id': 'A1', 'children': [{'id': 'A11'}]},
+                {'id': 'A1', 'children': [{'id': 'A11', 'children': None}]},
                 {'id': 'A2', 'children': [{'id': 'A21'}]},
                 {'id': 'A3', 'children': [{'id': 'A31'}], 'expandable': False},
             ]},

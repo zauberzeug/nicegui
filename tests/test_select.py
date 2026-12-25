@@ -1,26 +1,11 @@
-import asyncio
-import copy
+from enum import Enum
 from typing import Literal
 
 import pytest
 from selenium.webdriver import Keys
 
 from nicegui import ui
-from nicegui.outbox import Message, Outbox
 from nicegui.testing import Screen, User
-
-
-@pytest.fixture
-def slow_updates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Deliver element updates one second late, so the user can act before the server's answer arrives."""
-    emit = Outbox._emit  # pylint: disable=protected-access
-
-    async def emit_updates_late(self: Outbox, message: Message) -> None:
-        if message[1] == 'update':
-            message = copy.deepcopy(message)  # freeze the props as they were when the update was sent
-            await asyncio.sleep(1.0)
-        await emit(self, message)
-    monkeypatch.setattr(Outbox, '_emit', emit_updates_late)
 
 
 def test_select(screen: Screen):
@@ -86,11 +71,13 @@ def test_replace_select(screen: Screen):
 
 
 @pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of two quick selections (#6579)
-def test_multi_select(screen: Screen):
+@pytest.mark.parametrize('type_', [str, Enum('Name', {'A': 'Alice', 'B': 'Bob', 'C': 'Carol'})])
+def test_multi_select(screen: Screen, type_: type):
     @ui.page('/')
     def page():
-        s = ui.select(['Alice', 'Bob', 'Carol'], value='Carol', multiple=True).props('use-chips')
-        ui.label().bind_text_from(s, 'value', backward=str)
+        s = ui.select([type_('Alice'), type_('Bob'), type_('Carol')], value=type_('Carol'), multiple=True)
+        s.props('use-chips')
+        ui.label().bind_text_from(s, 'value', lambda v: str([getattr(name, 'value', name) for name in v]))
 
     screen.open('/')
     screen.should_contain("['Carol']")
@@ -122,12 +109,12 @@ def test_click_while_disabling(screen: Screen):
 @pytest.mark.parametrize('options, new_options, click, expected_value, expected_text', [
     ({'a': 'Apple', 'b': 'Banana', 'c': 'Cherry'}, {'a': 'Apricot', 'b': 'Banana', 'c': 'Cherry'}, 'Apple', 'a', 'Apricot'),
     (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Cherry',
-     'Cherry', None),  # not the option at its old index (#6602)
+     'Cherry', 'Cherry'),  # not the option at its old index (#6602)
     (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Apple',
      'Banana', 'Banana'),  # the option is gone, the value is kept
 ])
 def test_click_on_changed_option(screen: Screen, options: list | dict, new_options: list | dict,
-                                 click: str, expected_value: str, expected_text: str | None):
+                                 click: str, expected_value: str, expected_text: str):
     @ui.page('/')
     def page():
         s = ui.select(options, value=list(options)[1])
@@ -138,8 +125,67 @@ def test_click_on_changed_option(screen: Screen, options: list | dict, new_optio
     screen.find_by_class('q-select').click()
     screen.click(click)  # the changed options are still on their way
     screen.should_contain(f'value = {expected_value}')
-    if expected_text is not None:  # the update on its way can still replace a click the server took over (#6603)
-        screen.wait_for(lambda: screen.find_by_class('q-field__native').text == expected_text)
+    screen.wait_for(lambda: screen.find_by_class('q-field__native').text == expected_text)
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_click_while_server_changes_value(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Apple', 'Banana', 'Cherry'], value='Apple')
+        s.on('popup-show', lambda: s.set_value('Banana'))
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.click('Cherry')  # the update with "Banana" is still on its way and wins (#6603)
+    screen.wait(2.5)  # for all updates to arrive
+    screen.should_contain('value = Banana')
+    assert screen.find_by_class('q-field__native').text == 'Banana'
+
+
+@pytest.mark.usefixtures('slow_updates')
+@pytest.mark.parametrize('mode, expected', [
+    ('add', ['Carol']),  # the click is ignored because the client still shows the typed text (#6603)
+    ('add-unique', ['Carol', 'Alice']),
+    ('toggle', ['Carol']),
+])
+def test_click_after_adding_new_value(
+    screen: Screen, mode: Literal['add', 'add-unique', 'toggle'], expected: list[str],
+):
+    @ui.page('/')
+    def page():
+        s = ui.select(['Alice', 'Bob'], multiple=True, new_value_mode=mode)
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        ui.label().bind_text_from(s, 'options', lambda v: f'{len(v)} options')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.find_by_tag('input').send_keys('Carol' + Keys.ENTER)
+    screen.click('Alice')  # the server's answer to the typed text is still on its way
+    screen.wait(1.5)
+    screen.should_contain(f'value = {expected}')
+    screen.should_contain('3 options')
+    assert screen.find_by_class('q-field__native').text == ', '.join(expected)
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_click_after_rejected_selection(screen: Screen):
+    @ui.page('/')
+    def page():
+        def reject_alice(e) -> None:
+            if e.value == 'Alice':
+                e.sender.value = 'Bob'
+        s = ui.select(['Alice', 'Bob', 'Carol'], value='Bob', on_change=reject_alice)
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.find_by_class('q-select').click()
+    screen.click('Alice')
+    screen.find_by_class('q-select').click()
+    screen.click('Carol')  # the update that puts back "Bob" is still on its way
+    screen.should_contain('value = Carol')  # arrives together with the last update of the select element
+    assert screen.find_by_class('q-field__native').text == 'Carol'
 
 
 def test_changing_options(screen: Screen):
@@ -177,10 +223,13 @@ def test_set_options(screen:  Screen):
 @pytest.mark.parametrize('multiple', [False, True])
 @pytest.mark.parametrize('new_value_mode', ['add', 'add-unique', 'toggle', None])
 def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_value_mode: Literal['add', 'add-unique', 'toggle'] | None):
+    events = []
+
     @ui.page('/')
     def page():
         options = {'a': 'A', 'b': 'B', 'c': 'C'} if option_dict else ['a', 'b', 'c']
         s = ui.select(options=options, multiple=multiple, new_value_mode=new_value_mode)
+        s.on('update:model-value', lambda: events.append('changed'))
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
         ui.label().bind_text_from(s, 'options', lambda v: f'options = {v}')
 
@@ -206,6 +255,7 @@ def test_add_new_values(screen:  Screen, option_dict: bool, multiple: bool, new_
     if new_value_mode:
         enter('d')
         screen.should_contain("value = ['a', 'd']" if multiple else 'value = d')
+        screen.wait_for(lambda: events == ['changed', 'changed'])
         enter('d')
         if new_value_mode == 'add':
             screen.should_contain("value = ['a', 'd', 'd']" if multiple else 'value = d')

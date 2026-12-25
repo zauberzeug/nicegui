@@ -47,6 +47,7 @@ def nicegui_chrome_options() -> Options:
     assert DOWNLOAD_DIR is not None, 'pytest_configure must run before this fixture'
     chrome_options = Options()
     chrome_options.add_argument('disable-dev-shm-usage')
+    chrome_options.add_argument('disable-renderer-backgrounding')  # hidden and prerendered pages starve on a busy Mac
     chrome_options.add_argument('disable-search-engine-choice-screen')
     chrome_options.add_argument('no-sandbox')
     chrome_options.add_argument('headless')
@@ -56,6 +57,7 @@ def nicegui_chrome_options() -> Options:
     else:
         chrome_options.add_argument('--use-gl=angle')
     chrome_options.add_argument('window-size=800,600')
+    chrome_options.add_argument('disable-features=MacAppCodeSignClone')  # avoid leaving Chrome copies on macOS
     chrome_options.add_experimental_option('prefs', {
         'download.default_directory': str(DOWNLOAD_DIR),
         'download.prompt_for_download': False,  # To auto download the file

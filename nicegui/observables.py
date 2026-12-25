@@ -294,14 +294,20 @@ class ObservableList(ObservableCollection, list[_T]):
         self._handle_change()
 
     def extend(self, iterable: Iterable[_T]) -> None:
-        items = [self._observe(item) for item in iterable]
+        # materialize first, so a failing iterable does not leave observed items behind which were never added
+        items = [self._observe(item) for item in list(iterable)]
         if not items:
             return
         super().extend(items)
         self._handle_change()
 
     def insert(self, index: SupportsIndex, obj: _T) -> None:
-        super().insert(index, self._observe(obj))
+        item = self._observe(obj)
+        try:
+            super().insert(index, item)
+        except Exception:
+            self._unobserve(item)  # e.g. an invalid index type
+            raise
         self._handle_change()
 
     def remove(self, value: _T) -> None:
@@ -352,7 +358,13 @@ class ObservableList(ObservableCollection, list[_T]):
     def __setitem__(self, key: SupportsIndex | slice[SupportsIndex | None], value: _T | Iterable[_T], /) -> None:
         if isinstance(key, slice):
             old_items = self[key]
-            super().__setitem__(key, [self._observe(item) for item in cast('Iterable[_T]', value)])
+            # materialize first, so a failing iterable does not leave observed items behind which were never added
+            new_items = [self._observe(item) for item in list(cast('Iterable[_T]', value))]
+            try:
+                super().__setitem__(key, new_items)
+            except Exception:
+                self._unobserve(*new_items)  # e.g. an extended slice with a mismatched number of items
+                raise
             self._unobserve(*old_items)
         else:
             old_item = self[key]

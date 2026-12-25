@@ -52,6 +52,7 @@ def test_supported_values(screen: Screen):
     ('Hello, world!', [5, -1, 1, 3, 7, -1], [[], [' 🙂']], 'Hello 🙂 world!'),
     ('Hey! 🙂', [7, -1, 0, 4], [[], [' Ho!']], 'Hey! 🙂 Ho!'),
     ('Ha 🙂\nha 🙂', [3, -1, 2, 0, 4, -1, 2, 0], [[], [''], [], ['']], 'Ha \nha '),
+    ('one\r\ntwo\rthree', [13, -1, 0, 1], [[], ['!']], 'one\ntwo\nthree!'),
 ])
 def test_change_set(screen: Screen, doc: str, sections: list[int], inserted: list[list[str]], expected: str):
     editor: ui.codemirror
@@ -80,11 +81,11 @@ def test_set_value_preserves_cursor(screen: Screen):
     for _ in range(5):
         cm.send_keys(Keys.ARROW_RIGHT)  # Move cursor after 'Hello'
 
-    editor.value = 'Hello Earth'
+    editor.value = 'Hello Earth\r\nHello Moon'
     screen.wait(0.5)
 
     cm.send_keys(',')  # Insert comma after 'Hello'
-    screen.wait_for(lambda: editor.value == 'Hello, Earth')
+    screen.wait_for(lambda: editor.value == 'Hello, Earth\nHello Moon')
 
 
 def test_encode_codepoints():

@@ -373,6 +373,66 @@ def test_keep_value_set_in_change_handler(screen: Screen):
     assert element.get_attribute('value') == 'AB'
 
 
+@pytest.mark.usefixtures('slow_updates')
+def test_typing_while_server_changes_value(screen: Screen):
+    @ui.page('/')
+    def page():
+        text = ui.input('Text', value='A', on_change=lambda e: e.sender.props(f'hint="server has {e.value}"'))
+        ui.button('Reset', on_click=lambda: text.set_value('X'))
+        ui.button('Add listener', on_click=lambda: text.on('keydown.f9', lambda: None))
+
+    def shown_text() -> str | None:
+        return screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').get_attribute('value')
+
+    screen.open('/')
+    screen.click('Reset')
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('BC')  # "X" is on its way (#6603)
+    screen.wait(2.5)  # for all updates to arrive
+    screen.should_contain('server has X')
+    assert shown_text() == 'X'
+
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('YZ')
+    screen.should_contain('server has XYZ')
+    assert shown_text() == 'XYZ'
+
+    screen.click('Add listener')  # makes the client remount the input
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]').send_keys('!')
+    screen.wait(2.5)  # for all updates to arrive
+    screen.should_contain('server has XYZ!')
+    assert shown_text() == 'XYZ!'
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_typing_while_disabling(screen: Screen):
+    @ui.page('/')
+    def page():
+        text = ui.input('Text', value='A')
+        ui.button('Disable', on_click=text.disable)
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    screen.click('Disable')
+    element.send_keys('BC')  # ignored by the server, which has already disabled the input
+    screen.wait_for(lambda: element.get_attribute('value') == 'A')
+
+
+def test_clearing_textarea_on_enter(screen: Screen):
+    @ui.page('/')
+    def page():
+        def send() -> None:
+            ui.label(f'sent: {text.value}')
+            text.value = ''
+
+        text = ui.textarea('Text').on('keydown.enter', send)
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    for word in ['Hello', 'world']:
+        element.send_keys(word + Keys.ENTER)  # the browser adds the line break after the server got the key event
+        screen.should_contain(f'sent: {word}')
+        screen.wait_for(lambda: element.get_attribute('value') == '')
+
+
 def test_switching_focus(screen: Screen):
     @ui.page('/')
     def page():

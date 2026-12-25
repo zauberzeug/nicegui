@@ -1,7 +1,7 @@
 import httpx2
 
 from nicegui import APIRouter, app, ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_prefix(screen: Screen):
@@ -92,3 +92,71 @@ def test_link_to_page_of_included_routers(screen: Screen):
     screen.click('Go')
     screen.should_contain('the subpage')
     assert screen.current_path == '/v2/outer/middle/inner/sub'
+
+
+async def test_router_page_does_not_remove_app_route(user: User):
+    @ui.page('/')
+    def home():
+        ui.label('Home')
+
+    admin = APIRouter()
+
+    @admin.page('/')
+    def admin_v1():
+        ui.label('Admin v1')
+
+    @admin.page('/')
+    def admin_v2():
+        ui.label('Admin v2')
+
+    app.include_router(admin, prefix='/admin')
+
+    await user.open('/')
+    await user.should_see('Home')
+
+    await user.open('/admin/')
+    await user.should_see('Admin v2')
+
+    @admin.page('/')
+    def admin_v3():
+        ui.label('Admin v3')
+
+    await user.open('/')
+    await user.should_see('Home')
+
+    await user.open('/admin/')
+    await user.should_see('Admin v3')
+
+
+async def test_page_preserves_other_http_methods(user: User):
+    router = APIRouter(prefix='/auth')
+
+    @router.post('/login')
+    def do_login():
+        return {'ok': True}
+
+    @router.page('/login')
+    def login():
+        ui.label('Login')
+
+    app.include_router(router)
+
+    @router.page('/login')
+    def login_v2():
+        ui.label('Login v2')
+
+    await user.open('/auth/login')
+    await user.should_see('Login v2')
+    assert (await user.http_client.post('/auth/login')).status_code == 200
+
+    @app.post('/login')
+    def do_app_login():
+        return {'ok': True}
+
+    @ui.page('/login')
+    def app_login():
+        ui.label('App login')
+
+    await user.open('/login')
+    await user.should_see('App login')
+    assert (await user.http_client.post('/login')).status_code == 200

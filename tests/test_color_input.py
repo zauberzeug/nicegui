@@ -53,7 +53,7 @@ def test_picking_color(screen: Screen):
     screen.click_at_position(screen.find('HEX'), x=0, y=60)
     content = screen.find_by_class('q-color-picker__header-content')
     assert content.value_of_css_property('background-color') in {'rgba(245, 186, 186, 1)', 'rgba(245, 184, 184, 1)'}
-    assert output.text in {'#f5baba', '#f5b8b8'}
+    screen.wait_for(lambda: output.text in {'#f5baba', '#f5b8b8'})
 
     screen.type(Keys.ESCAPE)
     screen.should_not_contain('HEX')

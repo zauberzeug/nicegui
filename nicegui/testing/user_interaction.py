@@ -89,7 +89,8 @@ class UserInteraction(Generic[T]):
                 if isinstance(element, ui.number):
                     current = element._value_to_model_value(element.value) or ''  # pylint: disable=protected-access
                     element.value = float(current + text)
-                elif isinstance(element, (ui.input, ui.editor, ui.codemirror)):
+                elif isinstance(element, (ui.input, ui.editor, ui.codemirror,
+                                          ui.date_input, ui.time_input, ui.color_input)):
                     element.value = (element.value or '') + text
                 else:
                     raise TypeError(f'Element of type {type(element)} does not support typing')
@@ -208,7 +209,8 @@ class UserInteraction(Generic[T]):
                         else:
                             if element.props.get('accordion'):
                                 # QTree collapses the expandable siblings, on root level all of them
-                                parent = next((n for n in element.nodes() if target in n.get(CHILDREN_KEY, [])), None)
+                                parent = next((n for n in element.nodes()
+                                               if target in (n.get(CHILDREN_KEY) or [])), None)
                                 siblings = parent[CHILDREN_KEY] if parent is not None else element.props['nodes']
                                 collapsing = {n.get(NODE_KEY) for n in siblings if n is not target and
                                               (parent is None or (not n.get('disabled') and n.get('expandable') is not False))}

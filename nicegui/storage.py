@@ -229,8 +229,8 @@ class Storage:
         self._general.clear()
         for storage in (*self._users.values(), *self._tabs.values()):
             storage.clear()  # only remove the content, because connected clients still use these objects
-        if not helpers.is_pytest():
-            context.client.storage.clear()
+        for client in core.app.clients():
+            client.storage.clear()
         for filepath in self.path.glob('storage-*.json'):
             helpers.unlink_with_retry(filepath, missing_ok=True)
         for tmp_path in self.path.glob('storage-*.json.tmp'):

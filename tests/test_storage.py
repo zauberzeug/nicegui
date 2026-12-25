@@ -240,19 +240,19 @@ async def test_using_storage_after_clearing(user: User):
     @ui.page('/')
     async def page():
         await context.client.connected()
-        app.storage.user['old'] = app.storage.tab['old'] = 1
+        app.storage.user['old'] = app.storage.tab['old'] = app.storage.client['old'] = 1
 
         def clear() -> None:
             app.storage.clear()
-            app.storage.user['new'] = app.storage.tab['new'] = 2
-            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}')
+            app.storage.user['new'] = app.storage.tab['new'] = app.storage.client['new'] = 2
+            ui.label(f'user: {app.storage.user}, tab: {app.storage.tab}, client: {app.storage.client}')
 
         ui.button('Clear', on_click=clear)
 
     await user.open('/')
     await user.should_see('Clear')
     user.find('Clear').click()
-    await user.should_see("user: {'new': 2}, tab: {'new': 2}")
+    await user.should_see("user: {'new': 2}, tab: {'new': 2}, client: {'new': 2}")
 
 
 async def test_tab_storage_in_sync_connect_handler(user: User):
@@ -554,9 +554,9 @@ async def test_cancelled_backup_does_not_leak_a_file_handle(user: User, tmp_path
     cancelled = 0
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        # cancel while the write is in flight, a few dozen microseconds after the task starts;
-        # the spread keeps this reliable on slower machines too
-        for i, delay in enumerate([0.00002, 0.00005, 0.0001, 0.0002]):
+        # cancel while the write is in flight: after a delay of 0 the task is always still awaiting it;
+        # the other delays also try a few dozen microseconds later, which a slower machine may miss
+        for i, delay in enumerate([0, 0.00002, 0.00005, 0.0001, 0.0002]):
             for j in range(10):
                 d = FilePersistentDict(tmp_path / f'storage-{i}-{j}.json', encoding='utf-8')
                 d['key'] = 'value'  # schedules the async backup task

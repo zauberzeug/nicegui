@@ -59,24 +59,25 @@ def test_adding_elements_with_async_await(screen: Screen):
 def test_autoupdate_after_connected(screen: Screen):
     @ui.page('/')
     async def page():
+        button = ui.button('next')
         ui.label('before connected')
         await ui.context.client.connected()
         ui.label('after connected')
-        await asyncio.sleep(1)
+        await button.clicked()
         ui.label('one')
-        await asyncio.sleep(1)
+        await button.clicked()
         ui.label('two')
-        await asyncio.sleep(1)
+        await button.clicked()
         ui.label('three')
 
     screen.open('/')
     screen.should_contain('before connected')
     screen.should_contain('after connected')
-    screen.should_not_contain('one', duration=0.5)
+    screen.click('next')
     screen.wait_for('one')
-    screen.should_not_contain('two', duration=0.5)
+    screen.click('next')
     screen.wait_for('two')
-    screen.should_not_contain('three', duration=0.5)
+    screen.click('next')
     screen.wait_for('three')
 
 
@@ -86,17 +87,18 @@ def test_autoupdate_on_async_event_handler(screen: Screen):
         async def open_dialog():
             with ui.dialog() as dialog, ui.card():
                 label = ui.label('This should be visible')
+                button = ui.button('next')
             dialog.open()
-            await asyncio.sleep(1)
-            label.text = 'New text after 1 second'
+            await button.clicked()
+            label.text = 'New text'
 
         ui.button('Dialog', on_click=open_dialog)
 
     screen.open('/')
     screen.click('Dialog')
     screen.should_contain('This should be visible')
-    screen.should_not_contain('New text after 1 second', duration=0.5)
-    screen.should_contain('New text after 1 second')
+    screen.click('next')
+    screen.should_contain('New text')
 
 
 def test_autoupdate_on_async_timer_callback(screen: Screen):
@@ -104,17 +106,17 @@ def test_autoupdate_on_async_timer_callback(screen: Screen):
     def page():
         async def update():
             ui.label('1')
-            await asyncio.sleep(1.0)
+            await button.clicked()
             ui.label('2')
         ui.label('0')
-        ui.button('start', on_click=lambda: ui.timer(2.0, update, once=True))
+        ui.button('start', on_click=lambda: ui.timer(0, update, once=True))
+        button = ui.button('next')
 
     screen.open('/')
     screen.click('start')
     screen.should_contain('0')
-    screen.should_not_contain('1', duration=0.5)
     screen.wait_for('1')
-    screen.should_not_contain('2', duration=0.5)
+    screen.click('next')
     screen.wait_for('2')
 
 

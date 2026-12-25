@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from typing import Literal
 
 import pytest
@@ -8,7 +9,7 @@ from selenium.webdriver.common.actions.mouse_button import MouseButton
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
-from nicegui import events, ui
+from nicegui import Client, events, ui
 from nicegui.testing import Screen
 
 
@@ -82,15 +83,16 @@ def test_event_with_update_before_await(screen: Screen):
     def page():
         async def update():
             ui.label('1')
-            await asyncio.sleep(1.0)
+            await button.clicked()
             ui.label('2')
 
         ui.button('update', on_click=update)
+        button = ui.button('next')
 
     screen.open('/')
     screen.click('update')
     screen.should_contain('1')
-    screen.should_not_contain('2')
+    screen.click('next')
     screen.should_contain('2')
 
 
@@ -109,7 +111,7 @@ def test_event_modifiers(screen: Screen):
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="B"]').send_keys('xy')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="C"]').send_keys('xx')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="D"]').send_keys('Xx')
-    assert events == ['A', 'B', 'C', 'D']
+    screen.wait_for(lambda: events == ['A', 'B', 'C', 'D'])
 
 
 def test_mouse_button_and_exact_modifiers(screen: Screen):
@@ -149,15 +151,13 @@ def test_throttling(screen: Screen):
     screen.click('Test')
     screen.click('Test')
     screen.click('Test')
-    assert events == [1, 2, 1, 1]
-
-    screen.wait(1.1)
-    assert events == [1, 2, 1, 1, 2]
+    screen.wait_for(lambda: events[:4] == [1, 2, 1, 1])
+    screen.wait_for(lambda: events == [1, 2, 1, 1, 2])
 
     screen.click('Test')
     screen.click('Test')
     screen.click('Test')
-    assert events == [1, 2, 1, 1, 2, 1, 2, 1, 1]
+    screen.wait_for(lambda: events == [1, 2, 1, 1, 2, 1, 2, 1, 1])
 
 
 def test_throttling_variants(screen: Screen):
@@ -173,17 +173,18 @@ def test_throttling_variants(screen: Screen):
     screen.open('/')
     value = 1
     screen.click('Both')
+    screen.wait_for(lambda: events == [1])
     value = 2
     screen.click('Both')
     value = 3
     screen.click('Both')
     assert events == [1]
-    screen.wait(1.1)
-    assert events == [1, 3]
+    screen.wait_for(lambda: events == [1, 3])
 
     events = []
     value = 1
     screen.click('Leading')
+    screen.wait_for(lambda: events == [1])
     value = 2
     screen.click('Leading')
     value = 3
@@ -200,8 +201,7 @@ def test_throttling_variants(screen: Screen):
     value = 3
     screen.click('Trailing')
     assert events == []  # pylint: disable=use-implicit-booleaness-not-comparison
-    screen.wait(1.1)
-    assert events == [3]
+    screen.wait_for(lambda: events == [3])
 
 
 @pytest.mark.parametrize('attribute', ['disabled', 'hidden'])
@@ -298,7 +298,7 @@ async def test_late_event_registration(screen: Screen):
     screen.open('/')
     screen.should_contain('Ready')
     screen.selenium.find_element(By.XPATH, '//*[@aria-label="Name"]').send_keys('ab')
-    assert events == ['A', 'B']
+    screen.wait_for(lambda: events == ['A', 'B'])
     assert 'Event listeners changed after initial definition. Re-rendering affected elements.' in screen.render_js_logs()
     screen.assert_py_logger('WARNING',
                             'Event listeners changed after initial definition. Re-rendering affected elements.')
@@ -320,3 +320,28 @@ def test_late_global_event_registration(screen: Screen):
         'the page must not be re-rendered (see #6248)'
     screen.selenium.execute_script('emitEvent("some_event")')
     screen.wait_for(lambda: events == ['fired'])
+
+
+def test_order_of_events_before_handshake(screen: Screen, monkeypatch: pytest.MonkeyPatch):
+    texts = []
+    typing_done = threading.Event()
+    handle_handshake = Client.handle_handshake
+
+    async def handle_handshake_after_typing(*args) -> None:
+        await asyncio.to_thread(typing_done.wait, timeout=10.0)
+        await handle_handshake(*args)
+    monkeypatch.setattr(Client, 'handle_handshake', handle_handshake_after_typing)
+
+    @ui.page('/')
+    def page():
+        ui.input('Text', on_change=lambda e: texts.append(e.value))
+
+    screen.start_server()
+    screen.selenium.get(screen.url)  # in contrast to `screen.open`, this doesn't wait for the connection
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    for letter in 'abcdefgh':
+        element.send_keys(letter)
+    assert not texts
+    typing_done.set()
+    screen.wait_for(lambda: len(texts) == 8)
+    assert texts == ['a', 'ab', 'abc', 'abcd', 'abcde', 'abcdef', 'abcdefg', 'abcdefgh']

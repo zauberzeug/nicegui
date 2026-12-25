@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen, User
 
@@ -146,13 +148,14 @@ async def test_nodes_visibility(user: User):
         trees['collapsed'] = ui.tree([{'id': 'a', 'children': [{'id': 'b'}]}], label_key='id').collapse()
         trees['deep'] = ui.tree([{'id': 'A', 'children': [{'id': 'B', 'children': [{'id': 'C'}]}]}],
                                 label_key='id').expand(['B'])
-        trees['filtered'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}, {'id': 'Cherry'}]}],
-                                    label_key='id').expand().set_filter('a')
+        trees['filtered'] = ui.tree([{'id': 'fruits', 'children': [
+            {'id': 'Apple'}, {'id': 'Banana'}, {'id': 'Cherry', 'children': None},
+        ]}], label_key='id').expand().set_filter('a')
         trees['filtered_parent'] = ui.tree([{'id': 'fruits', 'children': [{'id': 'Apple'}, {'id': 'Banana'}]}],
                                            label_key='id').expand().set_filter('fruit')
         trees['incomplete'] = ui.tree([  # no ids, no label on a
             {'label': 'orphan'},
-            {'id': 'a', 'children': [{'label': 'leaf'}]},
+            {'id': 'a', 'children': [{'label': 'leaf', 'children': None}]},
         ])
 
     await user.open('/')
@@ -181,6 +184,35 @@ async def test_nodes_visibility(user: User):
     assert ids(trees['incomplete'], visible=True) == [None, 'a']
     trees['incomplete'].expand()  # must skip the nodes without key
     await user.should_see('leaf')
+
+
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose quick consecutive tree actions (#6652)
+def test_quick_consecutive_actions_on_slow_connection(screen: Screen):
+    selected_events: list[str | None] = []
+
+    @ui.page('/')
+    def page():
+        tree = ui.tree([
+            {'id': 'a', 'label': 'Alpha', 'children': [{'id': 'a1', 'label': 'Alpha 1'}]},
+            {'id': 'b', 'label': 'Beta', 'children': [{'id': 'b1', 'label': 'Beta 1'}]},
+        ], tick_strategy='leaf', on_expand=lambda _: None, on_select=lambda e: selected_events.append(e.value))
+        ui.label().bind_text_from(tree.props, 'expanded', lambda x: f'Expanded: {sorted(x)}')
+        ui.label().bind_text_from(tree.props, 'ticked', lambda x: f'Ticked: {sorted(x)}')
+
+    screen.open('/')
+    for arrow in screen.find_all_by_class('q-tree__arrow'):
+        arrow.click()
+    screen.should_contain("Expanded: ['a', 'b']")
+
+    for checkbox in screen.find_all_by_class('q-checkbox')[1::2]:  # the two leaf nodes
+        checkbox.click()
+    screen.should_contain("Ticked: ['a1', 'b1']")
+    assert len(screen.find_all_by_class('q-checkbox__inner--truthy')) == 4  # 2 leaves + 2 parents
+
+    label = screen.find('Alpha')
+    label.click()
+    label.click()
+    screen.wait_for(lambda: selected_events == ['a', None])
 
 
 def test_lazy_load(screen: Screen):
