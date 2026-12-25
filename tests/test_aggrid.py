@@ -90,14 +90,18 @@ def test_html_columns(screen: Screen):
     @ui.page('/')
     def page():
         ui.aggrid({
-            'columnDefs': [{'field': 'name'}, {'field': 'age'}],
-            'rowData': [{'name': '<span class="text-bold">Alice</span>', 'age': 18}],
-        }, html_columns=[0])
+            'columnDefs': [{'field': 'name'}, {'field': 'count'}, {'field': 'active'}, {'field': 'empty'}],
+            'rowData': [{'name': '<span class="text-bold">Alice</span>', 'count': 0, 'active': False, 'empty': None}],
+        }, html_columns=[0, 1, 2, 3])
 
     screen.open('/')
     screen.should_contain('Alice')
     screen.should_not_contain('<span')
     assert 'text-bold' in (screen.find('Alice').get_attribute('class') or '')
+    cells = screen.selenium.execute_script(
+        'return Array.from(document.querySelectorAll(".ag-cell")).map(el => el.textContent);'
+    )
+    assert cells == ['Alice', '0', 'false', '']
 
 
 def test_dynamic_method(screen: Screen):
