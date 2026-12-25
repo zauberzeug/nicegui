@@ -88,10 +88,16 @@ class Visibility:
         :param forward: A function to apply to the value before applying it to the target (default: identity).
         :param backward: A function to apply to the value before applying it to this element (default: identity).
         :param value: If specified, the element will be visible only when the target value is equal to this value.
+            Unless ``forward`` is specified or ``value`` is ``True``, the binding then works one way only,
+            from the target to this element.
         :param strict: Whether to check (and raise) if the target object has the specified property (default: None,
             performs a check if the object is not a dictionary, *added in version 3.0.0*).
         """
         if value is not None:
+            if forward is None and value is not True:
+                # the visibility does not tell which value to write to the target
+                return self.bind_visibility_from(target_object, target_name, value=value, strict=strict)
+
             def backward(x):  # pylint: disable=function-redefined
                 return x == value
         bind(self, 'visible', target_object, target_name,

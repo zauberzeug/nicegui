@@ -589,3 +589,22 @@ def test_bindable_property_with_custom_attribute_name(nicegui_reset_globals) -> 
 
     model.value = 2
     assert target.value == 2
+
+
+async def test_bind_visibility_with_value(user: User):
+    data = {'mode': 'simple', 'debug': True}
+
+    @ui.page('/')
+    def page():
+        ui.label('Advanced settings').bind_visibility(data, 'mode', value='advanced')
+        ui.label('Debug output').bind_visibility(data, 'debug', value=True)
+
+    await user.open('/')
+    await user.should_not_see('Advanced settings')
+    assert data == {'mode': 'simple', 'debug': True}
+
+    data['mode'] = 'advanced'
+    await user.should_see('Advanced settings')
+
+    user.find('Debug output').elements.pop().set_visibility(False)
+    assert data == {'mode': 'advanced', 'debug': False}
