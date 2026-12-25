@@ -61,7 +61,11 @@ def test_dialog_scroll_behavior(screen: Screen):
         ui.add_css('html { scroll-behavior: smooth }')
         ui.link('Go to bottom', '#bottom')
         ui.link_target('bottom').classes('mt-[2000px]')
-        ui.button('dialog', on_click=lambda: ui.dialog(value=True))
+        closed_dialog = ui.dialog()
+        with ui.dialog() as outer, ui.card():
+            ui.button('open inner', on_click=lambda: ui.dialog(value=True))
+            ui.button('delete closed', on_click=closed_dialog.delete)
+        ui.button('dialog', on_click=outer.open)
 
     screen.open('/')
     screen.click('Go to bottom')
@@ -71,8 +75,19 @@ def test_dialog_scroll_behavior(screen: Screen):
 
     screen.click('dialog')
     screen.wait(0.5)
-    screen.type(Keys.ESCAPE)
+    screen.click('delete closed')
     screen.wait(0.2)
+    assert screen.selenium.execute_script('return document.documentElement.classList.contains("nicegui-dialog-open")')
+
+    screen.click('open inner')
+    screen.wait(0.5)
+    screen.type(Keys.ESCAPE)
+    screen.wait(0.3)
+    assert screen.selenium.execute_script('return document.documentElement.classList.contains("nicegui-dialog-open")')
+
+    screen.type(Keys.ESCAPE)
+    screen.wait(0.3)
+    assert not screen.selenium.execute_script('return document.documentElement.classList.contains("nicegui-dialog-open")')
     assert screen.selenium.execute_script('return window.scrollY') == position
 
 
