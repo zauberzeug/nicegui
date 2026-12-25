@@ -798,6 +798,7 @@ def test_sub_page_with_query_parameters(screen: Screen, use_page_arguments: bool
     screen.click('Button to main')
     screen.should_contain('access: button')
     assert calls == {'index': 1, 'main_content': 3}
+    screen.wait_for(lambda: screen.current_path == '/?access=button')
 
     screen.click('Button to main')
     screen.should_contain('access: button')
