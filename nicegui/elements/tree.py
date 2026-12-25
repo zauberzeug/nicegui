@@ -67,7 +67,9 @@ class Tree(FilterElement):
                                                  value=e.args, previous_value=previous_value)
                 for handler in handlers:
                     handle_event(handler, args)
-            self.on(f'update:{name}', handle)
+            # apply the new prop immediately on the client so quick consecutive actions do not overwrite each other
+            self.on(f'update:{name}', handle,
+                    js_handler=f'(value) => {{ mounted_app.elements[{self.id}].props["{name}"] = value; emit(value); }}')
         register_change_handlers('selected', self._select_handlers)
         register_change_handlers('expanded', self._expand_handlers)
         register_change_handlers('ticked', self._tick_handlers)
