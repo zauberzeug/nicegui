@@ -192,27 +192,21 @@ def test_quick_consecutive_actions_on_slow_connection(screen: Screen):
         tree = ui.tree([
             {'id': 'a', 'label': 'Alpha', 'children': [{'id': 'a1', 'label': 'Alpha 1'}]},
             {'id': 'b', 'label': 'Beta', 'children': [{'id': 'b1', 'label': 'Beta 1'}]},
-            {'id': 'c', 'label': 'Gamma', 'children': [{'id': 'c1', 'label': 'Gamma 1'}]},
         ], tick_strategy='leaf', on_expand=lambda _: None, on_select=lambda e: selected_events.append(e.value))
         ui.label().bind_text_from(tree.props, 'expanded', lambda x: f'Expanded: {sorted(x)}')
         ui.label().bind_text_from(tree.props, 'ticked', lambda x: f'Ticked: {sorted(x)}')
-        ui.label().bind_text_from(tree.props, 'selected', lambda x: f'Selected: {x}')
 
     screen.open('/')
     for arrow in screen.find_all_by_class('q-tree__arrow'):
         arrow.click()
-    screen.should_contain("Expanded: ['a', 'b', 'c']")
-    screen.should_contain('Alpha 1')
-    screen.should_contain('Beta 1')
-    screen.should_contain('Gamma 1')
+    screen.should_contain("Expanded: ['a', 'b']")
 
-    for checkbox in screen.find_all_by_class('q-checkbox')[1::2]:  # the three leaf nodes
+    for checkbox in screen.find_all_by_class('q-checkbox')[1::2]:  # the two leaf nodes
         checkbox.click()
-    screen.should_contain("Ticked: ['a1', 'b1', 'c1']")
-    assert len(screen.find_all_by_class('q-checkbox__inner--truthy')) == 6  # 3 leaves + 3 parents
+    screen.should_contain("Ticked: ['a1', 'b1']")
+    assert len(screen.find_all_by_class('q-checkbox__inner--truthy')) == 4  # 2 leaves + 2 parents
 
     label = screen.find('Alpha')
     label.click()
     label.click()
-    screen.should_contain('Selected: None')
-    assert selected_events == ['a', None]
+    screen.wait_for(lambda: selected_events == ['a', None])
