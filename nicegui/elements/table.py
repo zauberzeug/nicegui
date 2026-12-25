@@ -288,7 +288,7 @@ class Table(FilterElement, component='table.js'):
         :param df: Pandas DataFrame
         :param clear_selection: whether to clear the selection (default: True)
         :param columns: list of column objects (defaults to the columns of the dataframe)
-        :param column_defaults: optional default column properties
+        :param column_defaults: optional default column properties (fills in missing values of existing columns, see ``column_defaults``)
         """
         rows, columns_from_df = self._pandas_df_to_rows_and_columns(df)
         self._update_table(rows, columns_from_df, clear_selection, columns, column_defaults)
@@ -305,7 +305,7 @@ class Table(FilterElement, component='table.js'):
         :param df: Polars DataFrame
         :param clear_selection: whether to clear the selection (default: True)
         :param columns: list of column objects (defaults to the columns of the dataframe)
-        :param column_defaults: optional default column properties
+        :param column_defaults: optional default column properties (fills in missing values of existing columns, see ``column_defaults``)
         """
         rows, columns_from_df = self._polars_df_to_rows_and_columns(df)
         self._update_table(rows, columns_from_df, clear_selection, columns, column_defaults)
