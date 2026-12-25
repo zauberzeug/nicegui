@@ -288,7 +288,7 @@ class Table(FilterElement, component='table.js'):
         :param df: Pandas DataFrame
         :param clear_selection: whether to clear the selection (default: True)
         :param columns: list of column objects (defaults to the columns of the dataframe)
-        :param column_defaults: optional default column properties
+        :param column_defaults: optional default column properties (fills in missing values of existing columns, see ``column_defaults``)
         """
         rows, columns_from_df = self._pandas_df_to_rows_and_columns(df)
         self._update_table(rows, columns_from_df, clear_selection, columns, column_defaults)
@@ -305,7 +305,7 @@ class Table(FilterElement, component='table.js'):
         :param df: Polars DataFrame
         :param clear_selection: whether to clear the selection (default: True)
         :param columns: list of column objects (defaults to the columns of the dataframe)
-        :param column_defaults: optional default column properties
+        :param column_defaults: optional default column properties (fills in missing values of existing columns, see ``column_defaults``)
         """
         rows, columns_from_df = self._polars_df_to_rows_and_columns(df)
         self._update_table(rows, columns_from_df, clear_selection, columns, column_defaults)
@@ -322,6 +322,8 @@ class Table(FilterElement, component='table.js'):
             self._column_defaults = column_defaults
         if columns or self._use_columns_from_df:
             self.columns[:] = self._normalize_columns(columns or columns_from_df)
+        elif column_defaults is not None:
+            self.columns[:] = self._normalize_columns(self.columns)
         if clear_selection:
             self.selected.clear()
 
@@ -362,7 +364,11 @@ class Table(FilterElement, component='table.js'):
 
     @property
     def column_defaults(self) -> dict | None:
-        """Default column properties."""
+        """Default column properties.
+
+        Defaults fill in missing values, but never replace existing ones, including those from previous defaults.
+        To apply different defaults, set this property and assign the original column definitions to ``columns`` again.
+        """
         return self._column_defaults
 
     @column_defaults.setter

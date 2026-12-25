@@ -506,6 +506,25 @@ def test_default_column_parameters(screen: Screen):
     assert len(screen.find_all_by_class('sortable')) == 2
 
 
+async def test_update_from_pandas_with_column_defaults(user: User):
+    table: ui.table
+
+    @ui.page('/')
+    def page():
+        nonlocal table
+        table = ui.table(rows=[], columns=[
+            {'name': 'a', 'field': 'a'},
+            {'name': 'b', 'field': 'b', 'align': 'left'},
+        ])
+
+    await user.open('/')
+    table.update_from_pandas(pd.DataFrame({'a': [1], 'b': [2]}), column_defaults={'align': 'right'})
+    assert table.columns == [
+        {'name': 'a', 'field': 'a', 'align': 'right'},
+        {'name': 'b', 'field': 'b', 'align': 'left'},
+    ]
+
+
 @pytest.mark.parametrize('df_type', ['pandas', 'polars'])
 def test_columns_from_df(screen: Screen, df_type: str):
     @ui.page('/')
