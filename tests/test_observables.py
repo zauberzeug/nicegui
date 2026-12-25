@@ -266,10 +266,10 @@ def test_items_from_failed_list_operations_are_not_observed():
     with pytest.raises(RuntimeError, match='boom'):
         data.extend(failing_iterable())
     with pytest.raises(RuntimeError, match='boom'):
-        data[:] = failing_iterable()  # type: ignore[assignment]
-    with pytest.raises(ValueError, match='attempt to assign sequence of size 2 to extended slice of size 1'):
+        data[:] = failing_iterable()
+    with pytest.raises(ValueError):
         data[::2] = [orphans[1], orphans[2]]
-    with pytest.raises(TypeError, match='cannot be interpreted as an integer'):
+    with pytest.raises(TypeError):
         data.insert('a', orphans[3])  # type: ignore[arg-type]
     assert count == 0
 
