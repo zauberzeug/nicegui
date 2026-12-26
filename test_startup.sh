@@ -21,7 +21,7 @@ run() {
     local exitcode=0
     local timeout_seconds=15
     local kill_after_seconds=5
-    { timeout -k "$kill_after_seconds" "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds"); } > "$output_file" 2>&1 &
+    timeout -k "$kill_after_seconds" "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds") > "$output_file" 2>&1 &
     local pid=$!
 
     local ready=0
@@ -41,13 +41,15 @@ run() {
         local url
         url=$(grep -Eo "http://(127\.0\.0\.1|localhost):[0-9]+" "$output_file" | head -n 1 || true)
         request "${url:-http://127.0.0.1:8080}/" > "$request_output_file" 2>&1 || exitcode=1
+        sleep 2 # let errors after the first request show up
+        kill "$pid" 2>/dev/null || true # no need to wait for the timeout
     else
         exitcode=1
     fi
 
     local process_exit=0
     wait "$pid" || process_exit=$?
-    [[ $process_exit -eq 124 ]] && process_exit=0 # 124: stopped by the timeout above as intended; 137: ignored SIGTERM for $kill_after_seconds s and was killed
+    [[ $process_exit -eq 124 || $process_exit -eq 143 ]] && process_exit=0 # 124, 143: stopped by the timeout or the kill above as intended; 137: ignored SIGTERM for $kill_after_seconds s and was killed
     [[ $process_exit -ne 0 ]] && exitcode=$process_exit
     local output
     output=$(cat "$output_file")
