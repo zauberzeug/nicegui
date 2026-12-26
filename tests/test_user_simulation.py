@@ -1101,8 +1101,11 @@ async def test_clearing_disabled_element(user: User) -> None:
     (ui.date_input, '2025-01-01', ''),
     (ui.time_input, '12:00', ''),
     (ui.color_input, '#ff0000', ''),
+    (ui.editor, 'abc', ''),
+    (ui.codemirror, 'abc', ''),
+    (ui.input_chips, ['A', 'B'], []),
 ])
-async def test_clearing_value_elements(user: User, kind: type[ValueElement[str]], initial: Any, expected: Any) -> None:
+async def test_clearing_value_elements(user: User, kind: type[ValueElement[Any]], initial: Any, expected: Any) -> None:
     @ui.page('/')
     def page():
         kind(value=initial)
@@ -1110,6 +1113,23 @@ async def test_clearing_value_elements(user: User, kind: type[ValueElement[str]]
     await user.open('/')
     user.find(kind).clear()
     assert next(iter(user.find(kind).elements)).value == expected
+
+
+async def test_clearing_multiple_selection(user: User) -> None:
+    @ui.page('/')
+    def page():
+        ui.select(['A', 'B', 'C'], multiple=True, value=['A', 'B'], on_change=lambda e: ui.notify(f'Changed: {e.value}'))
+
+    await user.open('/')
+    await user.should_see('A')
+
+    user.find(ui.select).clear()
+    await user.should_see('Changed: []')
+    await user.should_not_see('A')
+
+    user.find(ui.select).click()
+    user.find('C').click()
+    await user.should_see("Changed: ['C']")
 
 
 async def test_drawer(user: User):
