@@ -61,6 +61,7 @@ class Input(LabelElement, ValidationElement[str], DisableableElement, component=
         self._props['for'] = self.html_id
         self._props.set_optional('placeholder', placeholder)
         self._props['type'] = 'password' if password else 'text'
+        self.on('blur', self._show_replaced_value, [])
 
         if password_toggle_button:
             with self.add_slot('append'):
