@@ -53,7 +53,7 @@ class TabPanel(DisableableElement, default_classes='nicegui-tab-panel'):
 class Tabs(ValueElement[str | Tab | TabPanel | None]):
 
     def __init__(self, *,
-                 value: Tab | TabPanel | None = None,
+                 value: Tab | TabPanel | str | None = None,
                  on_change: Handler[ValueChangeEventArguments[str | Tab | TabPanel | None]] | None = None,
                  ) -> None:
         """Tabs
