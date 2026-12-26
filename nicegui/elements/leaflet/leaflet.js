@@ -125,6 +125,8 @@ export default {
         },
       });
       this.map.addControl(drawControl);
+      this.drawnItems = drawnItems;
+      this.drawToolbars = Object.values(drawControl._toolbars);
       if (!this.hideDrawnItems) {
         this.map.on("draw:created", (e) => drawnItems.addLayer(e.layer));
       }
@@ -162,7 +164,11 @@ export default {
       this.map.eachLayer((layer) => layer.id === id && this.map.removeLayer(layer));
     },
     clear_layers() {
-      this.map.eachLayer((layer) => this.map.removeLayer(layer));
+      // end an active draw, edit or delete mode, because removing its layers would leave the toolbar stuck
+      this.drawToolbars?.forEach((toolbar) => toolbar.disable());
+      this.drawnItems?.clearLayers();
+      // keep the (now empty) group on the map, because it displays the shapes drawn from now on
+      this.map.eachLayer((layer) => layer !== this.drawnItems && this.map.removeLayer(layer));
     },
     run_map_method(name, ...args) {
       if (name.startsWith(":")) {
