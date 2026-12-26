@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from itertools import accumulate, chain, repeat
-from typing import Self, get_args
+from typing import Any, Self, get_args
 
 from ... import helpers
 from ...defaults import DEFAULT_PROP, resolve_defaults
@@ -111,12 +111,12 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
         :param line_tooltips: initial mapping of 1-indexed line numbers to tooltip content (default: ``None``, *added in version 3.13.0*)
         :param line_tooltip_html: render tooltip content as sanitized HTML rather than plain text (default: ``False``, *added in version 3.13.0*)
         """
-        super().__init__(value=_normalize_line_breaks(value), on_value_change=self._update_codepoints, keymap=keymap,
+        super().__init__(value=_normalize_line_breaks(value), on_value_change=self._update_client_document, keymap=keymap,
                          decorations=decorations, decoration_html=decoration_html,
                          line_anchors=line_anchors, on_anchor_change=on_anchor_change,
                          on_selection_change=on_selection_change, on_focus_change=on_focus_change,
                          on_viewport_change=on_viewport_change, on_geometry_change=on_geometry_change)
-        self._codepoints = self._encode_codepoints(self.value or '')
+        self._update_client_document()
         if on_change is not None:
             super().on_value_change(on_change)
 
@@ -216,25 +216,35 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
         return _normalize_line_breaks(value)
 
     def _event_args_to_value(self, e: GenericEventArguments) -> str:
-        """The event contains a change set which is applied to the current value."""
+        """The event contains a change set which is applied to the document in the browser."""
         return self._apply_change_set(e.args['sections'], e.args['inserted'])
 
     @staticmethod
     def _encode_codepoints(doc: str) -> bytes:
         return b''.join(b'\0\1' if ord(c) > 0xFFFF else b'\1' for c in doc)
 
-    def _update_codepoints(self) -> None:
-        """Update ``self._codepoints`` as a concatenation of "1" for code points <=0xFFFF and "01" for code points >0xFFFF.
+    def _update_client_document(self) -> None:
+        """Set the document change sets from the browser refer to, and its code points, to the current value.
 
+        The document differs from the value after a change handler has replaced what the user typed,
+        because the browser keeps showing the typed text until the next update.
+
+        ``self._codepoints`` is a concatenation of "1" for code points <=0xFFFF and "01" for code points >0xFFFF.
         This captures how many Unicode code points are encoded by each UTF-16 code unit.
         This is used to convert JavaScript string indices to Python by summing ``self._codepoints`` up to the JavaScript index.
         """
         if not self._send_update_on_value_change:
-            return  # the update is triggered by the user and codepoints are updated incrementally
-        self._codepoints = self._encode_codepoints(self.value or '')
+            return  # the update is triggered by the user and the document is updated incrementally
+        self._client_document = self.value or ''
+        self._codepoints = self._encode_codepoints(self._client_document)
+
+    def _to_dict(self) -> dict[str, Any]:
+        if self._client_document != (self.value or ''):
+            self._update_client_document()  # the browser is about to show the current value
+        return super()._to_dict()
 
     def _apply_change_set(self, sections: list[int], inserted: list[list[str]]) -> str:
-        document = self.value or ''
+        document = self._client_document
         old_lengths = sections[::2]
         new_lengths = sections[1::2]
         end_positions = accumulate(old_lengths)
@@ -254,7 +264,8 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
                 document_parts.append(joined_insert)
                 codepoint_parts.append(self._encode_codepoints(joined_insert))
         self._codepoints = b''.join(codepoint_parts)
-        return ''.join(document_parts)
+        self._client_document = ''.join(document_parts)
+        return self._client_document
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self._props.get(self.VALUE_PROP)]

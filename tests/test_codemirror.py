@@ -88,6 +88,29 @@ def test_set_value_preserves_cursor(screen: Screen):
     screen.wait_for(lambda: editor.value == 'Hello, Earth\nHello Moon')
 
 
+def test_typing_after_change_handler_replaced_value(screen: Screen):
+    editor: ui.codemirror
+
+    @ui.page('/')
+    def page():
+        nonlocal editor
+        editor = ui.codemirror(on_change=lambda e: e.sender.set_value(e.value.replace('tbd', 'to be defined')))
+
+    screen.open('/')
+    cm = screen.selenium.find_element(By.XPATH, '//*[contains(@class, "cm-content")]')
+    cm.click()
+    cm.send_keys('tbd')
+    screen.wait_for(lambda: editor.value == 'to be defined')
+
+    cm.send_keys('!')
+    screen.wait_for(lambda: editor.value == 'to be defined!')
+
+    editor.update()
+    screen.should_contain('to be defined!')
+    cm.send_keys(Keys.END, '?')
+    screen.wait_for(lambda: editor.value == 'to be defined!?')
+
+
 def test_encode_codepoints():
     assert ui.codemirror._encode_codepoints('') == b''
     assert ui.codemirror._encode_codepoints('Hello') == bytes([1, 1, 1, 1, 1])
