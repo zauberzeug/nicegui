@@ -643,7 +643,7 @@ def test_bindable_dataclass_keeps_defaults_of_fields_without_init(nicegui_reset_
     model = Model()
     assert model == Model()
 
-    target = {}
+    target: dict[str, int] = {}
     binding.bind_to(model, 'value', target, 'value')
     assert len(binding.active_links) == 0
 
