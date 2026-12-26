@@ -66,7 +66,15 @@ class NiceGUIJSONEncoder(json.JSONEncoder):
                 return int(o)
             if isinstance(o, np.floating):
                 return float(o)
+            if isinstance(o, np.datetime64):
+                # meteorjson writes datetime64 as a datetime, so convert via
+                # microseconds (its finest unit) instead of tolist(), which
+                # gives a date for day units and an int for nanoseconds
+                converted = o.astype('datetime64[us]').tolist()
+                return converted.isoformat() if converted is not None else None
             if isinstance(o, np.ndarray):
+                if o.dtype.kind == 'M':
+                    return o.astype('datetime64[us]').tolist()
                 return o.tolist()
         if isinstance(o, (datetime, date, time)):
             return o.isoformat()
