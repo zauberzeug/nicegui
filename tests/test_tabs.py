@@ -1,3 +1,5 @@
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen, User
 
@@ -75,7 +77,8 @@ def test_updating_offscreen_elements_with_update_method(screen: Screen):
     screen.click('Update')
 
 
-async def test_tab_panels_take_the_value_of_the_tabs(user: User):
+@pytest.mark.parametrize('value, expected', [(None, 'B'), ('A', 'A')])
+async def test_tab_panels_take_the_value_of_the_tabs(user: User, value: str | None, expected: str):
     data = {'tab': 'B'}
 
     @ui.page('/')
@@ -83,12 +86,12 @@ async def test_tab_panels_take_the_value_of_the_tabs(user: User):
         with ui.tabs().bind_value(data, 'tab') as tabs:
             ui.tab('A')
             ui.tab('B')
-        with ui.tab_panels(tabs):
+        with ui.tab_panels(tabs, value=value):
             with ui.tab_panel('A'):
                 ui.label('Panel A')
             with ui.tab_panel('B'):
                 ui.label('Panel B')
 
     await user.open('/')
-    await user.should_see('Panel B')
-    assert data == {'tab': 'B'}
+    await user.should_see(f'Panel {expected}')
+    assert data == {'tab': expected}
