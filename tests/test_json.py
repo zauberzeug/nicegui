@@ -5,8 +5,10 @@ Need to ensure that we get the same output regardless of the serializer used.
 """
 
 import sys
+from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
+from enum import Enum
 from uuid import UUID
 
 import numpy as np
@@ -35,6 +37,14 @@ def test_json():
 
     class MySubclass(MyClass):
         pass
+
+    class MyEnum(Enum):
+        A = 'a'
+
+    @dataclass
+    class MyDataclass:
+        value: MyEnum
+        _private: int = 0
 
     register_type(MyClass, lambda obj: {'i': obj.i})
 
@@ -66,6 +76,8 @@ def test_json():
         time(12, 59, 59, 123456),
         np.bool_(True),
         np.bool_(False),
+        MyEnum.A,
+        MyDataclass(value=MyEnum.A),
     ]
 
     for test in tests:
