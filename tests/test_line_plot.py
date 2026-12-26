@@ -20,7 +20,9 @@ async def test_push_empty_data_is_noop(user: User) -> None:
 async def test_push_gaps(user: User, gap: float) -> None:
     @ui.page('/')
     def page():
-        ui.line_plot().push([gap, 1, 2, 3], [[gap, 1, 3, 2]])
+        plot = ui.line_plot()
+        plot.push([gap], [[gap]])
+        plot.push([gap, 1, 2, 3], [[gap, 1, 3, 2]])
 
     await user.open('/')
     axes = user.find(ui.line_plot).elements.pop().fig.gca()
