@@ -1,3 +1,5 @@
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen, User
 
@@ -52,3 +54,20 @@ async def test_done_decoration(user: User):
 
     stepper.value = step_three
     assert done_steps() == ['one', 'two']
+
+
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of several quick clicks (#6652)
+def test_quick_consecutive_clicks(screen: Screen):
+    values: list = []
+
+    @ui.page('/')
+    def page():
+        with ui.stepper(value='one', on_value_change=lambda e: values.append(e.value)) as stepper:
+            for name in ['one', 'two', 'three', 'four']:
+                ui.step(name)
+        ui.button('Next', on_click=stepper.next)
+
+    screen.open('/')
+    for _ in range(3):
+        screen.click('Next')
+    screen.wait_for(lambda: values == ['two', 'three', 'four'])

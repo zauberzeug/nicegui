@@ -7,6 +7,7 @@ from .mixins.value_element import ValueElement
 class Editor(ValueElement[str], DisableableElement, component='editor.js', default_classes='nicegui-editor'):
     VALUE_PROP: str = 'value'
     LOOPBACK = False
+    ANSWER_REPLACED_VALUE = False  # it would replace the text while the user is typing
 
     @resolve_defaults
     def __init__(self,

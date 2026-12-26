@@ -10,6 +10,7 @@ from .mixins.validation_element import ValidationDict, ValidationElement, Valida
 
 class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     LOOPBACK = False
+    ANSWER_REPLACED_VALUE = False  # it would replace the text while the user is typing
 
     @resolve_defaults
     def __init__(self,

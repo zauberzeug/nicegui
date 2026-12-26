@@ -1,3 +1,5 @@
+import pytest
+
 from nicegui import ui
 from nicegui.testing import Screen
 
@@ -36,3 +38,22 @@ def test_fab(screen: Screen):
 
     screen.click('Toggle FAB')
     screen.should_contain('FAB is open')
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_staying_open_without_auto_close(screen: Screen):
+    values: list = []
+
+    @ui.page('/')
+    def page():
+        with ui.fab('menu', label='FAB') as fab:
+            ui.fab_action('info', label='Action', auto_close=False)
+        fab.on_value_change(lambda e: values.append(e.value))
+
+    screen.open('/')
+    screen.click('FAB')
+    screen.click('Action')
+    screen.wait_for(lambda: values == [True, False, True])
+    screen.wait(0.3)
+    assert 'q-fab--opened' in (screen.find_by_css('.q-fab').get_attribute('class') or ''), \
+        'the FAB must not close until the server has reopened it'

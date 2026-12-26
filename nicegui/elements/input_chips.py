@@ -10,7 +10,6 @@ from .mixins.validation_element import ValidationDict, ValidationElement, Valida
 class InputChips(LabelElement, ValidationElement[list[str]], DisableableElement):
     # like in `ui.select`, QSelect derives a new value from its current one, so it must not wait for the server
     LOOPBACK = False
-    ANSWER_REPLACED_VALUE = True
 
     @resolve_defaults
     def __init__(self,

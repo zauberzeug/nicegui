@@ -11,6 +11,8 @@ from .mixins.value_element import ValueElement
 
 class Expansion(SortableElement, IconElement, TextElement, ValueElement[bool], DisableableElement,
                 component='expansion.js', default_classes='nicegui-expansion'):
+    # a click derives the next value from the current one, so it must not wait for the server (#6652)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,

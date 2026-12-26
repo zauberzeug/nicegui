@@ -15,6 +15,7 @@ from .tooltip import Tooltip
 class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableElement, component='select.js'):
     # QSelect derives a new multi-value from its current one, so it must not wait for the server (#6579)
     LOOPBACK = False
+    ANSWER_REPLACED_VALUE = False  # `_handle_client_change` answers on its own
 
     @resolve_defaults
     def __init__(self,

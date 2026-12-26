@@ -24,11 +24,11 @@ class ValueElement(Element, Generic[ValueT]):
     - ``None``: The value is updated automatically by the Vue element.
     '''
 
-    ANSWER_REPLACED_VALUE: bool = False
+    ANSWER_REPLACED_VALUE: bool = True
     '''Whether to answer the client if the value differs from what it sent, e.g. because a change handler replaced it.
 
     Only relevant for elements with ``LOOPBACK = False``, which don't echo changes from the client.
-    Text inputs must not use it, because replacing the text while the user is typing loses characters.
+    Text inputs must turn it off, because replacing the text while the user is typing loses characters.
     '''
 
     class _ValueProperty(BindableProperty):
@@ -188,17 +188,22 @@ class ValueElement(Element, Generic[ValueT]):
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
         new_value = self._event_args_to_value(e)
         if self.LOOPBACK is False:
-            # an unchanged value keeps its model value, which `ui.number` might convert differently by now ("1.0" or "1")
-            self._client_value = self._props[self.VALUE_PROP] if new_value == self.value \
-                else self._value_to_model_value(new_value)
-        client_value = copy.deepcopy(self._client_value) if self.ANSWER_REPLACED_VALUE else None
+            if new_value != self.value:
+                self._client_value = self._value_to_model_value(new_value)
+            elif self.ANSWER_REPLACED_VALUE:
+                self._client_value = e.args  # might differ from the model value, e.g. a removed option of `ui.toggle`
+            else:
+                # keep the model value, which `ui.number` might convert differently by now ("1.0" or "1")
+                self._client_value = self._props[self.VALUE_PROP]
+        should_answer = self.LOOPBACK is False and self.ANSWER_REPLACED_VALUE
+        client_value = copy.deepcopy(self._client_value) if should_answer else None
         self._send_update_on_value_change = self.LOOPBACK is True
         try:
             self.set_value(new_value)
         finally:
             self._send_update_on_value_change = True
             # even if e.g. a validation function raises, the client must not keep a value that was replaced
-            if self.ANSWER_REPLACED_VALUE and not self.is_deleted:
+            if should_answer and not self.is_deleted:
                 self._client_value = client_value  # a copy, because a change handler might edit the value in place
                 if self._props[self.VALUE_PROP] != client_value:
                     self._answer()
