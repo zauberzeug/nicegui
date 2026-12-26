@@ -5,7 +5,9 @@ import time
 import weakref
 from collections.abc import Callable
 
+import pytest
 from fastapi import Response
+from selenium.webdriver.common.action_chains import ActionChains
 
 from nicegui import app, ui
 from nicegui.testing import Screen, User
@@ -109,6 +111,48 @@ def test_leaflet_initializes_when_created_hidden(screen: Screen):
     # the init event is emitted once when the component mounts, so it must not be dropped while the map is hidden;
     # otherwise the map is never created and the marker never shows up
     screen.wait_for(lambda: bool(screen.find_all_by_class('leaflet-marker-icon')))
+
+
+@pytest.mark.parametrize('active_mode', [None, 'edit', 'draw'])
+def test_draw_after_clearing_layers(screen: Screen, active_mode: str | None):
+    @ui.page('/')
+    def page():
+        m = ui.leaflet(draw_control=True).classes('h-96')  # high enough to show the whole toolbar
+        ui.button('Clear map', on_click=m.clear_layers)
+
+    def click_map(x: int = 0, y: int = 0) -> None:
+        ActionChains(screen.selenium) \
+            .move_to_element_with_offset(screen.find_by_class('nicegui-leaflet'), x, y).click().perform()
+
+    def draw_marker() -> None:
+        screen.find_by_class('leaflet-draw-draw-marker').click()
+        click_map()
+
+    marker_count = 'document.querySelectorAll(".leaflet-marker-icon").length'
+    polygon_count = 'document.querySelectorAll("path.leaflet-interactive").length'
+
+    screen.open('/')
+    draw_marker()
+    screen.wait_for_js(marker_count, 1)
+    if active_mode == 'edit':
+        screen.find_by_class('leaflet-draw-edit-edit').click()
+    elif active_mode == 'draw':
+        screen.find_by_class('leaflet-draw-draw-polygon').click()
+        click_map(50, 50)
+        click_map(100, 50)
+
+    screen.click('Clear map')
+    screen.wait_for_js(marker_count, 0)
+
+    if active_mode == 'draw':
+        screen.find_by_class('leaflet-draw-draw-polygon').click()
+        for x, y in [(50, 50), (100, 50), (100, 100), (50, 50)]:
+            click_map(x, y)
+        screen.wait_for_js(marker_count, 0)  # the corner markers disappear when the polygon is finished
+        screen.wait_for_js(polygon_count, 1)
+    else:
+        draw_marker()
+        screen.wait_for_js(marker_count, 1)
 
 
 async def test_leaflet_is_collected_after_client_deletion(user: User):
