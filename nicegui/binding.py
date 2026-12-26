@@ -312,7 +312,7 @@ def _is_bindable_property(obj: Any, name: tuple[str, ...]) -> bool:
     if len(name) != 1:
         return False
     attribute = next((vars(cls)[name[0]] for cls in type(obj).__mro__ if name[0] in vars(cls)), None)
-    return isinstance(attribute, BindableProperty) and attribute._attribute_name in getattr(obj, '__dict__', {})  # pylint: disable=protected-access
+    return isinstance(attribute, BindableProperty) and hasattr(obj, attribute._attribute_name)  # pylint: disable=protected-access
 
 
 def _discard_binding_key_from_object_index(obj_id: int, binding_key: BindingKey) -> None:
@@ -401,13 +401,17 @@ def bindable_dataclass(cls: type[T] | None = None, /, *,
             raise ValueError(f'`{unsupported_option}=True` is not supported with bindable_dataclass')
 
     dataclass: type[T] = dataclasses.dataclass(**kwargs)(cls)
-    field_names = {field.name for field in dataclasses.fields(cast('type[DataclassInstance]', dataclass))}
+    fields = {field.name: field for field in dataclasses.fields(cast('type[DataclassInstance]', dataclass))}
     if bindable_fields is None:
-        bindable_fields = field_names
+        bindable_fields = fields
     for field_name in bindable_fields:
-        if field_name not in field_names:
+        if field_name not in fields:
             raise ValueError(f'"{field_name}" is not a dataclass field')
         bindable_property = BindableProperty()
         bindable_property.__set_name__(dataclass, field_name)
         setattr(dataclass, field_name, bindable_property)
+        field = fields[field_name]
+        if not field.init and field.default is not dataclasses.MISSING:
+            # "__init__" leaves such a field to the class attribute, which the property has just replaced
+            setattr(dataclass, bindable_property._attribute_name, field.default)  # pylint: disable=protected-access
     return dataclass
