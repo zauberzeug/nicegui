@@ -207,6 +207,11 @@ class ValueElement(Element, Generic[ValueT]):
                     self._change_handlers[i] = (handler, expect_args)
             handle_event(handler, args, expect_args=expect_args)
 
+    def _show_replaced_value(self) -> None:
+        """Send the value a change handler made of the client's change, which the client does not show while typing."""
+        if self._client_value is not _NO_CLIENT_VALUE and self._props.get(self.VALUE_PROP) != self._client_value:
+            self._answer()
+
     def _forget_client_value(self) -> None:
         """Send the model value with the next update, even if it still reflects what the client typed."""
         self._client_value = _NO_CLIENT_VALUE

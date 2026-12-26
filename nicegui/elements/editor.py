@@ -32,6 +32,7 @@ class Editor(ValueElement[str], DisableableElement, component='editor.js', defau
         self._update_method = 'updateValue'
         self._props.set_optional('placeholder', placeholder)
         self._props['sanitize'] = sanitize
+        self.on('blur', self._show_replaced_value, [])
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self._props.get(self.VALUE_PROP)]
