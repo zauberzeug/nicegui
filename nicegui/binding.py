@@ -24,6 +24,7 @@ propagation_visited: ContextVar[set[BindingKey] | None] = ContextVar('propagatio
 
 bindings: defaultdict[BindingKey, list[Binding]] = defaultdict(list)
 active_links: list[ActiveLink] = []
+_active_link_ids: set[int] = set()
 _active_links_added = asyncio.Event()
 _binding_keys_by_object: defaultdict[int, set[BindingKey]] = defaultdict(set)
 
@@ -80,9 +81,16 @@ async def refresh_loop() -> None:
 
 def _refresh_step() -> None:
     t = time.monotonic()
-    for source_obj, source_name, target_obj, target_name, transform in active_links:
+    # Iterate over a copy and check link-tuple identity, because a handler or transform
+    # may remove (or remove and rebind) bindings mid-tick.
+    for link in active_links.copy():
+        if id(link) not in _active_link_ids:
+            continue
+        source_obj, source_name, target_obj, target_name, transform = link
         if (source_value := _get_attribute(source_obj, source_name)) is not _MISSING:
             value = transform(source_value) if transform else source_value
+            if id(link) not in _active_link_ids:
+                continue
             if (target_value := _get_attribute(target_obj, target_name)) is _MISSING or _values_differ(target_value, value):
                 _set_attribute(target_obj, target_name, value)
                 _propagate(target_obj, target_name)
@@ -168,7 +176,9 @@ def _bind_one_way(source_obj: Any, source_name: tuple[str, ...], target_obj: Any
     _binding_keys_by_object[id(source_obj)].add(binding_key)
     _binding_keys_by_object[id(target_obj)].add(binding_key)
     if not _is_bindable_property(source_obj, source_name):
-        active_links.append((source_obj, source_name, target_obj, target_name, transform))
+        link: ActiveLink = (source_obj, source_name, target_obj, target_name, transform)
+        active_links.append(link)
+        _active_link_ids.add(id(link))
         _active_links_added.set()
     _propagate(source_obj, source_name, only=binding)  # leave other targets alone, they might have changed since
 
@@ -332,7 +342,13 @@ def remove(objects: Iterable[Any]) -> None:
     if not affected_binding_keys:
         return
 
-    active_links[:] = [link for link in active_links if id(link[0]) not in object_ids and id(link[2]) not in object_ids]
+    remaining_links: list[ActiveLink] = []
+    for link in active_links:
+        if id(link[0]) in object_ids or id(link[2]) in object_ids:
+            _active_link_ids.discard(id(link))
+        else:
+            remaining_links.append(link)
+    active_links[:] = remaining_links
     for binding_key in affected_binding_keys:
         binding_list = bindings[binding_key]
         source_obj_id = binding_key[0]
@@ -357,6 +373,7 @@ def reset() -> None:
     """
     bindings.clear()
     active_links.clear()
+    _active_link_ids.clear()
     _binding_keys_by_object.clear()
 
 

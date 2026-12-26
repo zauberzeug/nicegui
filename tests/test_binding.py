@@ -402,6 +402,60 @@ async def test_deleting_bound_elements_during_propagation(user: User):
     assert True not in values_of_deleted_label, 'a deleted element should not be updated'
 
 
+async def test_deleting_bound_elements_during_refresh_step(user: User):
+    state = {'value': False}
+    values_of_deleted_label: list[bool] = []
+    trailing_label: ui.label | None = None
+
+    @ui.page('/')
+    def page():
+        with ui.row() as row:
+            ui.label().bind_text_from(state, 'value', lambda value: f'Row: {value}')
+            label = ui.label()
+        ui.checkbox(on_change=row.clear).bind_value_from(state, 'value')
+        label.bind_text_from(state, 'value', values_of_deleted_label.append)
+        nonlocal trailing_label
+        trailing_label = ui.label().bind_text_from(state, 'value', lambda value: f'Label: {value}')
+
+    await user.open('/')
+    await user.should_see('Row: False')
+    await user.should_see('Label: False')
+
+    state['value'] = True
+    binding._refresh_step()  # pylint: disable=protected-access
+    assert trailing_label is not None
+    assert trailing_label.text == 'Label: True'
+    assert True not in values_of_deleted_label, 'a deleted element should not be updated'
+
+
+def test_remove_and_rebind_during_refresh_step(nicegui_reset_globals):
+    state = {'value': False}
+    trigger = {'value': False}
+    target = {'a': 'init', 'b': 'init'}
+    removed_during_transform = {'text': 'init'}
+
+    def rebind(value: bool) -> bool:
+        if value:
+            binding.remove([target])
+            binding.bind_from(target, 'b', state, 'value', lambda v: f'NEW_B:{v}')
+        return value
+
+    def self_deleting_transform(value: bool) -> str:
+        if value:
+            binding.remove([removed_during_transform])
+        return f'UPDATED:{value}'
+
+    binding.bind_from(trigger, 'value', state, 'value', rebind)
+    binding.bind_from(target, 'a', state, 'value', lambda value: f'OLD_A:{value}')
+    binding.bind_from(removed_during_transform, 'text', state, 'value', self_deleting_transform)
+
+    state['value'] = True
+    binding._refresh_step()  # pylint: disable=protected-access
+    assert target['a'] == 'OLD_A:False'
+    assert target['b'] == 'NEW_B:True'
+    assert removed_during_transform['text'] == 'UPDATED:False'
+
+
 async def test_changing_bound_value_during_propagation(user: User):
     @binding.bindable_dataclass
     class Model:
