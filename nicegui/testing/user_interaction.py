@@ -272,7 +272,8 @@ class UserInteraction(Generic[T]):
                 assert isinstance(element, ValueElement)
                 if isinstance(element, ui.input_chips) or (isinstance(element, ui.select) and element.multiple):
                     element.value = []
-                elif isinstance(element, (ui.input, ui.date_input, ui.time_input, ui.color_input)):
+                elif isinstance(element, (ui.input, ui.date_input, ui.time_input, ui.color_input,
+                                          ui.editor, ui.codemirror)):
                     element.value = ''
                 else:
                     element.value = None
