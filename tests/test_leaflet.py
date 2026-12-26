@@ -143,6 +143,7 @@ def test_draw_after_clearing_layers(screen: Screen, active_mode: str | None):
 
     screen.click('Clear map')
     screen.wait_for_js(marker_count, 0)
+    assert screen.find_by_class('leaflet-draw-edit-edit').get_attribute('title') == 'No layers to edit'
 
     if active_mode == 'draw':
         screen.find_by_class('leaflet-draw-draw-polygon').click()
