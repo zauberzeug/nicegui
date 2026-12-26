@@ -21,7 +21,7 @@ run() {
     local exitcode=0
     local timeout_seconds=15
     local kill_after_seconds=5
-    timeout -k "$kill_after_seconds" "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" < <(sleep "$timeout_seconds") > "$output_file" 2>&1 &
+    timeout -k "$kill_after_seconds" "$timeout_seconds" uv run --no-sync ./"$1" "${@:2}" > "$output_file" 2>&1 < <(sleep "$timeout_seconds") &
     local pid=$!
 
     local ready=0
