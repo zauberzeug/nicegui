@@ -1101,6 +1101,8 @@ async def test_clearing_disabled_element(user: User) -> None:
     (ui.date_input, '2025-01-01', ''),
     (ui.time_input, '12:00', ''),
     (ui.color_input, '#ff0000', ''),
+    (ui.editor, 'abc', ''),
+    (ui.codemirror, 'abc', ''),
     (ui.input_chips, ['A', 'B'], []),
 ])
 async def test_clearing_value_elements(user: User, kind: type[ValueElement[Any]], initial: Any, expected: Any) -> None:
