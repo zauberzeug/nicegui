@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
+from fastapi import FastAPI
 from selenium.webdriver import ActionChains
 from selenium.webdriver.common.keys import Keys
 
@@ -1534,6 +1535,28 @@ def test_navigate_from_sub_pages_to_api_router_page(screen: Screen, router_prefi
     screen.click('Go to other page')
     screen.should_contain('Other')
     assert screen.current_path == '/other/'
+
+
+@pytest.mark.parametrize('path', ['/mounted/hello', '/mounted'])
+def test_navigate_from_sub_pages_to_mounted_app(screen: Screen, path: str):
+    mounted_app = FastAPI()
+
+    @mounted_app.get('/{path:path}')
+    def read_item(path: str) -> str:
+        return f'Mounted app at /{path}'
+
+    app.mount('/mounted', mounted_app)
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index')})
+        ui.link('Go to mounted app', path)
+
+    screen.open('/')
+    screen.should_contain('Index')
+
+    screen.click('Go to mounted app')
+    screen.should_contain('Mounted app at')
 
 
 @pytest.mark.parametrize('suffix', ['?x=1', '#section'])
