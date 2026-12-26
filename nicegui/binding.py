@@ -91,17 +91,18 @@ def _refresh_step() -> None:
         log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')
 
 
-def _propagate(source_obj: Any, source_name: tuple[str, ...]) -> None:
+def _propagate(source_obj: Any, source_name: tuple[str, ...], *, only: Binding | None = None) -> None:
     if (id(source_obj), source_name) not in bindings:
         return  # most properties are not bound, so skip setting up the propagation
     token = propagation_visited.set(set())
     try:
-        _propagate_recursively(source_obj, source_name)
+        _propagate_recursively(source_obj, source_name, only=only)
     finally:
         propagation_visited.reset(token)
 
 
-def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> None:
+def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...], *,
+                           only: Binding | None = None) -> None:
     visited = propagation_visited.get()
     assert visited is not None, 'propagation_visited is not set'
 
@@ -111,8 +112,10 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> Non
     if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
         return
 
-    # iterate over a copy, because a change handler might remove bindings, e.g. by deleting elements
-    for _, target_obj, target_name, transform in list(bindings.get(binding_key, [])):
+    # iterate over a copy, because a change handler might remove bindings, e.g. by deleting elements;
+    # `only` restricts this first step to a single binding, the recursion below follows all bindings again
+    targets = [only] if only is not None else list(bindings.get(binding_key, []))
+    for _, target_obj, target_name, transform in targets:
         if (id(target_obj), target_name) in visited:
             continue
         if binding_key not in _binding_keys_by_object.get(id(target_obj), ()):
@@ -160,13 +163,14 @@ def _bind_one_way(source_obj: Any, source_name: tuple[str, ...], target_obj: Any
                   transform: Callable[[Any], Any] | None) -> None:
     """Register a one-way binding and run its initial propagation."""
     binding_key = (id(source_obj), source_name)
-    bindings[binding_key].append((source_obj, target_obj, target_name, transform))
+    binding: Binding = (source_obj, target_obj, target_name, transform)
+    bindings[binding_key].append(binding)
     _binding_keys_by_object[id(source_obj)].add(binding_key)
     _binding_keys_by_object[id(target_obj)].add(binding_key)
     if not _is_bindable_property(source_obj, source_name):
         active_links.append((source_obj, source_name, target_obj, target_name, transform))
         _active_links_added.set()
-    _propagate(source_obj, source_name)
+    _propagate(source_obj, source_name, only=binding)  # leave other targets alone, they might have changed since
 
 
 def bind_to(self_obj: Any, self_name: str | tuple[str, ...], other_obj: Any, other_name: str | tuple[str, ...],
