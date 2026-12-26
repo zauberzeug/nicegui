@@ -78,6 +78,10 @@ def test_json():
         np.bool_(False),
         MyEnum.A,
         MyDataclass(value=MyEnum.A),
+        np.datetime64('2020-01-31'),
+        np.datetime64('2020-01-31T12:59:59.123456'),
+        np.array(['2020-01-31'], dtype='datetime64[D]'),
+        np.array(['2020-01-31T12:59:59.123456789'], dtype='datetime64[ns]'),
     ]
 
     for test in tests:
