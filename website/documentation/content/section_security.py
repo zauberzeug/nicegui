@@ -236,6 +236,12 @@ doc.text('Hidden and Disabled Elements', '''
     It does not look at the element's ancestors, so an element inside a hidden container still accepts events.
     It also does not know about closed dialogs, inactive tab panels or collapsed expansions, whose content stays reachable.
 
+    For `ui.upload` the check happens when the upload starts.
+    An upload which is already in progress may still complete and call its handlers,
+    even if the element is disabled, hidden or deleted in the meantime.
+    If that matters, e.g. for a deadline or a single submission,
+    check the condition again in the `on_upload` or `on_multi_upload` handler which processes the files.
+
     Therefore, do not use visibility as access control.
     If a user is not allowed to trigger an action, do not create the element for them in the first place,
     and check the permission again in the handler if the action is sensitive.
