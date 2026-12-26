@@ -233,7 +233,8 @@ async def test_dialog(user: User):
 
 async def test_context_menu(user: User):
     def build() -> None:
-        with ui.label('Right-click me'):
+        with ui.card():
+            ui.label('Right-click me')
             with ui.context_menu():
                 ui.label('Nested content')
     await _assert_markdown(user, build, 'Right-click me')
