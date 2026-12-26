@@ -164,6 +164,14 @@ export default {
     clear_layers() {
       this.map.eachLayer((layer) => this.map.removeLayer(layer));
     },
+    set_draggable(id, value) {
+      this.map.eachLayer((layer) => {
+        if (layer.id !== id || !layer.dragging) return;
+        layer.options.draggable = value;
+        if (value) layer.dragging.enable();
+        else layer.dragging.disable();
+      });
+    },
     run_map_method(name, ...args) {
       if (name.startsWith(":")) {
         name = name.slice(1);
