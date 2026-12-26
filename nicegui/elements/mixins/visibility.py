@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Self, cast
 
+from ... import helpers
 from ...binding import BindableProperty, bind, bind_from, bind_to
 
 if TYPE_CHECKING:
@@ -87,13 +88,17 @@ class Visibility:
         :param target_name: The name of the property to bind to.
         :param forward: A function to apply to the value before applying it to the target (default: identity).
         :param backward: A function to apply to the value before applying it to this element (default: identity).
-        :param value: If specified, the element will be visible only when the target value is equal to this value.
+        :param value: If specified, the element will be visible only when the target value is equal to this value
+            (*deprecated, will be removed in version 5.0*:
+            use ``bind_visibility_from`` with ``value``, or ``forward`` and ``backward`` instead).
             Unless ``forward`` is specified or ``value`` is ``True``, the binding then works one way only,
             from the target to this element.
         :param strict: Whether to check (and raise) if the target object has the specified property (default: None,
             performs a check if the object is not a dictionary, *added in version 3.0.0*).
         """
-        if value is not None:
+        if value is not None:  # DEPRECATED: remove in NiceGUI 5.0
+            helpers.warn_once('The `value` parameter of `bind_visibility` is deprecated and will be removed in NiceGUI 5.0. '
+                              'Use `bind_visibility_from` with `value`, or `forward` and `backward` instead.')
             if forward is None and value is not True:
                 # the visibility does not tell which value to write to the target
                 return self.bind_visibility_from(target_object, target_name, value=value, strict=strict)
