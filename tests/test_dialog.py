@@ -59,21 +59,31 @@ def test_dialog_scroll_behavior(screen: Screen):
     @ui.page('/')
     def page():
         ui.add_css('html { scroll-behavior: smooth }')
-        ui.link('Go to bottom', '#bottom')
-        ui.link_target('bottom').classes('mt-[2000px]')
-        ui.button('dialog', on_click=lambda: ui.dialog(value=True))
+        closed_dialog = ui.dialog()
+        with ui.dialog() as outer, ui.card():
+            ui.button('open inner', on_click=lambda: ui.dialog(value=True))
+            ui.button('delete closed', on_click=closed_dialog.delete)
+        ui.button('dialog', on_click=outer.open)
+
+    def scroll_behavior() -> str:
+        return screen.selenium.execute_script('return getComputedStyle(document.documentElement).scrollBehavior')
 
     screen.open('/')
-    screen.click('Go to bottom')
-    screen.wait(1)
-    position = screen.selenium.execute_script('return window.scrollY')
-    assert position > 1000
-
     screen.click('dialog')
     screen.wait(0.5)
-    screen.type(Keys.ESCAPE)
+    screen.click('delete closed')
     screen.wait(0.2)
-    assert screen.selenium.execute_script('return window.scrollY') == position
+    assert scroll_behavior() == 'auto', 'smooth scrolling is disabled while a dialog is open (#5031)'
+
+    screen.click('open inner')
+    screen.wait(0.5)
+    screen.type(Keys.ESCAPE)
+    screen.wait(0.5)
+    assert scroll_behavior() == 'auto', 'smooth scrolling stays disabled after closing the inner dialog'
+
+    screen.type(Keys.ESCAPE)
+    screen.wait(0.5)
+    assert scroll_behavior() == 'smooth', 'smooth scrolling is restored after closing the last dialog'
 
 
 def test_dialog_in_menu(screen: Screen):
