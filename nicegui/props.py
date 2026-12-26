@@ -53,8 +53,8 @@ PROPS_PATTERN = re.compile(r'''
 ($|\s)                      # Match end of string or whitespace
 ''', re.VERBOSE)
 
-CLOSERS = {'[': ']', '{': '}'}
-BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"|`(\\.|[^`\\])*`''')
+CLOSERS = {'[': ']', '{': '}', '(': ')'}
+BRACKET_OR_STRING = re.compile(r'''\\.|[\[\]{}()]|'(\\.|[^'\\])*'|"(\\.|[^"\\])*"|`(\\.|[^`\\])*`''')
 
 
 def _find_closing_bracket(text: str, start: int) -> int | None:
@@ -189,14 +189,14 @@ class Props(ObservableDict[str, Any], Generic[T]):
             key = match_groups['key']
 
             start = match.end('key') + 1  # the value starts behind the "="
-            if text.startswith(('=[', '={'), start - 1) and (end := _find_closing_bracket(text, start)):
+            if text.startswith(('=[', '={', '=('), start - 1) and (end := _find_closing_bracket(text, start)):
                 try:  # the pattern would end a list or dict at its first closing bracket
                     props[key], position = ast.literal_eval(text[start:end]), end
                     continue
                 except (ValueError, SyntaxError, TypeError):
                     token = match_groups['square'] or match_groups['curly'] or match_groups['unquoted'] or ''
                     counts = Counter(m[0] for m in BRACKET_OR_STRING.finditer(token))  # brackets in strings don't count
-                    if counts['['] + counts['{'] != counts[']'] + counts['}']:
+                    if counts['['] + counts['{'] + counts['('] != counts[']'] + counts['}'] + counts[')']:
                         props[key], position = _literal(key, text[start:end]), end
                         continue
                     # not a literal, but the pattern finds a self-contained value like `label={{name}}` or `pattern=[^"]+`:

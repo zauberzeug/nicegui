@@ -117,6 +117,10 @@ def test_style_parsing(value: str | None, expected: dict[str, str]):
     (':x={"a":null}', {':x': '{"a":null}'}),
     ('options=[[1, 2], [3, 4]]', {'options': [[1, 2], [3, 4]]}),
     ('x={"a": {"b": 1}} dense', {'x': {'a': {'b': 1}}, 'dense': True}),
+    ('x=(1, 2) dense', {'x': (1, 2), 'dense': True}),
+    ('x=((1, 2), (3,))', {'x': ((1, 2), (3,))}),
+    ("x=('a b', 'c') dense", {'x': ('a b', 'c'), 'dense': True}),
+    ('x=(1, [2, 3]) dense', {'x': (1, [2, 3]), 'dense': True}),
     ('''x=["a]", "b"] y={'c': '}'}''', {'x': ['a]', 'b'], 'y': {'c': '}'}}),
     (':x=["a] b"] dense', {':x': ['a] b'], 'dense': True}),
     (':x={"a": {"b": null}}', {':x': '{"a": {"b": null}}'}),
@@ -144,6 +148,7 @@ def test_props_parsing(value: str | None, expected: dict[str, str]):
     'x={"a": {"b": null}} dense',
     'x=[[1, a], 2]',
     'x={[1]: 2}',
+    'x=(1, a)',
 ])
 def test_props_parsing_rejects_non_literals(value: str):
     with pytest.raises(ValueError, match="Value of prop 'x' is not a Python literal"):
