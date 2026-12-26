@@ -991,15 +991,24 @@ async def test_validation(user: User) -> None:
     await user.should_see('Not a number')
 
 
-async def test_trigger_autocomplete(user: User) -> None:
+@pytest.mark.parametrize('value, expected_value', [
+    ('a', 'apple'),
+    ('A', 'Apple'),  # the match is case-insensitive, but the typed text is kept
+    ('AP', 'APple'),
+    ('x', 'x'),
+    ('', ''),
+    (None, None),
+])
+async def test_trigger_autocomplete(user: User, value: Any, expected_value: Any) -> None:
     @ui.page('/')
     def page():
-        ui.input(label='fruit', autocomplete=['apple', 'banana', 'cherry'])
+        fruit = ui.input(label='fruit', value=value, autocomplete=['apple', 'banana', 'cherry'])
+        ui.label().bind_text_from(fruit, 'value', lambda value: f'value: {value!r}')
 
     await user.open('/')
-    await user.should_not_see('apple')
-    user.find('fruit').type('a').trigger('keydown.tab')
-    await user.should_see('apple')
+    await user.should_see(f'value: {value!r}')
+    user.find('fruit').trigger('keydown.tab')
+    await user.should_see(f'value: {expected_value!r}')
 
 
 async def test_seeing_invisible_elements(user: User) -> None:
