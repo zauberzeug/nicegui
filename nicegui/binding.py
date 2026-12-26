@@ -91,17 +91,18 @@ def _refresh_step() -> None:
         log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')
 
 
-def _propagate(source_obj: Any, source_name: tuple[str, ...], only: Binding | None = None) -> None:
+def _propagate(source_obj: Any, source_name: tuple[str, ...], *, only: Binding | None = None) -> None:
     if (id(source_obj), source_name) not in bindings:
         return  # most properties are not bound, so skip setting up the propagation
     token = propagation_visited.set(set())
     try:
-        _propagate_recursively(source_obj, source_name, only)
+        _propagate_recursively(source_obj, source_name, only=only)
     finally:
         propagation_visited.reset(token)
 
 
-def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...], only: Binding | None = None) -> None:
+def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...], *,
+                           only: Binding | None = None) -> None:
     visited = propagation_visited.get()
     assert visited is not None, 'propagation_visited is not set'
 
@@ -111,8 +112,10 @@ def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...], only: 
     if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
         return
 
-    # iterate over a copy, because a change handler might remove bindings, e.g. by deleting elements
-    for _, target_obj, target_name, transform in [only] if only else list(bindings.get(binding_key, [])):
+    # iterate over a copy, because a change handler might remove bindings, e.g. by deleting elements;
+    # `only` restricts this first step to a single binding, the recursion below follows all bindings again
+    targets = [only] if only is not None else list(bindings.get(binding_key, []))
+    for _, target_obj, target_name, transform in targets:
         if (id(target_obj), target_name) in visited:
             continue
         if binding_key not in _binding_keys_by_object.get(id(target_obj), ()):
