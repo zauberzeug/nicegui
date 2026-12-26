@@ -150,3 +150,38 @@ async def test_layer_constructed_after_await_lands_in_own_map(create_user: Calla
 
     await asyncio.gather(create_user().open('/first'), create_user().open('/second'))
     assert results == [True]
+
+
+def test_marker_draggable_after_init(screen: Screen):
+    shared_opts = {'opacity': 0.8}
+    results: list[bool] = []
+
+    @ui.page('/')
+    async def page():
+        m = ui.leaflet(center=(51.5, -0.09), zoom=13)
+        m.marker(latlng=m.center, options=shared_opts).draggable(True)
+        await m.initialized()
+        marker = m.marker(latlng=m.center, options=shared_opts)
+        non_interactive = m.marker(latlng=m.center, options={'interactive': False})
+        results.append('draggable' not in shared_opts)
+        try:
+            non_interactive.draggable(True)
+            results.append(False)
+        except ValueError:
+            results.append(True)
+        non_interactive.draggable(False)
+        ui.button('Enable drag', on_click=lambda: results.append(marker.draggable(True) is marker))
+        ui.button('Disable drag', on_click=lambda: marker.draggable(False))
+        ui.label('Ready')
+
+    screen.open('/')
+    screen.should_contain('Ready')
+    screen.wait_for_js('document.querySelectorAll(".leaflet-marker-icon").length', 3)
+    screen.wait_for_js('document.querySelectorAll(".leaflet-marker-draggable").length', 1)
+
+    screen.click('Enable drag')
+    screen.wait_for_js('document.querySelectorAll(".leaflet-marker-draggable").length', 2)
+
+    screen.click('Disable drag')
+    screen.wait_for_js('document.querySelectorAll(".leaflet-marker-draggable").length', 1)
+    assert results == [True, True, True]

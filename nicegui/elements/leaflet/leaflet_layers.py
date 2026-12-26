@@ -79,7 +79,10 @@ class Marker(Layer):
 
     def draggable(self, value: bool = True) -> Self:
         """Make the marker draggable."""
-        self.options['draggable'] = value
+        if value and not self.options.get('interactive', True):
+            raise ValueError('Cannot enable dragging on a non-interactive marker.')
+        self.options = {**self.options, 'draggable': value}
+        self.leaflet.run_method('set_draggable', self.id, value)
         return self
 
     def move(self, lat: float, lng: float) -> Self:
