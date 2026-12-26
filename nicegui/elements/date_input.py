@@ -10,6 +10,7 @@ from .mixins.value_element import ValueElement
 
 class DateInput(LabelElement, ValueElement[str], DisableableElement):
     LOOPBACK = False
+    ANSWER_REPLACED_VALUE = False  # it would replace the text while the user is typing
 
     @resolve_defaults
     def __init__(self,

@@ -74,6 +74,8 @@ class Tabs(ValueElement[str | Tab | TabPanel | None]):
 
 
 class TabPanels(ValueElement[str | Tab | TabPanel | None]):
+    # swiping derives the next panel from the current one, so it must not wait for the server (#6652)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,

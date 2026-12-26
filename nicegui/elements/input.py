@@ -11,6 +11,7 @@ from .mixins.validation_element import ValidationDict, ValidationElement, Valida
 class Input(LabelElement, ValidationElement[str], DisableableElement, component='input.js'):
     VALUE_PROP: str = 'value'
     LOOPBACK = False
+    ANSWER_REPLACED_VALUE = False  # it would replace the text while the user is typing
 
     @resolve_defaults
     def __init__(self,

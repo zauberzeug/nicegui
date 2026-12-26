@@ -22,7 +22,9 @@ class SelectableElement(Element):
         self.selected = selected
         self._props['selected'] = selected
         self.set_selected(selected)
-        self.on('update:selected', lambda e: self.set_selected(e.args))
+        # apply the new prop immediately on the client so a quick second click does not start from the old state (#6652)
+        self.on('update:selected', lambda e: self.set_selected(e.args),
+                js_handler=f'(value) => {{ mounted_app.elements[{self.id}].props["selected"] = value; emit(value); }}')
 
         self._selection_change_handlers: list[Handler[ValueChangeEventArguments[bool]]] = []
         if on_selection_change:
