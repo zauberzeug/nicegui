@@ -1,8 +1,11 @@
 import importlib.util
 import json
-from datetime import date, datetime
+from dataclasses import fields, is_dataclass
+from datetime import date, datetime, time
 from decimal import Decimal
+from enum import Enum
 from typing import Any
+from uuid import UUID
 
 from fastapi.responses import JSONResponse
 
@@ -50,21 +53,30 @@ class NiceGUIJSONResponse(JSONResponse):
 
 
 class NiceGUIJSONEncoder(json.JSONEncoder):
-    """Special JSON encoder that supports NumPy arrays, date/datetime, Decimal and registered custom types."""
+    """Special JSON encoder that supports common Python types, NumPy arrays and registered custom types."""
 
     def default(self, o):
         if converter := find_converter(o):
             return converter(o)
         if HAS_NUMPY:
             import numpy as np  # pylint: disable=import-outside-toplevel
+            if isinstance(o, np.bool_):
+                return bool(o)
             if isinstance(o, np.integer):
                 return int(o)
             if isinstance(o, np.floating):
                 return float(o)
             if isinstance(o, np.ndarray):
                 return o.tolist()
-        if isinstance(o, (datetime, date)):
+        if isinstance(o, (datetime, date, time)):
             return o.isoformat()
+        if isinstance(o, UUID):
+            return str(o)
         if isinstance(o, Decimal):
             return float(o)
+        if isinstance(o, Enum):
+            return o.value
+        if is_dataclass(o) and not isinstance(o, type):
+            # like meteorjson, skip fields with a leading underscore
+            return {field.name: getattr(o, field.name) for field in fields(o) if not field.name.startswith('_')}
         return json.JSONEncoder.default(self, o)
