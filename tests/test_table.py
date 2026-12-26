@@ -681,6 +681,17 @@ def test_list_cells_follow_column_settings(screen: Screen):
     screen.assert_py_logger('WARNING', re.compile('Found list in column "tags"'))
 
 
+def test_own_slot_for_list_cells(screen: Screen):
+    @ui.page('/')
+    def page():
+        table = ui.table(rows=[{'id': 0, 'tags': ['a', 'b']}])
+        table.add_slot('body-cell', '<q-td :props="props">own cell for {{ props.col.name }}</q-td>')
+
+    screen.open('/')
+    screen.should_contain('own cell for id')
+    screen.should_contain('own cell for tags')
+
+
 @pytest.mark.parametrize('df,expected_rows', [
     (pd.DataFrame({'id': [1, 2], 'value': [42, 43]}).set_index('id', drop=False),
      [{'id': 1, 'value': 42}, {'id': 2, 'value': 43}]),
