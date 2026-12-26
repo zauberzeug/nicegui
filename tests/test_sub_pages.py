@@ -1558,6 +1558,8 @@ def test_navigate_from_sub_pages_to_mounted_app(screen: Screen, path: str):
     screen.click('Go to mounted app')
     screen.should_contain('Mounted app at')
 
+    app.remove_route('/mounted')  # mounts are not reset between tests
+
 
 @pytest.mark.parametrize('suffix', ['?x=1', '#section'])
 def test_navigate_from_sub_pages_to_page_with_query_or_fragment(screen: Screen, suffix: str):

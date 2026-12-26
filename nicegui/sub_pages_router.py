@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import Request
-from starlette.routing import Match, Mount, Route
+from starlette.routing import Match
 
 from . import core, json
 from .context import context
@@ -105,8 +105,7 @@ class SubPagesRouter:
         client_func = \
             getattr(client_route.endpoint, '__func__', client_route.endpoint) if client_route is not None else None
 
-        other_routes = [route for route in core.app._iter_routes()  # pylint: disable=protected-access
-                        if isinstance(route.original_route, (Route, Mount))]
+        other_routes = list(core.app._iter_routes())  # pylint: disable=protected-access
         parsed = urlsplit(path)  # ignore query string and fragment which would prevent route matching
         if parsed.netloc:
             return False  # a protocol-relative link like "//host/path" points to another host, not to one of our routes
