@@ -120,40 +120,30 @@ def test_draw_after_clearing_layers(screen: Screen, active_mode: str | None):
         m = ui.leaflet(draw_control=True).classes('h-96')  # high enough to show the whole toolbar
         ui.button('Clear map', on_click=m.clear_layers)
 
-    def click_map(x: int = 0, y: int = 0) -> None:
-        ActionChains(screen.selenium) \
-            .move_to_element_with_offset(screen.find_by_class('nicegui-leaflet'), x, y).click().perform()
-
-    def draw_marker() -> None:
-        screen.find_by_class('leaflet-draw-draw-marker').click()
-        click_map()
+    def draw(shape: str, *points: tuple[int, int]) -> None:
+        screen.find_by_class(f'leaflet-draw-draw-{shape}').click()
+        for x, y in points:
+            ActionChains(screen.selenium) \
+                .move_to_element_with_offset(screen.find_by_class('nicegui-leaflet'), x, y).click().perform()
 
     marker_count = 'document.querySelectorAll(".leaflet-marker-icon").length'
     polygon_count = 'document.querySelectorAll("path.leaflet-interactive").length'
 
     screen.open('/')
-    draw_marker()
+    draw('marker', (0, 0))
     screen.wait_for_js(marker_count, 1)
     if active_mode == 'edit':
         screen.find_by_class('leaflet-draw-edit-edit').click()
     elif active_mode == 'draw':
-        screen.find_by_class('leaflet-draw-draw-polygon').click()
-        click_map(50, 50)
-        click_map(100, 50)
+        draw('polygon', (50, 50), (100, 50))
 
     screen.click('Clear map')
     screen.wait_for_js(marker_count, 0)
     assert screen.find_by_class('leaflet-draw-edit-edit').get_attribute('title') == 'No layers to edit'
 
-    if active_mode == 'draw':
-        screen.find_by_class('leaflet-draw-draw-polygon').click()
-        for x, y in [(50, 50), (100, 50), (100, 100), (50, 50)]:
-            click_map(x, y)
-        screen.wait_for_js(marker_count, 0)  # the corner markers disappear when the polygon is finished
-        screen.wait_for_js(polygon_count, 1)
-    else:
-        draw_marker()
-        screen.wait_for_js(marker_count, 1)
+    draw('polygon', (50, 50), (100, 50), (100, 100), (50, 50))
+    screen.wait_for_js(polygon_count, 1)
+    screen.wait_for_js(marker_count, 0)  # the corner markers disappear when the polygon is finished
 
 
 async def test_leaflet_is_collected_after_client_deletion(user: User):
