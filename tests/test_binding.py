@@ -405,6 +405,7 @@ async def test_deleting_bound_elements_during_propagation(user: User):
 async def test_deleting_bound_elements_during_refresh_step(user: User):
     state = {'value': False}
     values_of_deleted_label: list[bool] = []
+    trailing_label: ui.label | None = None
 
     @ui.page('/')
     def page():
@@ -416,7 +417,6 @@ async def test_deleting_bound_elements_during_refresh_step(user: User):
         nonlocal trailing_label
         trailing_label = ui.label().bind_text_from(state, 'value', lambda value: f'Label: {value}')
 
-    trailing_label: ui.label | None = None
     await user.open('/')
     await user.should_see('Row: False')
     await user.should_see('Label: False')
