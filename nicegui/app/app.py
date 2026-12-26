@@ -102,9 +102,12 @@ class App(FastAPI):
         """Stop NiceGUI. (For internal use only.)"""
         self._state = State.STOPPING
         for handler in self._shutdown_handlers:
-            result = handler(self) if len(inspect.signature(handler).parameters) == 1 else handler()
-            if helpers.should_await(result):
-                await result
+            try:
+                result = handler(self) if len(inspect.signature(handler).parameters) == 1 else handler()
+                if helpers.should_await(result):
+                    await result
+            except Exception as e:  # one failing handler must not prevent the others from running
+                self.handle_exception(e)
         self._state = State.STOPPED
 
     def safe_invoke(self, func: Callable) -> None:

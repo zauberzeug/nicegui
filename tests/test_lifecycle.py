@@ -6,7 +6,7 @@ import pytest
 import socketio
 
 from nicegui import Client, app, run, ui
-from nicegui.testing import Screen, User
+from nicegui.testing import Screen, User, user_simulation
 
 
 async def test_ui_on_exception_from_async_connect_handler(user: User, caplog: pytest.LogCaptureFixture):
@@ -154,6 +154,30 @@ def test_startup_and_shutdown_handlers(screen: Screen):
     assert screen.server_thread is not None
     screen.server_thread.join(timeout=30)  # the first cpu_bound call spawns a worker process, which takes a while
     assert events == ['startup', 'startup_async', 'shutdown_async', 'shutdown_cpu_bound', 'shutdown']
+
+
+@pytest.mark.parametrize('is_async', [False, True])
+async def test_failing_shutdown_handler_does_not_skip_the_others(is_async: bool, caplog: pytest.LogCaptureFixture):
+    events: list[str] = []
+
+    def fail():
+        raise RuntimeError('boom')
+
+    async def fail_async():
+        raise RuntimeError('boom')
+
+    def root():
+        app.on_exception(lambda e: events.append(f'exception: {e}'))
+        app.on_shutdown(fail_async if is_async else fail)
+        app.on_shutdown(lambda: events.append('shutdown'))
+
+    async with user_simulation(root) as user:
+        await user.open('/')
+        assert events == []
+
+    assert events == ['exception: boom', 'shutdown']
+    assert [record.message for record in caplog.records] == ['boom']
+    assert app.is_stopped
 
 
 def test_all_lifecycle_handlers_are_called(screen: Screen):
