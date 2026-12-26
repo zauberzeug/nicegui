@@ -54,13 +54,14 @@ def loads(value: str | bytes) -> Any:
 
 
 def _orjson_converter(obj):
-    """Custom serializer/converter, e.g. for NumPy object arrays and registered custom types."""
+    """Custom serializer/converter, e.g. for NumPy arrays orjson does not support and registered custom types."""
     if converter := find_converter(obj):
         return converter(obj)
     if HAS_NUMPY:
         import numpy as np  # pylint: disable=import-outside-toplevel
-        if isinstance(obj, np.ndarray) and obj.dtype == np.object_:
-            return obj.tolist()
+        if isinstance(obj, np.ndarray):
+            # orjson only serializes C-contiguous arrays natively, so slices and transposed arrays need a copy
+            return obj.tolist() if obj.flags.c_contiguous else obj.copy(order='C')
     if isinstance(obj, Decimal):
         return float(obj)
     raise TypeError(f'Object of type {obj.__class__.__name__} is not JSON serializable')
