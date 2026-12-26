@@ -1,6 +1,10 @@
+from contextlib import suppress
 from typing import Any, Literal, Self
 
 from .pyplot import Pyplot
+
+with suppress(ImportError):
+    import numpy as np
 
 
 class LinePlot(Pyplot):
@@ -71,23 +75,23 @@ class LinePlot(Pyplot):
 
         if isinstance(x_limits, tuple):
             self.fig.gca().set_xlim(*x_limits)
-        elif x_limits == 'auto' and self.x:
-            min_x = min(self.x)
-            max_x = max(self.x)
-            if min_x != max_x:
+        elif x_limits == 'auto' and self.lines:
+            x_values = _remove_gaps(self.lines[0].get_xdata(orig=False))
+            min_x = x_values.min(initial=np.inf)
+            max_x = x_values.max(initial=-np.inf)
+            if min_x < max_x:
                 pad_x = 0.01 * (max_x - min_x)
                 self.fig.gca().set_xlim(min_x - pad_x, max_x + pad_x)
 
         if isinstance(y_limits, tuple):
             self.fig.gca().set_ylim(*y_limits)
         elif y_limits == 'auto':
-            flat_y = [y_i for y in self.Y for y_i in y]
-            if flat_y:
-                min_y = min(flat_y)
-                max_y = max(flat_y)
-                if min_y != max_y:
-                    pad_y = 0.01 * (max_y - min_y)
-                    self.fig.gca().set_ylim(min_y - pad_y, max_y + pad_y)
+            y_values = _remove_gaps(np.concatenate([line.get_ydata(orig=False) for line in self.lines] or [[]]))
+            min_y = y_values.min(initial=np.inf)
+            max_y = y_values.max(initial=-np.inf)
+            if min_y < max_y:
+                pad_y = 0.01 * (max_y - min_y)
+                self.fig.gca().set_ylim(min_y - pad_y, max_y + pad_y)
 
         self._convert_to_html()
 
@@ -101,3 +105,9 @@ class LinePlot(Pyplot):
             line.set_data([], [])
         self._convert_to_html()
         return self
+
+
+def _remove_gaps(values: Any) -> 'np.ndarray':
+    """Remove NaN and infinity, which Matplotlib draws as gaps (it converts ``None`` and NaT to NaN)."""
+    array = np.asarray(values)
+    return array[np.isfinite(array)]

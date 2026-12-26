@@ -1,7 +1,7 @@
 import pytest
 
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 @pytest.mark.parametrize('new_tab', [False, True])
@@ -78,6 +78,29 @@ def test_navigate_to_mailto_url(screen: Screen, sub_pages: bool):
                                    'window.open = (url, target) => window.__open_calls.push([url, target]);')
     screen.click('Send mail')
     screen.wait_for_js('window.__open_calls', [['mailto:test@example.com', '_self']])
+
+
+@pytest.mark.parametrize('target, expected_path, expected_tab', [
+    ('#section', '/other?tab=1#section', '1'),
+    ('?tab=2', '/other?tab=2', '2'),
+])
+async def test_navigate_to_query_or_fragment_in_sub_pages(user: User, target: str, expected_path: str, expected_tab: str):
+    @ui.page('/')
+    @ui.page('/other')
+    def page():
+        ui.context.client.sub_pages_router.on_path_changed(lambda path: ui.notify(f'Navigated to {path}'))
+        ui.button('Go', on_click=lambda: ui.navigate.to(target))
+        ui.sub_pages({
+            '/': lambda: ui.label('Main'),
+            '/other': lambda tab: ui.label(f'Other tab {tab}'),
+        })
+
+    await user.open('/other?tab=1')
+    await user.should_see('Other tab 1')
+
+    user.find('Go').click()
+    await user.should_see(f'Navigated to {expected_path}')
+    await user.should_see(f'Other tab {expected_tab}')
 
 
 def test_xss_via_history_push(screen: Screen):

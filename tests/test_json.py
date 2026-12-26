@@ -6,6 +6,7 @@ Need to ensure that we get the same output regardless of the serializer used.
 
 import sys
 from datetime import date, datetime
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -57,6 +58,9 @@ def test_json():
         np.array([1.0, None, 'test'], dtype=np.object_),
         MyClass(i=123),
         MySubclass(i=456),
+        Decimal(0),
+        Decimal('1.5'),
+        Decimal('-2.25'),
     ]
 
     for test in tests:

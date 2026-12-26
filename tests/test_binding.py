@@ -3,6 +3,7 @@ import gc
 import math
 import pickle
 import weakref
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -423,6 +424,29 @@ async def test_changing_bound_value_during_propagation(user: User):
     await user.should_see('Label: 10')
 
 
+async def test_new_binding_keeps_values_of_other_clients(create_user: Callable[[], User]):
+    @binding.bindable_dataclass
+    class Defaults:
+        name: str = 'Anonymous'
+
+    defaults = Defaults()
+
+    @ui.page('/')
+    def page():
+        ui.input('Name').bind_value_from(defaults, 'name')
+
+    user = create_user()
+    await user.open('/')
+    await user.should_see('Anonymous')
+
+    user.find('Name').clear().type('Alice')
+    await create_user().open('/')
+    await user.should_see('Alice')
+
+    defaults.name = 'Bob'
+    await user.should_see('Bob')
+
+
 async def test_previous_value_of_nested_assignment(user: User):
     events = []
 
@@ -589,3 +613,22 @@ def test_bindable_property_with_custom_attribute_name(nicegui_reset_globals) -> 
 
     model.value = 2
     assert target.value == 2
+
+
+async def test_bind_visibility_with_value(user: User):
+    data = {'mode': 'simple', 'debug': True}
+
+    @ui.page('/')
+    def page():
+        ui.label('Advanced settings').bind_visibility(data, 'mode', value='advanced')
+        ui.label('Debug output').bind_visibility(data, 'debug', value=True)
+
+    await user.open('/')
+    await user.should_not_see('Advanced settings')
+    assert data == {'mode': 'simple', 'debug': True}
+
+    data['mode'] = 'advanced'
+    await user.should_see('Advanced settings')
+
+    user.find('Debug output').elements.pop().set_visibility(False)
+    assert data == {'mode': 'advanced', 'debug': False}

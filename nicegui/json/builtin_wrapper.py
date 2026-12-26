@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from fastapi.responses import JSONResponse
@@ -49,7 +50,7 @@ class NiceGUIJSONResponse(JSONResponse):
 
 
 class NiceGUIJSONEncoder(json.JSONEncoder):
-    """Special JSON encoder that supports NumPy arrays, date/datetime objects and registered custom types."""
+    """Special JSON encoder that supports NumPy arrays, date/datetime, Decimal and registered custom types."""
 
     def default(self, o):
         if converter := find_converter(o):
@@ -64,4 +65,6 @@ class NiceGUIJSONEncoder(json.JSONEncoder):
                 return o.tolist()
         if isinstance(o, (datetime, date)):
             return o.isoformat()
+        if isinstance(o, Decimal):
+            return float(o)
         return json.JSONEncoder.default(self, o)
