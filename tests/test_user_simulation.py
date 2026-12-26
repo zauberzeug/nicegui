@@ -1118,7 +1118,8 @@ async def test_clearing_value_elements(user: User, kind: type[ValueElement[Any]]
 async def test_clearing_multiple_selection(user: User) -> None:
     @ui.page('/')
     def page():
-        ui.select(['A', 'B', 'C'], multiple=True, value=['A', 'B'], on_change=lambda e: ui.notify(f'Changed: {e.value}'))
+        ui.select(['A', 'B', 'C'], multiple=True, value=['A', 'B'],
+                  on_change=lambda e: ui.notify(f'Changed: {e.value}'))
 
     await user.open('/')
     await user.should_see('A')
