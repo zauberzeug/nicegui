@@ -271,6 +271,11 @@ class UserInteraction(Generic[T]):
                 if isinstance(element, DisableableElement) and not element.enabled:
                     continue
                 assert isinstance(element, ValueElement)
-                element.value = '' if isinstance(
-                    element, (ui.input, ui.date_input, ui.time_input, ui.color_input)) else None
+                if isinstance(element, ui.input_chips) or (isinstance(element, ui.select) and element.multiple):
+                    element.value = []
+                elif isinstance(element, (ui.input, ui.date_input, ui.time_input, ui.color_input,
+                                          ui.editor, ui.codemirror)):
+                    element.value = ''
+                else:
+                    element.value = None
         return self
