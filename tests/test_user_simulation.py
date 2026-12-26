@@ -147,6 +147,27 @@ async def test_navigation(user: User) -> None:
     await user.should_see('Third page')
 
 
+async def test_navigation_with_relative_url(user: User) -> None:
+    @ui.page('/')
+    def main():
+        ui.label('Main page')
+
+    @ui.page('/items/{item}')
+    def items(item: str, tab: str = 'info'):
+        ui.label(f'{item}: {tab}')
+        ui.link('details', '?tab=details')
+        ui.button('next', on_click=lambda: ui.navigate.to('b'))
+
+    await user.open('/items/a')
+    await user.should_see('a: info')
+
+    user.find('details').click()
+    await user.should_see('a: details')
+
+    user.find('next').click()
+    await user.should_see('b: info')
+
+
 async def test_multi_user_navigation(create_user: Callable[[], User]) -> None:
     @ui.page('/')
     def page():
