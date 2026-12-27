@@ -15,6 +15,23 @@ def test_removable_chip(screen: Screen):
     screen.should_not_contain('Chip')
 
 
+async def test_user_does_not_see_removed_chip(user: User):
+    @ui.page('/')
+    def page():
+        chip = ui.chip('Chip', removable=True)
+        ui.button('Remove', on_click=lambda: chip.set_value(False))
+        ui.button('Restore', on_click=lambda: chip.set_value(True))
+
+    await user.open('/')
+    await user.should_see('Chip')
+
+    user.find('Remove').click()
+    await user.should_not_see('Chip')
+
+    user.find('Restore').click()
+    await user.should_see('Chip')
+
+
 def test_selectable_chip(screen: Screen):
     @ui.page('/')
     def page():
