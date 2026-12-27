@@ -126,9 +126,9 @@ class UserInteraction(Generic[T]):
         is_split = isinstance(element, ui.dropdown_button) and element.props.get('split')
         # these keep their clicks
         if not is_option and not is_split and not isinstance(element, (*overlays, ui.checkbox, ui.switch, ui.radio, ui.tree)):
-            parents = takewhile(lambda e: e is not dropdown and not isinstance(e, (ui.dialog, ui.teleport)) and
+            parents = takewhile(lambda e: e is not dropdown and not isinstance(e, (ui.dialog, ui.teleport, ui.checkbox, ui.switch)) and
                                 not (isinstance(e, ui.button) and e.props.get('disable')), ancestors)
-            # these only listen to clicks on their header or input field, not on the content of their slots
+            # an expansion ignores clicks on its content and an input field those on the content of its slots
             path += (e for e in parents if not isinstance(e, (ui.expansion, ui.input, ui.number, ui.select, ui.input_chips,
                                                               ui.date_input, ui.time_input, ui.color_input)))
         stop = next((i for i, e in enumerate(path, start=1) if _has_click_modifier(e, 'stop')), None)

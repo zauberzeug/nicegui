@@ -356,7 +356,8 @@ async def test_click_passes_through_the_parents(user: User,
         with ui.card().on('click', lambda: clicks.append('card')):
             with ui.link(target=other_page).on('click', lambda: clicks.append('link')):
                 ui.label('Content').on(event, lambda: clicks.append('label'))
-                ui.checkbox('Checkbox')
+                with ui.checkbox('Checkbox'):
+                    ui.label('Terms')
                 ui.dropdown_button('Split', split=True)
                 with ui.button().props('disable'):
                     ui.label('Disabled')
@@ -366,7 +367,7 @@ async def test_click_passes_through_the_parents(user: User,
                 ui.label('Slot')
 
     await user.open('/')
-    for text in ['Checkbox', 'Split', 'Disabled', 'Teleported']:
+    for text in ['Checkbox', 'Terms', 'Split', 'Disabled', 'Teleported']:
         user.find(text).click()
         assert clicks == [], f'a click on "{text}" does not reach the parents'
 
