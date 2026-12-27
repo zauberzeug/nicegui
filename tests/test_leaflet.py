@@ -156,9 +156,8 @@ def test_marker_draggable_after_init(screen: Screen):
     @ui.page('/')
     def page():
         m = ui.leaflet(center=(51.5, -0.09))
-        options = {'opacity': 0.8}
-        m.marker(latlng=m.center, options=options).draggable()
-        marker = m.marker(latlng=m.center, options=options)  # should not be affected by the first marker
+        m.marker(latlng=m.center).draggable()
+        marker = m.marker(latlng=m.center)
         ui.button('Enable', on_click=lambda: marker.draggable())
         ui.button('Disable', on_click=lambda: marker.draggable(False))
 

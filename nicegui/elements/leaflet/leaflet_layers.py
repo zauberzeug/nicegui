@@ -82,7 +82,7 @@ class Marker(Layer):
 
         :param value: whether the marker should be draggable (default: ``True``)
         """
-        self.options = {**self.options, 'draggable': value}
+        self.options['draggable'] = value
         self.leaflet.run_method('set_draggable', self.id, value)
         return self
 
