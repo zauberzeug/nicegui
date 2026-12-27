@@ -109,15 +109,19 @@ def test_out_of_limits(screen: Screen):
     screen.should_contain('out_of_limits: False')
 
 
-async def test_limits_from_props(user: User):
-    number: ui.number
+async def test_value_and_limits_from_props(user: User):
+    class Number(ui.number, default_props='model-value=15'):
+        pass
+
+    number: Number
 
     @ui.page('/')
     def page():
         nonlocal number
-        number = ui.number('Number', value=15).props('min=0 max=10')
+        number = Number().props('min=0 max=10')
 
     await user.open('/')
+    assert number.value == 15
     assert number.out_of_limits
 
     number.sanitize()
