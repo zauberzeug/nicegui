@@ -62,4 +62,4 @@ class Chip(IconElement, ValueElement[bool], TextElement, BackgroundColorElement,
         return self.value and super()._is_visible_for_filter(slot)
 
     def _render_markdown(self) -> str:
-        return (self._text or '') if self.value else ''
+        return self._text_to_markdown() if self.value else ''

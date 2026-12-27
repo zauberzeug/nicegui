@@ -101,5 +101,8 @@ class TextElement(Element):
     def _text_to_model_text(self, text: str) -> None:
         self._text = text
 
+    def _text_to_markdown(self) -> str:
+        return '' if self._text is None else str(self._text)  # the text might be a number, e.g. from a binding
+
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self.text]

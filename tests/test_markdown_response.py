@@ -85,6 +85,13 @@ async def test_label(user: User):
     await _assert_markdown(user, lambda: ui.label('Hello World'), 'Hello World')
 
 
+async def test_number_as_text(user: User):
+    def build() -> None:
+        ui.label().bind_text_from({'count': 0}, 'count')
+        ui.linear_progress(0.5)
+    await _assert_markdown(user, build, '0\n\n0.5')
+
+
 async def test_markdown_element_passthrough(user: User):
     await _assert_markdown(user, lambda: ui.markdown('## Heading\n\n**Bold!**'), '## Heading\n\n**Bold!**')
 
