@@ -123,10 +123,14 @@ class UserInteraction(Generic[T]):
         path: list[ui.element] = [element]
         is_option = isinstance(element, ui.select) and element.is_showing_popup and \
             self._find_option(element) is not _NOT_FOUND
+        is_split = isinstance(element, ui.dropdown_button) and element.props.get('split')
         # these keep their clicks
-        if not is_option and not isinstance(element, (*overlays, ui.checkbox, ui.switch, ui.radio, ui.tree)):
-            path += takewhile(lambda e: e is not dropdown and not isinstance(e, (ui.dialog, ui.teleport)) and
-                              not (isinstance(e, ui.button) and e.props.get('disable')), ancestors)
+        if not is_option and not is_split and not isinstance(element, (*overlays, ui.checkbox, ui.switch, ui.radio, ui.tree)):
+            parents = takewhile(lambda e: e is not dropdown and not isinstance(e, (ui.dialog, ui.teleport)) and
+                                not (isinstance(e, ui.button) and e.props.get('disable')), ancestors)
+            # these only listen to clicks on their header or input field, not on the content of their slots
+            path += (e for e in parents if not isinstance(e, (ui.expansion, ui.input, ui.number, ui.select, ui.input_chips,
+                                                              ui.date_input, ui.time_input, ui.color_input)))
         stop = next((i for i, e in enumerate(path, start=1) if _has_click_modifier(e, 'stop')), None)
         is_prevented = any(_has_click_modifier(e, 'prevent') for e in path[:stop])
         link = next((e for e in path if isinstance(e, ui.link) and not is_prevented), None)
@@ -165,10 +169,6 @@ class UserInteraction(Generic[T]):
                     element.value = None if is_clearing and element.value == target_value else target_value
                 self._dispatch_event(element, 'click')
 
-            elif isinstance(element, ui.tab):
-                element.tabs.value = element.props['name']
-                self._dispatch_event(element, 'click')
-
             elif isinstance(element, (ui.checkbox, ui.switch, ui.fab)):
                 element.value = not element.value
                 self._dispatch_event(element, 'click')
@@ -189,10 +189,6 @@ class UserInteraction(Generic[T]):
                 self._dispatch_event(element, 'click')
                 if not element.is_deleted:
                     element.value = False if element.props.get('split') else not element.value
-
-            elif isinstance(element, ui.chip) and hasattr(element, 'selected'):  # only set for selectable chips
-                element.set_selected(not element.selected)
-                self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.fab_action):
                 if element.fab is not None:
@@ -238,12 +234,12 @@ class UserInteraction(Generic[T]):
                         self._dispatch_event(element, 'update:expanded', expanded)
 
             else:
-                self._dispatch_event(element, 'click')
+                self._select_and_dispatch_click(element)
 
             # a click on the content of an element, like the text of an item, is a click on the element as well
             for ancestor in path[1:stop]:
-                if not isinstance(ancestor, ui.expansion) and not ancestor.is_ignoring_events and not ancestor.is_deleted:
-                    self._dispatch_event(ancestor, 'click')  # an expansion only emits clicks on its header
+                if not ancestor.is_ignoring_events and not ancestor.is_deleted:
+                    self._select_and_dispatch_click(ancestor)
 
             if link is not None:
                 self.user.navigate.to(link.props.get('href', '#'))
@@ -271,6 +267,14 @@ class UserInteraction(Generic[T]):
         """Return the value of the option whose label, as ``find`` reads it, is the clicked text."""
         values, labels = element._values, element._labels  # pylint: disable=protected-access
         return next((v for v, label in zip(values, labels, strict=True) if str(label) == self.target), _NOT_FOUND)
+
+    def _select_and_dispatch_click(self, element: ui.element) -> None:
+        """Dispatch a click after switching to the element if it is a tab or toggling it if it is a selectable chip."""
+        if isinstance(element, ui.tab):
+            element.tabs.value = element.props['name']
+        elif isinstance(element, ui.chip) and hasattr(element, 'selected'):  # only set for selectable chips
+            element.set_selected(not element.selected)
+        self._dispatch_event(element, 'click')
 
     def _dispatch_event(self, element: ui.element, event_type: str, args: Any = None) -> None:
         assert self.user.client

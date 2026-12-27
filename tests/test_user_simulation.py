@@ -260,12 +260,13 @@ async def test_selectable_chip_toggles_its_selection(user: User) -> None:
     @ui.page('/')
     def page():
         nonlocal chip
-        chip = ui.chip('my element', selectable=True)
+        with ui.chip('my element', selectable=True) as chip:
+            ui.label('content')
 
     await user.open('/')
     user.find('element').click()
     assert chip.selected is True
-    user.find('element').click()
+    user.find('content').click()
     assert chip.selected is False
 
 
@@ -356,15 +357,22 @@ async def test_click_passes_through_the_parents(user: User,
             with ui.link(target=other_page).on('click', lambda: clicks.append('link')):
                 ui.label('Content').on(event, lambda: clicks.append('label'))
                 ui.checkbox('Checkbox')
+                ui.dropdown_button('Split', split=True)
                 with ui.button().props('disable'):
                     ui.label('Disabled')
                 with ui.teleport('body'):
                     ui.label('Teleported')
+            with ui.input().on('click', lambda: clicks.append('input')).add_slot('append'):
+                ui.label('Slot')
 
     await user.open('/')
-    for text in ['Checkbox', 'Disabled', 'Teleported']:
+    for text in ['Checkbox', 'Split', 'Disabled', 'Teleported']:
         user.find(text).click()
         assert clicks == [], f'a click on "{text}" does not reach the parents'
+
+    user.find('Slot').click()
+    assert clicks == ['card'], 'an input does not listen to clicks on the content of its slots'
+    clicks.clear()
 
     user.find('Content').click()
     assert clicks == expected_clicks
@@ -1409,11 +1417,14 @@ async def test_switching_tabs(user: User) -> None:
     def _():
         with ui.tabs(on_change=lambda e: ui.notify(f'Switching to {e.value}')):
             ui.tab('A')
-            ui.tab('B')
+            with ui.tab('B'):
+                ui.badge('new')
 
     await user.open('/')
     user.find('A').click()
     await user.should_see('Switching to A')
+    user.find('new').click()
+    await user.should_see('Switching to B')
 
 
 async def test_switching_tabs_wrapped_in_row(user: User) -> None:
