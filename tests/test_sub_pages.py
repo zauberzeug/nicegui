@@ -956,6 +956,21 @@ async def test_string_annotations(user: User):
     await user.should_see('tag:x')
 
 
+@pytest.mark.parametrize('route, path', [
+    ('/other/', '/other'),
+    ('/other/', '/other/'),
+    ('/user/{name}/', '/user/Alice'),
+])
+async def test_route_with_trailing_slash(user: User, route: str, path: str):
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Main'), route: lambda name='': ui.label(f'Other {name}')})
+
+    await user.open(path)
+    await user.should_see('Other')
+
+
 async def test_refreshable_as_page_builder(user: User):
     class Shop:
         def __init__(self, name: str) -> None:
