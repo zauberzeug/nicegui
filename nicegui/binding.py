@@ -308,7 +308,7 @@ class BindableProperty:
 
 
 def _is_bindable_property(obj: Any, name: tuple[str, ...]) -> bool:
-    """Check whether the attribute is a ``BindableProperty`` whose value is stored on the object."""
+    """Check whether the attribute is a ``BindableProperty`` that has a value."""
     if len(name) != 1:
         return False
     attribute = next((vars(cls)[name[0]] for cls in type(obj).__mro__ if name[0] in vars(cls)), None)
