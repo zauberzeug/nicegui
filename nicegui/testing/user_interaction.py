@@ -124,11 +124,10 @@ class UserInteraction(Generic[T]):
                     if target_value is not _NOT_FOUND:
                         # User clicked on a valid option: update the value and close the popup
                         if element.multiple:
-                            value = element.value or []
-                            if target_value in value:
-                                element.value = [v for v in value if v != target_value]
+                            if target_value in element.value:
+                                element.value = [v for v in element.value if v != target_value]
                             else:
-                                element.value = [*value, target_value]
+                                element.value = [*element.value, target_value]
                         else:
                             element.value = target_value
                             element._is_showing_popup = False  # pylint: disable=protected-access

@@ -142,6 +142,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             else:
                 self._answer()  # the client shows typed text, outdated labels or a value replaced by a handler
 
+    def _to_valid_value(self, value: Any) -> Any:
+        value = super()._to_valid_value(value)
+        return [] if self.multiple and value is None else value  # like in the constructor
+
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:
             result = []
@@ -191,7 +195,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         return key
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
-        values = (self.value or []) if self.multiple else [self.value]
+        values = self.value if self.multiple else [self.value]
         selected_labels = [value if isinstance(self.options, list) else self.options.get(value, '') for value in values]
         option_labels = self._labels if self.is_showing_popup else []
         return [*super()._displayed_contents(only_visible=only_visible), *selected_labels, *option_labels]
