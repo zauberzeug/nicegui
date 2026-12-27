@@ -41,3 +41,24 @@ async def test_changing_colors_after_removing_tailwind_classes(user: User):
 
     await user.open('/')
     await user.should_see('blue, green')
+
+
+async def test_unselectable_chip_has_selection_state(user: User):
+    chips: list[ui.chip] = []
+
+    @ui.page('/')
+    def page():
+        chips.append(ui.chip('Chip'))
+        chips.append(ui.chip('Selected chip', selected=True))
+
+    await user.open('/')
+    chip, selected_chip = chips
+    assert chip.selected is False
+    assert selected_chip.selected is True
+    assert selected_chip.props['selected'] is True
+
+    events = []
+    chip.on_selection_change(lambda e: events.append(e.value))
+    chip.set_selected(True)
+    assert chip.selected is True
+    assert events == [True]

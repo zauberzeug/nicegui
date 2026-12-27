@@ -16,17 +16,15 @@ class SelectableElement(Element):
                  on_selection_change: Handler[ValueChangeEventArguments[bool]] | None = None,
                  **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        if not selectable:
-            return
-
-        self.selected = selected
-        self._props['selected'] = selected
-        self.set_selected(selected)
-        self.on('update:selected', lambda e: self.set_selected(e.args))
-
         self._selection_change_handlers: list[Handler[ValueChangeEventArguments[bool]]] = []
         if on_selection_change:
             self.on_selection_change(on_selection_change)
+        self.selected = selected
+        if selectable:
+            self._props['selected'] = selected
+            self.on('update:selected', lambda e: self.set_selected(e.args))
+        elif selected:
+            self._props['selected'] = True
 
     def on_selection_change(self, callback: Handler[ValueChangeEventArguments[bool]]) -> Self:
         """Add a callback to be invoked when the selection state changes."""
