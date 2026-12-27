@@ -16,17 +16,14 @@ class SelectableElement(Element):
                  on_selection_change: Handler[ValueChangeEventArguments[bool]] | None = None,
                  **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        if not selectable:
-            return
-
-        self.selected = selected
-        self._props['selected'] = selected
-        self.set_selected(selected)
-        self.on('update:selected', lambda e: self.set_selected(e.args))
-
         self._selection_change_handlers: list[Handler[ValueChangeEventArguments[bool]]] = []
         if on_selection_change:
             self.on_selection_change(on_selection_change)
+        self._selectable = selectable
+        self.selected = selected
+        self._update_selected_prop()
+        if selectable:
+            self.on('update:selected', lambda e: self.set_selected(e.args))
 
     def on_selection_change(self, callback: Handler[ValueChangeEventArguments[bool]]) -> Self:
         """Add a callback to be invoked when the selection state changes."""
@@ -115,7 +112,13 @@ class SelectableElement(Element):
         :param selected: The new selection state.
         """
         previous_value = self._props.get('selected', False)
-        self._props['selected'] = selected
+        self._update_selected_prop()
         args = ValueChangeEventArguments(sender=self, client=self.client, value=selected, previous_value=previous_value)
         for handler in self._selection_change_handlers:
             handle_event(handler, args)
+
+    def _update_selected_prop(self) -> None:
+        if self._selectable:
+            self._props['selected'] = self.selected
+        else:
+            self._props.set_bool('selected', self.selected)  # QChip looks clickable even if the prop is False

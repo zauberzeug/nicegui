@@ -254,17 +254,18 @@ async def test_split_dropdown_button_emits_click_without_opening(user: User, val
     assert button.value is False
 
 
-async def test_selectable_chip_toggles_its_selection(user: User) -> None:
+@pytest.mark.parametrize('selectable', [False, True])
+async def test_only_selectable_chip_toggles_its_selection(user: User, selectable: bool) -> None:
     chip: ui.chip
 
     @ui.page('/')
     def page():
         nonlocal chip
-        chip = ui.chip('my element', selectable=True)
+        chip = ui.chip('my element', selectable=selectable)
 
     await user.open('/')
     user.find('element').click()
-    assert chip.selected is True
+    assert chip.selected is selectable
     user.find('element').click()
     assert chip.selected is False
 
