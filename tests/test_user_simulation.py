@@ -1162,6 +1162,10 @@ async def test_clearing_multiple_selection(user: User) -> None:
     user.find('C').click()
     await user.should_see("Changed: ['C']")
 
+    select = next(iter(user.find(ui.select).elements))
+    select.value = None
+    assert select.value == []
+
 
 async def test_drawer(user: User):
     @ui.page('/')

@@ -142,6 +142,10 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             else:
                 self._answer()  # the client shows typed text, outdated labels or a value replaced by a handler
 
+    def _to_valid_value(self, value: Any) -> Any:
+        value = super()._to_valid_value(value)
+        return [] if self.multiple and value is None else value  # like in the constructor
+
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:
             result = []
