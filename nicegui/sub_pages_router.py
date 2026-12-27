@@ -83,8 +83,10 @@ class SubPagesRouter:
     async def _handle_navigate(self, path: str) -> None:
         # keep a reference to the client because _handle_open clears the slots so that context.client does not work anymore
         client = context.client
-        if path.startswith(('?', '#')):
-            path = urljoin(self.current_path, path)  # like the browser, stay on the current path
+        if path and not path.startswith('/'):
+            # resolve relative paths with a dummy origin so excess ".." segments clamp at "/" like the browser
+            base = 'http://nicegui.invalid'
+            path = urljoin(base + (self.current_path or '/'), path).removeprefix(base)
         await self._handle_open(path)
         if (
             not has_any_unresolved_path(client) or  # path is handled by `ui.sub_pages`
