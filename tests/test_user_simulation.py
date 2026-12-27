@@ -1139,8 +1139,9 @@ async def test_clearing_value_elements(user: User, kind: type[ValueElement[Any]]
 async def test_clearing_multiple_selection(user: User) -> None:
     @ui.page('/')
     def page():
-        ui.select(['A', 'B', 'C'], multiple=True, value=['A', 'B'],
-                  on_change=lambda e: ui.notify(f'Changed: {e.value}'))
+        select = ui.select(['A', 'B', 'C'], multiple=True, value=['A', 'B'],
+                           on_change=lambda e: ui.notify(f'Changed: {e.value}'))
+        ui.button('Reset', on_click=lambda: select.set_value(None))
 
     await user.open('/')
     await user.should_see('A')
@@ -1149,26 +1150,13 @@ async def test_clearing_multiple_selection(user: User) -> None:
     await user.should_see('Changed: []')
     await user.should_not_see('A')
 
-    user.find(ui.select).click()
-    user.find('C').click()
-    await user.should_see("Changed: ['C']")
-
-
-async def test_multiple_selection_without_value(user: User) -> None:
-    @ui.page('/')
-    def page():
-        select = ui.select(['A', 'B'], multiple=True, value=['A'], on_change=lambda e: ui.notify(f'Changed: {e.value}'))
-        ui.button('Reset', on_click=lambda: select.set_value(None))
-
-    await user.open('/')
-    await user.should_see('A')
-
     user.find('Reset').click()
+    await user.should_see('Changed: None')
     await user.should_not_see('A')
 
     user.find(ui.select).click()
-    user.find('B').click()
-    await user.should_see("Changed: ['B']")
+    user.find('C').click()
+    await user.should_see("Changed: ['C']")
 
 
 async def test_drawer(user: User):
