@@ -171,8 +171,8 @@ class UserInteraction(Generic[T]):
                 if not element.is_deleted:
                     element.value = False if element.props.get('split') else not element.value
 
-            elif isinstance(element, ui.chip) and hasattr(element, 'selected'):  # only set for selectable chips
-                element.set_selected(not element.selected)
+            elif isinstance(element, ui.chip):
+                self._dispatch_event(element, 'update:selected', not element.selected)  # ignored if not selectable
                 self._dispatch_event(element, 'click')
 
             elif isinstance(element, ui.fab_action):

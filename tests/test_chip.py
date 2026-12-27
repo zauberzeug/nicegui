@@ -43,22 +43,26 @@ async def test_changing_colors_after_removing_tailwind_classes(user: User):
     await user.should_see('blue, green')
 
 
-async def test_unselectable_chip_has_selection_state(user: User):
-    chips: list[ui.chip] = []
+async def test_selection_state_of_unselectable_chip(user: User):
+    chip: ui.chip
 
     @ui.page('/')
     def page():
-        chips.append(ui.chip('Chip'))
-        chips.append(ui.chip('Selected chip', selected=True))
+        nonlocal chip
+        chip = ui.chip('Chip').on_selection_change(lambda e: ui.notify(f'Changed to {e.value}'))
+        ui.label().bind_text_from(chip, 'selected', lambda s: f'Selected: {s}')
+        ui.label().bind_text_from(ui.chip(selected=True), 'selected', lambda s: f'Initially selected: {s}')
 
     await user.open('/')
-    chip, selected_chip = chips
-    assert chip.selected is False
-    assert selected_chip.selected is True
-    assert selected_chip.props['selected'] is True
+    await user.should_see('Selected: False')
+    await user.should_see('Initially selected: True')
+    assert 'selected' not in chip.props
 
-    events = []
-    chip.on_selection_change(lambda e: events.append(e.value))
     chip.set_selected(True)
-    assert chip.selected is True
-    assert events == [True]
+    await user.should_see('Selected: True')
+    await user.should_see('Changed to True')
+    assert chip.props['selected'] is True
+
+    chip.set_selected(False)
+    await user.should_see('Changed to False')
+    assert 'selected' not in chip.props, 'the prop alone would make the chip look clickable'
