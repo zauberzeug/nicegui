@@ -167,7 +167,7 @@ export default {
     set_draggable(id, value) {
       this.map.eachLayer((layer) => {
         if (layer.id !== id || !layer.dragging) return;
-        layer.options.draggable = value;
+        layer.options.draggable = value; // in case the marker is removed and added again
         if (value) layer.dragging.enable();
         else layer.dragging.disable();
       });
