@@ -4,7 +4,7 @@ from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
 
 
-class Rating(BoundedValueElement[float | None, int], DisableableElement):
+class Rating(BoundedValueElement[float | None, int], DisableableElement, component='rating.js'):
 
     @resolve_defaults
     def __init__(self,
@@ -37,7 +37,7 @@ class Rating(BoundedValueElement[float | None, int], DisableableElement):
         :param size: size in CSS units, including unit name or standard size name (xs|sm|md|lg|xl), examples: 16px, 2rem
         :param on_change: callback to execute when selection changes
         """
-        super().__init__(tag='q-rating', min=0, max=max, value=value, on_value_change=on_change)
+        super().__init__(min=0, max=max, value=value, on_value_change=on_change)
 
         self._props.set_optional('icon', icon)
         self._props.set_optional('color', color)

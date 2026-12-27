@@ -53,6 +53,8 @@ class SlideItem(DisableableElement):
         :param color: the color of the slide background (either a Quasar, Tailwind, or CSS color or ``None``, default: "primary")
         """
         self._props.set_optional(f'{side}-color', color)
+        if color:
+            self._style[f'--nicegui-slide-item-{side}-color'] = color  # for CSS colors, see nicegui.css
 
         if on_slide:
             self.on_slide(side, on_slide)
