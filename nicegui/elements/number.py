@@ -50,6 +50,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         :param validation: dictionary of validation rules or a callable that returns an optional error message (default: None for no validation)
         """
         self._format = format
+        if isinstance(value, str):
+            value = float(value)  # e.g. an unquoted number from `default_props()`
         super().__init__(tag='q-input', label=label, value=value, on_value_change=on_change, validation=validation)
         self._props['for'] = self.html_id
         self._props['type'] = 'number'
@@ -65,7 +67,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     @property
     def min(self) -> float:
         """The minimum value allowed."""
-        return self._props.get('min', -float('inf'))
+        limit = self._props.get('min', -float('inf'))
+        return float(limit) if isinstance(limit, str) else limit  # e.g. unquoted numbers from `props()`
 
     @min.setter
     def min(self, value: float) -> None:
@@ -78,7 +81,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     @property
     def max(self) -> float:
         """The maximum value allowed."""
-        return self._props.get('max', float('inf'))
+        limit = self._props.get('max', float('inf'))
+        return float(limit) if isinstance(limit, str) else limit  # e.g. unquoted numbers from `props()`
 
     @max.setter
     def max(self, value: float) -> None:

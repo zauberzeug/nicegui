@@ -268,6 +268,7 @@ async def test_badge(user: User):
 
 async def test_chip(user: User):
     await _assert_markdown(user, lambda: ui.chip('Tag'), 'Tag')
+    await _assert_markdown(user, lambda: ui.chip('Tag').set_value(False), '')
 
 
 async def test_html(user: User):

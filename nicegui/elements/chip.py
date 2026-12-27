@@ -58,5 +58,8 @@ class Chip(IconElement, ValueElement[bool], TextElement, BackgroundColorElement,
         self.on('click', lambda _: handle_event(callback, ClickEventArguments(sender=self, client=self.client)), [])
         return self
 
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        return self.value and super()._is_visible_for_filter(slot)
+
     def _render_markdown(self) -> str:
-        return self._text or ''
+        return (self._text or '') if self.value else ''
