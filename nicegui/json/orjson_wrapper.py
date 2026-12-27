@@ -60,7 +60,8 @@ def _orjson_converter(obj):
     if HAS_NUMPY:
         import numpy as np  # pylint: disable=import-outside-toplevel
         if isinstance(obj, np.ndarray):
-            # orjson only serializes C-contiguous arrays natively, so slices and transposed arrays need a copy
+            # orjson only serializes C-contiguous arrays natively, so slices and transposed arrays need a copy;
+            # tolist() would turn their datetime64[ns] values into integers
             return obj.tolist() if obj.flags.c_contiguous else obj.copy(order='C')
     if isinstance(obj, Decimal):
         return float(obj)
