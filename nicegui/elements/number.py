@@ -65,7 +65,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     @property
     def min(self) -> float:
         """The minimum value allowed."""
-        return self._props.get('min', -float('inf'))
+        limit = self._props.get('min', -float('inf'))
+        return float(limit) if isinstance(limit, str) else limit  # e.g. unquoted numbers from `props()`
 
     @min.setter
     def min(self, value: float) -> None:
@@ -78,7 +79,8 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
     @property
     def max(self) -> float:
         """The maximum value allowed."""
-        return self._props.get('max', float('inf'))
+        limit = self._props.get('max', float('inf'))
+        return float(limit) if isinstance(limit, str) else limit  # e.g. unquoted numbers from `props()`
 
     @max.setter
     def max(self, value: float) -> None:

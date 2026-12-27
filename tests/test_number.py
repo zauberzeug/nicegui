@@ -109,6 +109,22 @@ def test_out_of_limits(screen: Screen):
     screen.should_contain('out_of_limits: False')
 
 
+async def test_limits_from_props(user: User):
+    number: ui.number
+
+    @ui.page('/')
+    def page():
+        nonlocal number
+        number = ui.number('Number', value=15).props('min=0 max=10')
+
+    await user.open('/')
+    assert number.out_of_limits
+
+    number.sanitize()
+    assert number.value == 10
+    assert not number.out_of_limits
+
+
 async def test_out_of_limits_without_value(user: User):
     number: ui.number
 
