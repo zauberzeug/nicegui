@@ -90,7 +90,7 @@ async def read_image(*, max_size: int = 10_000_000) -> PIL_Image.Image | None:
             chunk = await client.run_javascript(f'return {image}.slice({start}, {start + CHUNK_SIZE});', timeout=5)
             if chunk is None:
                 return None  # the client has been deleted
-            if len(chunk) != min(CHUNK_SIZE, size - start):  # otherwise a manipulated client could go on forever
+            if len(chunk) != min(CHUNK_SIZE, size - start):  # otherwise a manipulated client could exceed max_size
                 raise RuntimeError('The browser sent an image chunk of unexpected size.')
             buffer.write(chunk)
     finally:

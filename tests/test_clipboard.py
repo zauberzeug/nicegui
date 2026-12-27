@@ -35,7 +35,9 @@ def test_read_image(screen: Screen, size: int, with_html: bool):
         async def read_image(**kwargs):
             try:
                 image = await ui.clipboard.read_image(**kwargs)
-                ui.label(f'Image size: {image.size if image else None}')
+                assert image is not None
+                image.load()  # decode the whole image, not only its header
+                ui.label(f'Image size: {image.size}')
             except ValueError as e:
                 ui.label(str(e))
         ui.button('Read image', on_click=read_image)
