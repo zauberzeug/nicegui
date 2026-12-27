@@ -97,3 +97,23 @@ def test_json():
         orjson_str = orjson_dumps(test)
         builtin_str = builtin_dumps(test)
         assert orjson_str == builtin_str, f'json serializer implementations do not match: orjson={orjson_str}, built-in={builtin_str}'
+
+    # sorting must compare the serialized keys, so mixed key types do not crash the built-in serializer
+    for mixed_keys in [
+        {'b': 1, 2: 2, 'a': 3},
+        {True: 1, 'a': 2},
+        {None: 1, 'a': 2},
+        {1.5: 1, 'a': 2},
+        {1e-7: 1, 'a': 2},
+        {float('nan'): 1, 'a': 2},
+        {'outer': {'b': 1, 2: 2}},
+    ]:
+        orjson_str = orjson_dumps(mixed_keys, sort_keys=True)
+        builtin_str = builtin_dumps(mixed_keys, sort_keys=True)
+        assert orjson_str == builtin_str, f'json serializer implementations do not match: orjson={orjson_str}, built-in={builtin_str}'
+
+    # indenting must put a space after the colon, like the meteorjson serializer
+    for indented in [{'a': 1}, {'a': {'b': [1, 2]}}, {date(2020, 1, 31): 1}]:
+        orjson_str = orjson_dumps(indented, indent=True)
+        builtin_str = builtin_dumps(indented, indent=True)
+        assert orjson_str == builtin_str, f'json serializer implementations do not match: orjson={orjson_str}, built-in={builtin_str}'

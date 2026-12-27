@@ -26,7 +26,10 @@ def dumps(obj: Any,
 
     This implementation uses Python's default json module, but extends it in order to support NumPy arrays.
     """
-    if separators is None:
+    if indent:
+        # like meteorjson, indenting puts a space after the colon
+        separators = (',', ': ')
+    elif separators is None:
         separators = (',', ':')
     encoder = NiceGUIJSONEncoder(
         sort_keys=sort_keys,
@@ -39,20 +42,45 @@ def dumps(obj: Any,
     except (TypeError, ValueError):
         # non-finite numbers and special dictionary keys never reach `default`,
         # so replace them and try again, which spares ordinary data the extra pass
-        return encoder.encode(_sanitize(obj, encoder))
+        return encoder.encode(_sanitize(obj, encoder, sort_keys=sort_keys))
 
 
-def _sanitize(obj: Any, encoder: json.JSONEncoder) -> Any:
+def _sanitize(obj: Any, encoder: json.JSONEncoder, *, sort_keys: bool = False) -> Any:
     """Replace non-finite numbers and convert dictionary keys to match the output of meteorjson."""
     if isinstance(obj, float):
         return obj if math.isfinite(obj) else None
     if isinstance(obj, dict):
-        return {_sanitize(key, encoder): _sanitize(value, encoder) for key, value in obj.items()}
+        return {_sanitize_key(key, encoder, sort_keys=sort_keys): _sanitize(value, encoder, sort_keys=sort_keys)
+                for key, value in obj.items()}
     if isinstance(obj, (list, tuple)):
-        return tuple(_sanitize(item, encoder) for item in obj)
+        return tuple(_sanitize(item, encoder, sort_keys=sort_keys) for item in obj)
     if obj is None or isinstance(obj, (str, int)):
         return obj
-    return _sanitize(encoder.default(obj), encoder)
+    return _sanitize(encoder.default(obj), encoder, sort_keys=sort_keys)
+
+
+def _sanitize_key(key: Any, encoder: json.JSONEncoder, *, sort_keys: bool) -> Any:
+    """Convert a dictionary key like _sanitize, as its JSON string when sorting.
+
+    Sorting compares the raw keys, so a dict mixing string keys with int, bool,
+    None or float keys crashes the encoder, while meteorjson sorts the
+    serialized keys. Converting every key to that string first makes the
+    encoder sort the same strings meteorjson does.
+    """
+    key = _sanitize(key, encoder, sort_keys=sort_keys)
+    if not sort_keys or isinstance(key, str):
+        return key
+    if key is None:
+        return 'null'
+    if isinstance(key, bool):
+        return 'true' if key else 'false'
+    if isinstance(key, float):
+        # meteorjson writes exponents without a leading zero, like 1e-7 instead of 1e-07
+        mantissa, _, exponent = repr(key).partition('e')
+        return f'{mantissa}e{int(exponent)}' if exponent else mantissa
+    if isinstance(key, int):
+        return repr(key)
+    return key
 
 
 def loads(value: str | bytes) -> Any:
