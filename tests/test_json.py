@@ -43,7 +43,7 @@ def test_json():
 
     @dataclass
     class MyDataclass:
-        value: MyEnum
+        value: MyEnum | float
         _private: int = 0
 
     register_type(MyClass, lambda obj: {'i': obj.i})
@@ -78,6 +78,15 @@ def test_json():
         np.bool_(False),
         MyEnum.A,
         MyDataclass(value=MyEnum.A),
+        np.datetime64('2020-01-31'),
+        np.datetime64('2020-01-31T12:59:59.123456'),
+        np.array(['2020-01-31'], dtype='datetime64[D]'),
+        np.array(['2020-01-31T12:59:59.123456789'], dtype='datetime64[ns]'),
+        [float('nan'), float('inf'), Decimal('NaN')],
+        np.array([1.0, np.nan]),
+        MyDataclass(value=float('nan')),
+        {date(2020, 1, 31): 1, datetime(2020, 1, 31, 12, 59): 2, time(12, 59): 3, MyEnum.A: 4, float('nan'): 5},
+        {UUID('12345678-1234-5678-1234-567812345678'): {'nested': [float('nan')]}},
     ]
 
     for test in tests:
