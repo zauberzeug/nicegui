@@ -15,6 +15,16 @@ T = TypeVar('T', bound=ui.element)
 _NOT_FOUND = object()
 
 
+def _without_modifiers(event_type: str) -> str:
+    """Remove the modifiers which make no difference to whether the browser calls the event handler."""
+    return '.'.join(word for word in event_type.split('.') if word not in {'stop', 'prevent'})
+
+
+def _has_click_modifier(element: ui.element, modifier: str) -> bool:
+    return any(_without_modifiers(listener.type) == 'click' and modifier in listener.type.split('.')
+               for listener in element._event_listeners.values())  # pylint: disable=protected-access
+
+
 def _anchored_menu(element: ui.element, *, context: bool = False) -> Any | None:
     """Return the menu which the browser opens when the given element is clicked or, with ``context``, right-clicked.
 
@@ -35,6 +45,8 @@ def _anchored_menu(element: ui.element, *, context: bool = False) -> Any | None:
             if isinstance(child, (ui.menu, ui.context_menu, ui.popup)) and bool(child.props.get('context-menu')) == context \
                     and not child.props.get('no-parent-event') and child.props.get('target', True) is True:
                 return child
+        if not context and _has_click_modifier(parent, 'stop'):
+            return None
     return None
 
 
@@ -106,7 +118,18 @@ class UserInteraction(Generic[T]):
         overlays = (ui.menu, ui.context_menu, ui.popup)
         ancestors = list(takewhile(lambda e: not isinstance(e, overlays), element.ancestors()))
         dropdown = next((e for e in ancestors if isinstance(e, ui.dropdown_button)), None)
-        items = [e for e in takewhile(lambda e: e is not dropdown, ancestors) if isinstance(e, ui.item) and e.enabled]
+
+        # the click passes through the parents up to a "click.stop" listener, but a link is only held back by "click.prevent"
+        path: list[ui.element] = [element]
+        is_option = isinstance(element, ui.select) and element.is_showing_popup and \
+            self._find_option(element) is not _NOT_FOUND
+        # these keep their clicks
+        if not is_option and not isinstance(element, (*overlays, ui.checkbox, ui.switch, ui.radio, ui.tree)):
+            path += takewhile(lambda e: e is not dropdown and not isinstance(e, (ui.dialog, ui.teleport)) and
+                              not (isinstance(e, ui.button) and e.props.get('disable')), ancestors)
+        stop = next((i for i, e in enumerate(path, start=1) if _has_click_modifier(e, 'stop')), None)
+        is_prevented = any(_has_click_modifier(e, 'prevent') for e in path[:stop])
+        link = next((e for e in path if isinstance(e, ui.link) and not is_prevented), None)
 
         assert self.user.client
         with self.user.client:
@@ -114,11 +137,7 @@ class UserInteraction(Generic[T]):
             menu = _anchored_menu(element)
             menu_value = menu is not None and not menu.value
 
-            if isinstance(element, ui.link):
-                self._dispatch_event(element, 'click')
-                self.user.navigate.to(element.props.get('href', '#'))
-
-            elif isinstance(element, ui.select):
+            if isinstance(element, ui.select):
                 if element.is_showing_popup:
                     target_value = self._find_option(element)
                     if target_value is not _NOT_FOUND:
@@ -221,10 +240,13 @@ class UserInteraction(Generic[T]):
             else:
                 self._dispatch_event(element, 'click')
 
-            # a click on the content of an item, like its text, is a click on the item as well
-            for item in items:
-                if not item.is_deleted:
-                    self._dispatch_event(item, 'click')
+            # a click on the content of an element, like the text of an item, is a click on the element as well
+            for ancestor in path[1:stop]:
+                if not isinstance(ancestor, ui.expansion) and not ancestor.is_ignoring_events and not ancestor.is_deleted:
+                    self._dispatch_event(ancestor, 'click')  # an expansion only emits clicks on its header
+
+            if link is not None:
+                self.user.navigate.to(link.props.get('href', '#'))
 
             # a dropdown button with auto-close closes after any click inside its menu
             if dropdown is not None and not dropdown.is_deleted and dropdown.props.get('auto-close'):
@@ -253,7 +275,7 @@ class UserInteraction(Generic[T]):
     def _dispatch_event(self, element: ui.element, event_type: str, args: Any = None) -> None:
         assert self.user.client
         for listener in element._event_listeners.values():  # pylint: disable=protected-access
-            if listener.type != event_type:
+            if event_type not in {listener.type, _without_modifiers(listener.type)}:
                 continue
             event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
             events.handle_event(listener.handler, event_arguments)
