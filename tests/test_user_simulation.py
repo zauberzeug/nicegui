@@ -76,6 +76,16 @@ async def test_clicking_disabled_button(user: User) -> None:
     await user.should_not_see('Button clicked')
 
 
+async def test_triggering_event_on_disabled_element(user: User) -> None:
+    @ui.page('/')
+    def page():
+        ui.input('Name').on('keydown.enter', lambda: ui.notify('Submitted')).disable()
+
+    await user.open('/')
+    user.find(ui.input).trigger('keydown.enter')
+    await user.should_not_see('Submitted')
+
+
 async def test_assertion_raised_when_no_nicegui_page_is_returned(user: User) -> None:
     @app.get('/plain')
     def index() -> PlainTextResponse:
