@@ -107,7 +107,7 @@ class SubPagesRouter:
         client_func = \
             getattr(client_route.endpoint, '__func__', client_route.endpoint) if client_route is not None else None
 
-        other_routes = list(core.app._iter_http_routes())  # pylint: disable=protected-access
+        other_routes = list(core.app._iter_routes())  # pylint: disable=protected-access
         parsed = urlsplit(path)  # ignore query string and fragment which would prevent route matching
         if parsed.netloc:
             return False  # a protocol-relative link like "//host/path" points to another host, not to one of our routes

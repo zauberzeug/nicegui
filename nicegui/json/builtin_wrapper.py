@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import math
 from dataclasses import fields, is_dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -27,14 +28,31 @@ def dumps(obj: Any,
     """
     if separators is None:
         separators = (',', ':')
-    return json.dumps(
-        obj,
+    encoder = NiceGUIJSONEncoder(
         sort_keys=sort_keys,
         separators=separators,
         indent=2 if indent else None,
         allow_nan=False,
-        ensure_ascii=False,
-        cls=NiceGUIJSONEncoder)
+        ensure_ascii=False)
+    try:
+        return encoder.encode(obj)
+    except (TypeError, ValueError):
+        # non-finite numbers and special dictionary keys never reach `default`,
+        # so replace them and try again, which spares ordinary data the extra pass
+        return encoder.encode(_sanitize(obj, encoder))
+
+
+def _sanitize(obj: Any, encoder: json.JSONEncoder) -> Any:
+    """Replace non-finite numbers and convert dictionary keys to match the output of meteorjson."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {_sanitize(key, encoder): _sanitize(value, encoder) for key, value in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return tuple(_sanitize(item, encoder) for item in obj)
+    if obj is None or isinstance(obj, (str, int)):
+        return obj
+    return _sanitize(encoder.default(obj), encoder)
 
 
 def loads(value: str | bytes) -> Any:
@@ -66,8 +84,10 @@ class NiceGUIJSONEncoder(json.JSONEncoder):
                 return int(o)
             if isinstance(o, np.floating):
                 return float(o)
-            if isinstance(o, np.ndarray):
-                return o.tolist()
+            if isinstance(o, (np.datetime64, np.ndarray)):
+                # like meteorjson, write any unit as a datetime with microseconds,
+                # because tolist() alone yields a date for days and an integer for nanoseconds
+                return (o.astype('datetime64[us]') if o.dtype.kind == 'M' else o).tolist()
         if isinstance(o, (datetime, date, time)):
             return o.isoformat()
         if isinstance(o, UUID):

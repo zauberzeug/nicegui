@@ -170,6 +170,14 @@ export default {
       // keep the (now empty) group on the map, because it displays the shapes drawn from now on
       this.map.eachLayer((layer) => layer !== this.drawnItems && this.map.removeLayer(layer));
     },
+    set_draggable(id, value) {
+      this.map.eachLayer((layer) => {
+        if (layer.id !== id || !layer.dragging) return;
+        layer.options.draggable = value; // in case the marker is removed and added again
+        if (value) layer.dragging.enable();
+        else layer.dragging.disable();
+      });
+    },
     run_map_method(name, ...args) {
       if (name.startsWith(":")) {
         name = name.slice(1);

@@ -185,3 +185,22 @@ async def test_layer_constructed_after_await_lands_in_own_map(create_user: Calla
 
     await asyncio.gather(create_user().open('/first'), create_user().open('/second'))
     assert results == [True]
+
+
+def test_marker_draggable_after_init(screen: Screen):
+    @ui.page('/')
+    def page():
+        m = ui.leaflet(center=(51.5, -0.09))
+        m.marker(latlng=m.center).draggable()
+        marker = m.marker(latlng=m.center)
+        ui.button('Enable', on_click=lambda: marker.draggable())
+        ui.button('Disable', on_click=lambda: marker.draggable(False))
+
+    screen.open('/')
+    screen.wait_for_js('document.querySelectorAll(".leaflet-marker-icon").length', 2)
+    draggable_count = 'document.querySelectorAll(".leaflet-marker-draggable").length'
+    screen.wait_for_js(draggable_count, 1)
+    screen.click('Enable')
+    screen.wait_for_js(draggable_count, 2)
+    screen.click('Disable')
+    screen.wait_for_js(draggable_count, 1)
