@@ -683,6 +683,20 @@ async def test_name_property(user: User) -> None:
     await user.should_see('step 1')  # a step renders its title, which defaults to its name
 
 
+async def test_timeline_entries_and_expansion_captions_are_visible(user: User) -> None:
+    @ui.page('/')
+    def page():
+        with ui.timeline():
+            ui.timeline_entry('Entry body', title='Entry title', subtitle='Entry subtitle')
+        ui.expansion('Expansion', caption='Expansion caption')
+
+    await user.open('/')
+    await user.should_see('Entry title')
+    await user.should_see('Entry subtitle')
+    await user.should_see('Entry body')
+    await user.should_see('Expansion caption')
+
+
 async def test_should_not_see(user: User) -> None:
     @ui.page('/')
     def page():

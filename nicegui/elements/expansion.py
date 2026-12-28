@@ -49,6 +49,9 @@ class Expansion(SortableElement, IconElement, TextElement, ValueElement[bool], D
     def _is_visible_for_filter(self, slot: str | None = None) -> bool:
         return (slot != 'default' or self.value) and super()._is_visible_for_filter(slot)
 
+    def _displayed_contents(self, *, only_visible: bool) -> list:
+        return [*super()._displayed_contents(only_visible=only_visible), self._props.get('caption')]
+
     def _render_markdown(self) -> str:
         parts = []
         if label := self._props.get('label', ''):
