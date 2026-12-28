@@ -417,3 +417,31 @@ async def test_collections_reject_arbitrary_attributes(user: User):
     for data in [ObservableDict(), ObservableList(), ObservableSet(), label.props, label.classes, label.style]:
         with pytest.raises(AttributeError):
             data.foo = 1  # type: ignore[attr-defined]
+
+
+def test_item_shared_between_branches_notifies_common_ancestor_once():
+    counts = {'b': 0, 'c': 0, 'root': 0}
+    item: ObservableDict[str, int] = ObservableDict()
+    b = ObservableList([item], on_change=lambda: counts.update(b=counts['b'] + 1))
+    c = ObservableList([item], on_change=lambda: counts.update(c=counts['c'] + 1))
+    root = ObservableList([b, c], on_change=lambda: counts.update(root=counts['root'] + 1))
+    assert len(root) == 2
+    item['x'] = 1
+    assert counts == {'b': 1, 'c': 1, 'root': 1}, 'a shared item should notify a common ancestor only once'
+
+
+def test_cyclic_collections_notify_once():
+    counts = {'a': 0, 'b': 0}
+    a: ObservableList = ObservableList(on_change=lambda: counts.update(a=counts['a'] + 1))
+    b: ObservableList = ObservableList([a], on_change=lambda: counts.update(b=counts['b'] + 1))
+    a.append(b)
+    counts.update(a=0, b=0)
+    a.append(1)
+    assert counts == {'a': 1, 'b': 1}, 'cyclic collections should not recurse endlessly'
+
+
+def test_nested_change_refreshes_ancestors_last_modified():
+    root = ObservableList([[1]])
+    root.last_modified = 0
+    root[0].append(2)
+    assert root.last_modified > 0, 'mutating a nested collection should refresh the ancestor'

@@ -59,28 +59,50 @@ class ObservableCollection(abc.ABC):  # noqa: B024
     @property
     def _change_handlers_with_args(self) -> list[tuple[Callable, bool]]:
         """Return change handlers with pre-resolved ``expect_args`` flag, including those of parents and observers."""
+        return self._collect_change_handlers(set())
+
+    def _collect_change_handlers(self, seen: set[int], *, touch: bool = False) -> list[tuple[Callable, bool]]:
+        """Collect handlers for one change propagation, visiting each collection at most once.
+
+        A collection can be reached through several paths when an item is shared between collections
+        (or when collections contain each other), but its handlers must only run once per change.
+        With ``touch``, ancestors reached through the parent chain also get their ``last_modified``
+        refreshed, like observers do in their own ``_handle_change``.
+        """
+        if id(self) in seen:
+            return []
+        seen.add(id(self))
+        if touch:
+            self.last_modified = time.time()
         # the own update takes no arguments, so skip the signature check; created on demand to not store a bound method
         change_handlers = [(own_update, False)] if (own_update := self._own_update) is not None else []
         change_handlers.extend(self._change_handlers)
         observers = [ref() for ref in self._observer_refs]
-        change_handlers.extend((observer._handle_change, False)  # pylint: disable=protected-access
-                               for observer in observers if observer is not None)
+        change_handlers.extend(
+            (lambda observer=observer: observer._handle_change(seen), False)  # pylint: disable=protected-access
+            for observer in observers if observer is not None)
         if self._parent is not None:
-            change_handlers.extend(self._parent._change_handlers_with_args)  # pylint: disable=protected-access
+            parent_handlers = self._parent._collect_change_handlers(seen, touch=touch)  # pylint: disable=protected-access
+            change_handlers.extend(parent_handlers)
         return change_handlers
 
-    def _handle_change(self) -> None:
+    def _handle_change(self, seen: set[int] | None = None) -> None:
+        if seen is None:
+            seen = set()
+        elif id(self) in seen:
+            return
         self.last_modified = time.time()
         # NOTE: fast path for element props, classes and style; the condition mirrors the handler sources
-        # of _change_handlers_with_args and the except clause the exception handling of events.handle_event
+        # of _collect_change_handlers and the except clause the exception handling of events.handle_event
         if not self._change_handlers and not self._observer_refs and self._parent_ref is None:
+            seen.add(id(self))
             if (own_update := self._own_update) is not None:
                 try:
                     own_update()  # pylint: disable=not-callable
                 except Exception as e:
                     core.app.handle_exception(e)
             return
-        for handler, expect_args in self._change_handlers_with_args:
+        for handler, expect_args in self._collect_change_handlers(seen, touch=True):
             events.handle_event(handler, events.ObservableChangeEventArguments(sender=self), expect_args=expect_args)
 
     @property
