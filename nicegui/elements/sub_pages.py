@@ -153,7 +153,7 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
         while segments:
             path = '/'.join(segments) or '/'
             for route, builder in self._routes.items():
-                parameters = self._match_path(route, path)
+                parameters = self._match_path(route.rstrip('/') or route, path)  # the path has no trailing slash
                 if parameters is not None:
                     return RouteMatch(
                         path=path,
