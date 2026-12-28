@@ -80,6 +80,10 @@ class ObservableCollection(abc.ABC):  # noqa: B024
                 except Exception as e:
                     core.app.handle_exception(e)
             return
+        parent = self._parent
+        while parent is not None:  # observers update their own timestamp when they are notified below
+            parent.last_modified = self.last_modified
+            parent = parent._parent  # pylint: disable=protected-access
         for handler, expect_args in self._change_handlers_with_args:
             events.handle_event(handler, events.ObservableChangeEventArguments(sender=self), expect_args=expect_args)
 

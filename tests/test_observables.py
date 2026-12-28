@@ -130,8 +130,10 @@ def test_nested_observables():
     assert count == 3
     data['c']['x'] = 2
     assert count == 4
+    data.last_modified = 0
     data['c']['t'].append(4)
     assert count == 5
+    assert data.last_modified > 0, 'a nested change should refresh the timestamp of all ancestors'
     data['d'].add(4)
     assert count == 6
 
