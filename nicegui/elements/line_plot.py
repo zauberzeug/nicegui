@@ -82,6 +82,9 @@ class LinePlot(Pyplot):
             if min_x < max_x:
                 pad_x = 0.01 * (max_x - min_x)
                 self.fig.gca().set_xlim(min_x - pad_x, max_x + pad_x)
+            elif min_x == max_x:
+                locator = self.fig.gca().xaxis.get_major_locator()
+                self.fig.gca().set_xlim(*locator.nonsingular(min_x, max_x))  # expand identical limits without a warning
 
         if isinstance(y_limits, tuple):
             self.fig.gca().set_ylim(*y_limits)
@@ -92,6 +95,9 @@ class LinePlot(Pyplot):
             if min_y < max_y:
                 pad_y = 0.01 * (max_y - min_y)
                 self.fig.gca().set_ylim(min_y - pad_y, max_y + pad_y)
+            elif min_y == max_y:
+                locator = self.fig.gca().yaxis.get_major_locator()
+                self.fig.gca().set_ylim(*locator.nonsingular(min_y, max_y))  # expand identical limits without a warning
 
         self._convert_to_html()
 

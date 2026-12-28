@@ -28,3 +28,16 @@ async def test_push_gaps(user: User, gap: float) -> None:
     axes = user.find(ui.line_plot).elements.pop().fig.gca()
     assert axes.get_xlim() == pytest.approx((0.98, 3.02))
     assert axes.get_ylim() == pytest.approx((0.98, 3.02))
+
+
+async def test_push_constant_data(user: User) -> None:
+    @ui.page('/')
+    def page():
+        plot = ui.line_plot(limit=2)
+        plot.push([1, 2], [[1, 2]])
+        plot.push([-25, -25], [[90, 90]])
+
+    await user.open('/')
+    axes = user.find(ui.line_plot).elements.pop().fig.gca()
+    assert axes.get_xlim() == pytest.approx((-26.25, -23.75))
+    assert axes.get_ylim() == pytest.approx((85.5, 94.5))
