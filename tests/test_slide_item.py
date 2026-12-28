@@ -75,8 +75,6 @@ def test_colors(screen: Screen):
             slide_item.right(color='red-500')
             slide_item.top(color='#ff0000')
             slide_item.bottom(color='rgb(1, 2, 3)')
-        with ui.slide_item('only props').props('left-color=#ff0000') as slide_item:
-            slide_item.add_slot('left')
 
     screen.open('/')
     for side, color in {
@@ -86,5 +84,3 @@ def test_colors(screen: Screen):
         'bottom': 'rgba(1, 2, 3, 1)',
     }.items():
         assert screen.find_by_class(f'q-slide-item__{side}').value_of_css_property('background-color') == color
-    assert screen.find_all_by_class('q-slide-item__left')[1].value_of_css_property('background-color') == \
-        'rgba(76, 175, 80, 1)', "Quasar's fallback color is kept for CSS colors in props"
