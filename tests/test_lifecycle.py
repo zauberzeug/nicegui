@@ -156,27 +156,30 @@ def test_startup_and_shutdown_handlers(screen: Screen):
     assert events == ['startup', 'startup_async', 'shutdown_async', 'shutdown_cpu_bound', 'shutdown']
 
 
-@pytest.mark.parametrize('is_async', [False, True])
-async def test_failing_shutdown_handler_does_not_skip_the_others(is_async: bool, caplog: pytest.LogCaptureFixture):
+async def test_failing_shutdown_handlers_do_not_skip_the_others(caplog: pytest.LogCaptureFixture):
     events: list[str] = []
 
     def fail():
         raise RuntimeError('boom')
 
     async def fail_async():
-        raise RuntimeError('boom')
+        raise RuntimeError('async boom')
 
-    def root():
+    async def await_cancelled_task():
+        task = asyncio.create_task(asyncio.sleep(10))
+        task.cancel()
+        await task
+
+    async with user_simulation(lambda: None):
         app.on_exception(lambda e: events.append(f'exception: {e}'))
-        app.on_shutdown(fail_async if is_async else fail)
+        app.on_shutdown(fail)
+        app.on_shutdown(fail_async)
+        app.on_shutdown(await_cancelled_task)
         app.on_shutdown(lambda: events.append('shutdown'))
 
-    async with user_simulation(root) as user:
-        await user.open('/')
-        assert events == []
-
-    assert events == ['exception: boom', 'shutdown']
-    assert [record.message for record in caplog.records] == ['boom']
+    assert events == ['exception: boom', 'exception: async boom', 'shutdown']
+    assert [record.message for record in caplog.records] == \
+        ['boom', 'async boom', 'Shutdown handler await_cancelled_task was cancelled']
     assert app.is_stopped
 
 
