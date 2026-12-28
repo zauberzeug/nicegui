@@ -51,9 +51,9 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             helpers.warn_once('AG Grid: "flex" is ignored when auto_size_columns=True. Grid may render blank.')
 
         self._props['options'] = {
-            'theme': theme or 'quartz',
             **({'autoSizeStrategy': {'type': 'fitGridWidth'}} if auto_size_columns else {}),
             **options,
+            'theme': theme or options.get('theme', 'quartz'),
         }
         self._props['html-columns'] = list(html_columns)
         self._update_method = 'update_grid'
@@ -106,7 +106,6 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             'rowData': rows,
             'suppressFieldDotNotation': True,
             **options,
-            'theme': theme or options.get('theme', 'quartz'),
         }, html_columns=html_columns, theme=theme, auto_size_columns=auto_size_columns, modules=modules)
 
     @classmethod
@@ -142,7 +141,6 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             'rowData': rows,
             'suppressFieldDotNotation': True,
             **options,
-            'theme': theme or options.get('theme', 'quartz'),
         }, html_columns=html_columns, theme=theme, auto_size_columns=auto_size_columns, modules=modules)
 
     @property
