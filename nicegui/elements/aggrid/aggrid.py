@@ -106,7 +106,6 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             'rowData': rows,
             'suppressFieldDotNotation': True,
             **options,
-            'theme': theme or options.get('theme', 'quartz'),
         }, html_columns=html_columns, theme=theme, auto_size_columns=auto_size_columns, modules=modules)
 
     @classmethod
@@ -142,7 +141,6 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             'rowData': rows,
             'suppressFieldDotNotation': True,
             **options,
-            'theme': theme or options.get('theme', 'quartz'),
         }, html_columns=html_columns, theme=theme, auto_size_columns=auto_size_columns, modules=modules)
 
     @property
