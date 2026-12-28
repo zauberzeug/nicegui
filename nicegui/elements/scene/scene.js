@@ -171,13 +171,13 @@ export default {
     this.create_controls(this.camera.up);
     this.drag_controls = new DragControls(this.draggable_objects, this.camera, this.renderer.domElement);
     this.drag_controls.transformGroup = true;
-    const applyConstraint = (constraint, position) => {
-      if (!constraint) return;
-      const [variable, expression] = constraint.split("=").map((s) => s.trim());
-      position[variable] = eval(expression.replace(/x|y|z/g, (match) => `(${position[match]})`));
+    const applyConstraints = (position) => {
+      let { x, y, z } = position;
+      eval(this.dragConstraints.split(",").filter(Boolean).join()); // e.g. "x = 0, z = y / 2", ignoring stray commas
+      position.set(x, y, z);
     };
     const handleDrag = (event) => {
-      this.dragConstraints.split(",").forEach((constraint) => applyConstraint(constraint, event.object.position));
+      applyConstraints(event.object.position);
       const owner = find_object_with_id(event.object);
       this.$emit(event.type, {
         type: event.type,
