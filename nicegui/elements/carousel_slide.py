@@ -17,7 +17,11 @@ class CarouselSlide(DisableableElement, default_classes='nicegui-carousel-slide'
         """
         super().__init__(tag='q-carousel-slide')
         self.carousel = cast(ValueElement, context.slot.parent)
-        name = name or f'slide_{len(self.carousel.default_slot.children)}'
+        slides = self.carousel.default_slot.children
+        number = len(slides)
+        while any(slide.props.get('name') == f'slide_{number}' for slide in slides):
+            number += 1  # the name can still be in use if other slides have been removed
+        name = name or f'slide_{number}'
         self._props['name'] = name
         if self.carousel.value is None:
             self.carousel.value = name
