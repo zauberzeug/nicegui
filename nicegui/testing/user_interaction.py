@@ -76,7 +76,7 @@ class UserInteraction(Generic[T]):
         assert self.user.client
         with self.user.client:
             for element in self.elements:
-                if isinstance(element, ui.input) and event == 'keydown.tab' and element.value:
+                if isinstance(element, ui.input) and element.enabled and event == 'keydown.tab' and element.value:
                     autocomplete: list[str] = element.props['_autocomplete']
                     for option in autocomplete:
                         if option.lower().startswith(element.value.lower()):  # like "shadowText" in input.js

@@ -79,11 +79,14 @@ async def test_clicking_disabled_button(user: User) -> None:
 async def test_triggering_event_on_disabled_element(user: User) -> None:
     @ui.page('/')
     def page():
-        ui.input('Name').on('keydown.enter', lambda: ui.notify('Submitted')).disable()
+        name = ui.input('Name', value='A', autocomplete=['Alice'])
+        name.on('keydown.enter', lambda: ui.notify('Submitted')).disable()
 
     await user.open('/')
     user.find(ui.input).trigger('keydown.enter')
     await user.should_not_see('Submitted')
+    user.find(ui.input).trigger('keydown.tab')
+    await user.should_not_see('Alice')
 
 
 async def test_assertion_raised_when_no_nicegui_page_is_returned(user: User) -> None:
