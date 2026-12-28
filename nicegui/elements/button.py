@@ -46,7 +46,7 @@ class Button(IconElement, TextElement, DisableableElement, BackgroundColorElemen
         return self
 
     def _render_markdown(self) -> str:
-        if label := self._props.get('label'):
+        if (label := self._props.get('label')) not in (None, ''):
             return f'[Button: {label}]'
         if aria_label := self._props.get('aria-label'):
             return f'[Button: {aria_label}]'
