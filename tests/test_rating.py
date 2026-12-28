@@ -23,26 +23,18 @@ def test_rating_click(screen: Screen):
 
 
 def test_colors(screen: Screen):
-    rating: ui.rating
-
     @ui.page('/')
     def page():
-        nonlocal rating
         for color in ['red-5', 'red-500', '#ff0000']:
             ui.rating(max=1, color=color)
-        rating = ui.rating(max=3, color=['red-5', 'orchid', '#ff0000'])
+        ui.rating(max=2, color=['red-5', 'red-500'])
 
     screen.open('/')
     screen.wait(0.5)
     assert [icon.value_of_css_property('color') for icon in screen.find_all_by_class('q-rating__icon')] == [
         'rgba(239, 83, 80, 1)', 'oklch(0.637 0.237 25.331)', 'rgba(255, 0, 0, 1)',
-        'rgba(239, 83, 80, 1)', 'rgba(218, 112, 214, 1)', 'rgba(255, 0, 0, 1)',
+        'rgba(239, 83, 80, 1)', 'oklch(0.637 0.237 25.331)',
     ]
-
-    rating.max = 4
-    screen.wait(0.5)
-    assert screen.find_all_by_class('q-rating__icon')[-1].value_of_css_property('color') == 'rgba(255, 0, 0, 1)', \
-        'additional icons use the last color'
 
 
 @pytest.mark.parametrize('entry_point', ['constructor', 'assignment', 'binding'])

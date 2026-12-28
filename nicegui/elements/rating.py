@@ -4,7 +4,7 @@ from .mixins.bounded_value_element import BoundedValueElement
 from .mixins.disableable_element import DisableableElement
 
 
-class Rating(BoundedValueElement[float | None, int], DisableableElement, component='rating.js'):
+class Rating(BoundedValueElement[float | None, int], DisableableElement):
 
     @resolve_defaults
     def __init__(self,
@@ -33,14 +33,16 @@ class Rating(BoundedValueElement[float | None, int], DisableableElement, compone
         :param icon: name of the icon to be displayed (default: star)
         :param icon_selected: name of an icon to be displayed when selected (default: same as ``icon``)
         :param icon_half: name of an icon to be displayed when half-selected (default: same as ``icon``)
-        :param color: color(s) of the icons (Quasar, Tailwind, or CSS colors or ``None``, default: "primary")
+        :param color: color of the icons (either a Quasar, Tailwind, or CSS color, a list of Quasar or Tailwind colors, or ``None``, default: "primary")
         :param size: size in CSS units, including unit name or standard size name (xs|sm|md|lg|xl), examples: 16px, 2rem
         :param on_change: callback to execute when selection changes
         """
-        super().__init__(min=0, max=max, value=value, on_value_change=on_change)
+        super().__init__(tag='q-rating', min=0, max=max, value=value, on_value_change=on_change)
 
         self._props.set_optional('icon', icon)
         self._props.set_optional('color', color)
+        if isinstance(color, str):
+            self._style['color'] = color  # inherited by the icons if there is no class for the color
         self._props.set_optional('icon-selected', icon_selected)
         self._props.set_optional('icon-half', icon_half)
         self._props.set_optional('size', size)
