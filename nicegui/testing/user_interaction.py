@@ -76,7 +76,7 @@ class UserInteraction(Generic[T]):
         assert self.user.client
         with self.user.client:
             for element in self.elements:
-                if isinstance(element, ui.input) and event == 'keydown.tab' and element.value:
+                if isinstance(element, ui.input) and element.enabled and event == 'keydown.tab' and element.value:
                     autocomplete: list[str] = element.props['_autocomplete']
                     for option in autocomplete:
                         if option.lower().startswith(element.value.lower()):  # like "shadowText" in input.js
@@ -85,6 +85,9 @@ class UserInteraction(Generic[T]):
 
                 if event_type.split('.', maxsplit=1)[0] == 'contextmenu' and (context_menu := _anchored_menu(element, context=True)):
                     context_menu.open()
+                handles_event = element._handles_event_while_ignoring(event_type)  # pylint: disable=protected-access
+                if element.is_ignoring_events and not handles_event:
+                    continue  # like `Client.handle_event`
                 self._dispatch_event(element, event_type, args)
         return self
 
