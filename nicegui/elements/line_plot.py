@@ -1,12 +1,7 @@
-import math
-from collections.abc import Callable
 from contextlib import suppress
-from typing import TYPE_CHECKING, Any, Literal, Self
+from typing import Any, Literal, Self
 
 from .pyplot import Pyplot
-
-if TYPE_CHECKING:
-    from matplotlib.axis import Axis
 
 with suppress(ImportError):
     import numpy as np
@@ -88,7 +83,8 @@ class LinePlot(Pyplot):
                 pad_x = 0.01 * (max_x - min_x)
                 self.fig.gca().set_xlim(min_x - pad_x, max_x + pad_x)
             elif min_x == max_x:
-                self._include_constant(self.fig.gca().xaxis, min_x, self.fig.gca().set_xlim)
+                locator = self.fig.gca().xaxis.get_major_locator()
+                self.fig.gca().set_xlim(*locator.nonsingular(min_x, max_x))  # expand identical limits without a warning
 
         if isinstance(y_limits, tuple):
             self.fig.gca().set_ylim(*y_limits)
@@ -100,7 +96,8 @@ class LinePlot(Pyplot):
                 pad_y = 0.01 * (max_y - min_y)
                 self.fig.gca().set_ylim(min_y - pad_y, max_y + pad_y)
             elif min_y == max_y:
-                self._include_constant(self.fig.gca().yaxis, min_y, self.fig.gca().set_ylim)
+                locator = self.fig.gca().yaxis.get_major_locator()
+                self.fig.gca().set_ylim(*locator.nonsingular(min_y, max_y))  # expand identical limits without a warning
 
         self._convert_to_html()
 
@@ -114,29 +111,6 @@ class LinePlot(Pyplot):
             line.set_data([], [])
         self._convert_to_html()
         return self
-
-    @staticmethod
-    def _include_constant(axis: 'Axis', value: Any, set_limits: Callable[..., Any]) -> None:
-        """Keep a constant coordinate visible without asking Matplotlib for identical limits."""
-        if value is None:
-            return
-        axis.update_units([value])  # e.g. convert datetime coordinates to the current axis units
-        value = axis.convert_units(value)
-        if not math.isfinite(value):
-            return
-        if min(axis.get_view_interval()) <= value <= max(axis.get_view_interval()):
-            return  # keep an existing range that already displays the data
-        scale = axis.get_scale()
-        if (scale == 'log' and value <= 0) or (scale == 'logit' and not 0 < value < 1):
-            return  # these coordinates cannot be displayed on the current scale
-        if scale == 'logit':
-            # LogitLocator's range for equal inputs can exclude a value close to 1.
-            padding = 0.05 * min(value, 1 - value)
-            lower = max(math.nextafter(0.0, 1.0), math.nextafter(value - padding, 0.0))
-            upper = min(math.nextafter(1.0, 0.0), math.nextafter(value + padding, 1.0))
-            set_limits(lower, upper)
-        else:
-            set_limits(*axis.get_major_locator().nonsingular(value, value))
 
 
 def _remove_gaps(values: Any) -> 'np.ndarray':
