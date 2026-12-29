@@ -195,6 +195,7 @@ export default {
     this.drag_controls.addEventListener("dragend", handleDrag);
 
     const render = () => {
+      if (this.is_released) return;
       requestAnimationFrame(() => setTimeout(() => render(), 1000 / this.fps));
       this.camera_tween?.update();
       this.timer.update();
@@ -245,9 +246,25 @@ export default {
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("DOMContentLoaded", this.resize);
     this.resizeObserver?.disconnect();
+    delete window["scene_" + parseHtmlId(this.$el.id)];
+  },
+
+  unmounted() {
+    this.release();
   },
 
   methods: {
+    release() {
+      if (this.$el.isConnected) {
+        setTimeout(() => this.release(), 100); // still visible, e.g. in a tab panel that is sliding out
+        return;
+      }
+      this.is_released = true; // ends the render loop
+      this.controls?.dispose();
+      this.renderer?.dispose();
+      // free the WebGL context, because browsers drop the oldest one if there are too many
+      this.renderer?.getContext().getExtension("WEBGL_lose_context")?.loseContext();
+    },
     async create(component_url, id, parent_id, wireframe, ...args) {
       // Initial bootstrapping
       let resolve_ready, reject_ready;

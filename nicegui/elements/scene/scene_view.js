@@ -74,6 +74,7 @@ export default {
     this.resizeObserver.observe(this.$el);
 
     const render = () => {
+      if (this.is_released) return;
       requestAnimationFrame(() => setTimeout(() => render(), 1000 / this.fps));
       this.camera_tween?.update();
       this.renderer.render(this.scene, this.camera);
@@ -121,7 +122,21 @@ export default {
     this.resizeObserver?.disconnect();
   },
 
+  unmounted() {
+    this.release();
+  },
+
   methods: {
+    release() {
+      if (this.$el.isConnected) {
+        setTimeout(() => this.release(), 100); // still visible, e.g. in a tab panel that is sliding out
+        return;
+      }
+      this.is_released = true; // ends the render loop
+      this.renderer?.dispose();
+      // free the WebGL context, because browsers drop the oldest one if there are too many
+      this.renderer?.getContext().getExtension("WEBGL_lose_context")?.loseContext();
+    },
     init() {
       this.resize();
       this.$el.removeAttribute("data-initializing");

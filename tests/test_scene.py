@@ -569,6 +569,39 @@ def test_context_loss_recovery_restores_objects(screen: Screen):
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box").material.color.getHexString()', 'ff0000')
 
 
+def test_removed_scene_releases_its_webgl_context(screen: Screen):
+    @ui.page('/')
+    def page():
+        with ui.tab_panels(value='A', keep_alive=False).props('transition-duration=1000') as panels:
+            with ui.tab_panel('A'):
+                with ui.scene() as scene:
+                    scene.sphere()
+                ui.scene_view(scene)
+            with ui.tab_panel('B'):
+                ui.label('No scene')
+        ui.button('Leave', on_click=lambda: panels.set_value('B'))
+
+    def released() -> bool:
+        return screen.selenium.execute_script('return renderers.every((r) => r.getContext().isContextLost())')
+
+    def count_frames() -> int:
+        return screen.selenium.execute_script('return renderers.reduce((sum, r) => sum + r.info.render.frame, 0)')
+
+    screen.open('/')
+    screen.wait_for(lambda: len(screen.find_all_by_tag('canvas')) == 2)
+    screen.wait(0.5)
+    screen.selenium.execute_script('''
+        window.renderers = [...document.querySelectorAll("canvas")].map((c) => getElement(c.parentElement).renderer);
+    ''')
+    screen.click('Leave')
+    screen.should_contain('No scene')
+    assert not released(), 'the scene is still visible while the panel is sliding out'
+    screen.wait_for(released)
+    frames = count_frames()
+    screen.wait(0.3)
+    assert count_frames() == frames
+
+
 def test_initialized_raises_without_webgl(screen: Screen):
     @ui.page('/')
     async def page():
