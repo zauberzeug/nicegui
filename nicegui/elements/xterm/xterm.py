@@ -117,7 +117,7 @@ class Xterm(Element, component='xterm.js', esm={'nicegui-xterm': 'dist'}):
 
         :return: AwaitableResponse that can be awaited to wait for the completion of the method call
         """
-        # Xterm.js accepts a `Uint8Array`, which we can get by converting `bytes` to a `list`
+        # `bytes` are sent as a `list` and converted to the `Uint8Array` that xterm.js expects on the client
         return self.run_method('write', list(data) if isinstance(data, bytes) else data)
 
     def writeln(self, data: bytes | str) -> AwaitableResponse:
@@ -128,7 +128,7 @@ class Xterm(Element, component='xterm.js', esm={'nicegui-xterm': 'dist'}):
 
         :return: AwaitableResponse that can be awaited to wait for the completion of the method call
         """
-        # Xterm.js accepts a `Uint8Array`, which we can get by converting `bytes` to a `list`
+        # `bytes` are sent as a `list` and converted to the `Uint8Array` that xterm.js expects on the client
         return self.run_method('writeln', list(data) if isinstance(data, bytes) else data)
 
     def run_terminal_method(self, name: str, *args, timeout: float = 1) -> AwaitableResponse:
