@@ -232,6 +232,23 @@ def test_remove_selection(screen: Screen):
     screen.should_not_contain('1 record selected.')
 
 
+async def test_replace_rows_after_selecting_all(user: User):
+    @ui.page('/')
+    def page():
+        table = ui.table(columns=columns(), rows=rows(), selection='multiple')
+        ui.button('Select all', on_click=lambda: setattr(table, 'selected', table.rows))
+        ui.button('Replace', on_click=lambda: table.update_rows([{'id': 3, 'name': 'Daniel', 'age': 33}]))
+
+    await user.open('/')
+    table = user.find(ui.table).elements.pop()
+    user.find('Select all').click()
+    assert table.selected == rows()
+
+    user.find('Replace').click()
+    assert table.rows == [{'id': 3, 'name': 'Daniel', 'age': 33}]
+    assert table.selected == []
+
+
 def test_replace_rows(screen: Screen):
     @ui.page('/')
     def page():

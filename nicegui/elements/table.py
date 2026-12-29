@@ -398,7 +398,7 @@ class Table(FilterElement, component='table.js'):
 
     @selected.setter
     def selected(self, value: list[dict]) -> None:
-        self._props['selected'] = value
+        self._props['selected'] = value[:]  # avoid sharing the list, e.g. with the rows when selecting all of them
 
     @property
     def selection(self) -> Literal[None, 'single', 'multiple']:
