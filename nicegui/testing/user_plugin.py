@@ -24,7 +24,9 @@ async def user(caplog: pytest.LogCaptureFixture, request: pytest.FixtureRequest)
         yield user
 
     # check after the simulation is torn down, so that the fixture fails only after a clean teardown
-    logs = [record for record in caplog.get_records('call') if record.levelname == 'ERROR']
+    # and also reports errors from the shutdown, which are logged in the teardown phase
+    records = [*caplog.get_records('call'), *caplog.get_records('teardown')]
+    logs = [record for record in records if record.levelname == 'ERROR']
     if logs:
         pytest.fail('There were unexpected ERROR logs.', pytrace=False)
 
