@@ -569,6 +569,27 @@ def test_context_loss_recovery_restores_objects(screen: Screen):
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box").material.color.getHexString()', 'ff0000')
 
 
+def test_deleted_scenes_release_their_webgl_contexts(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.scene()
+        row = ui.row()
+
+        def replace():
+            row.clear()
+            with row:
+                for _ in range(4):
+                    ui.scene_view(ui.scene(width=100, height=100), width=100, height=100)
+
+        ui.button('Replace', on_click=replace)
+
+    screen.open('/')
+    for _ in range(5):  # browsers drop the context of the oldest scene if there are more than 16
+        screen.click('Replace')
+        screen.wait(0.5)
+    screen.should_not_contain('Click to re-initialize')
+
+
 def test_initialized_raises_without_webgl(screen: Screen):
     @ui.page('/')
     async def page():
