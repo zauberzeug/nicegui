@@ -8,7 +8,12 @@ OPENAI_API_KEY = 'not-set'  # TODO: set your OpenAI API key here
 
 
 def root():
-    llm = ChatOpenAI(model_name='gpt-4o-mini', streaming=True, openai_api_key=OPENAI_API_KEY)
+    llm = ChatOpenAI(
+        model_name='gpt-6-luna',
+        reasoning_effort='none',  # do not reason before answering
+        streaming=True,
+        openai_api_key=OPENAI_API_KEY,
+    )
 
     async def send() -> None:
         question = text.value
@@ -40,4 +45,4 @@ def root():
             .classes('[&_a]:text-inherit [&_a]:no-underline [&_a]:font-medium')
 
 
-ui.run(root, title='Chat with GPT-4o-mini')
+ui.run(root, title='Chat with GPT-6 Luna')

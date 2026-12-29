@@ -16,7 +16,8 @@ async def root():
         spinner = ui.spinner(size='5em', type='comment').classes('mx-auto')
 
         stream = await client.chat.completions.create(
-            model='gpt-4o-mini',
+            model='gpt-6-luna',
+            reasoning_effort='none',  # do not reason before answering
             messages=[
                 {
                     'role': 'system',
