@@ -4,6 +4,9 @@ export default {
   mounted() {
     this.notification = Quasar.Notify.create(this.convertedOptions);
   },
+  unmounted() {
+    this.dismiss();
+  },
   methods: {
     update_notification() {
       this.notification(this.convertedOptions);
