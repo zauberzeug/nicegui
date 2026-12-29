@@ -1,3 +1,4 @@
+from collections import deque
 from typing import Any
 
 from ..element import Element
@@ -27,7 +28,8 @@ class Log(Element, component='log.js', default_classes='nicegui-log'):
         :param style: style to apply to the line (*added in version 2.18.0*)
         :param props: props to apply to the line (*added in version 2.18.0*)
         """
-        for text in str(line).splitlines() or ['']:
+        lines = str(line).splitlines() or ['']
+        for text in deque(lines, maxlen=self.max_lines):  # skip lines which would be dropped right away
             with self:
                 label = Label(text)
                 if classes is not None:
@@ -38,4 +40,4 @@ class Log(Element, component='log.js', default_classes='nicegui-log'):
                     label.props.clear()
                     label.props(props)
         while self.max_lines is not None and len(self.default_slot.children) > self.max_lines:
-            self.remove(0)
+            self.remove(self.default_slot.children[0])  # an index would copy the list of children for every line
