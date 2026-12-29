@@ -1,27 +1,5 @@
-function getPathPrefix() {
-  return window.path_prefix || "";
-}
-
-function getCurrentPath() {
-  return window.location.pathname + window.location.search + window.location.hash;
-}
-
-function stripPathPrefix(path) {
-  const prefix = getPathPrefix();
-  return prefix && path.startsWith(prefix) ? path.substring(prefix.length) : path;
-}
-
-function getCleanCurrentPath() {
-  return stripPathPrefix(getCurrentPath());
-}
-
 function buildFullPath(cleanPath) {
   return getPathPrefix() + cleanPath;
-}
-
-function handleStateEvent(event) {
-  const cleanPath = event.state?.page || getCleanCurrentPath();
-  emitEvent("sub_pages_open", cleanPath);
 }
 
 function decodeFragment(fragment) {
@@ -49,9 +27,6 @@ function handleFragmentNavigation(href, targetUrl) {
   history.pushState({ page: cleanHref }, "", buildFullPath(cleanHref));
   return true;
 }
-
-window.addEventListener("popstate", handleStateEvent);
-window.addEventListener("pushstate", handleStateEvent);
 
 document.addEventListener("click", (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
