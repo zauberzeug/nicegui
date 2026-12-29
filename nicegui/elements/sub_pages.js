@@ -8,7 +8,10 @@ function getCurrentPath() {
 
 function stripPathPrefix(path) {
   const prefix = getPathPrefix();
-  return prefix && path.startsWith(prefix) ? path.substring(prefix.length) : path;
+  const rest = path.substring(prefix.length);
+  // the prefix has to end with a path segment, so "/gui" is not a prefix of "/guide"
+  const endsWithSegment = prefix.endsWith("/") || /^([/?#]|$)/.test(rest);
+  return path.startsWith(prefix) && endsWithSegment ? rest : path;
 }
 
 function getCleanCurrentPath() {
