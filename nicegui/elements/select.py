@@ -142,6 +142,12 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             else:
                 self._answer()  # the client shows typed text, outdated labels or a value replaced by a handler
 
+    def _update_options(self) -> None:
+        is_known_to_client = self._props[self.VALUE_PROP] == self._client_value
+        super()._update_options()
+        if is_known_to_client and self._props[self.VALUE_PROP] != self._client_value:
+            self._answer()  # new labels don't outrank the client's next change
+
     def _to_valid_value(self, value: Any) -> Any:
         value = super()._to_valid_value(value)
         return [] if self.multiple and value is None else value  # like in the constructor

@@ -108,6 +108,7 @@ def test_click_while_disabling(screen: Screen):
 @pytest.mark.usefixtures('slow_updates')
 @pytest.mark.parametrize('options, new_options, click, expected_value, expected_text', [
     ({'a': 'Apple', 'b': 'Banana', 'c': 'Cherry'}, {'a': 'Apricot', 'b': 'Banana', 'c': 'Cherry'}, 'Apple', 'a', 'Apricot'),
+    ({'a': 'Apple', 'b': 'Banana'}, {'a': 'Apricot', 'b': 'Blueberry'}, 'Apple', 'a', 'Apricot'),  # new label for the value
     (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Cherry',
      'Cherry', 'Cherry'),  # not the option at its old index (#6602)
     (['Apple', 'Banana', 'Cherry'], ['Cherry', 'Banana'], 'Apple',
