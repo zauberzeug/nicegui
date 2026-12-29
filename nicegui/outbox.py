@@ -39,6 +39,7 @@ class Outbox:
         self.updates: dict[ElementId, Element | Deleted] = {}
         self.messages: deque[Message] = deque()
         self.message_history: deque[HistoryEntry] = deque()
+        self._rewound_messages: deque[Message] = deque()
         self.next_message_id: int = 0
 
         self._loaded_components: set[str] = set()
@@ -95,7 +96,9 @@ class Outbox:
 
                 # Keep messages queued by exception handlers with the updates they enqueue.
                 messages, self.messages = self.messages, deque()
-                coros = []
+                # Messages from before a reconnect are older than the pending updates, so they need to be sent first.
+                rewound_messages, self._rewound_messages = self._rewound_messages, deque()
+                coros = [self._emit(message) for message in rewound_messages]
                 failed = False
                 if self.updates:
                     data, js_components, failed = self._serialize_updates()
@@ -171,7 +174,7 @@ class Outbox:
         # rewind to the target message ID
         while self.message_history:
             self.next_message_id, _, message = self.message_history.pop()
-            self.messages.appendleft(message)
+            self._rewound_messages.appendleft(message)
             if self.next_message_id == target_message_id:
                 self.message_history.clear()
                 self._enqueue_event.set()
