@@ -688,12 +688,16 @@ async def test_timeline_entries_and_expansion_captions_are_visible(user: User) -
     def page():
         with ui.timeline():
             ui.timeline_entry('Entry body', title='Entry title', subtitle='Entry subtitle')
+            ui.timeline_entry('Heading body', title='Heading title', subtitle='Heading subtitle', heading=True)
         ui.expansion('Expansion', caption='Expansion caption')
 
     await user.open('/')
     await user.should_see('Entry title')
     await user.should_see('Entry subtitle')
     await user.should_see('Entry body')
+    await user.should_see('Heading body')
+    await user.should_not_see('Heading title')
+    await user.should_not_see('Heading subtitle')
     await user.should_see('Expansion caption')
 
 

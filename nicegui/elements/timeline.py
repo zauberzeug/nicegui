@@ -68,5 +68,5 @@ class TimelineEntry(IconElement, default_classes='nicegui-timeline-entry'):
         self._props.set_optional('subtitle', subtitle)
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
-        return [*super()._displayed_contents(only_visible=only_visible),
-                *(self._props.get(key) for key in ('title', 'subtitle', 'body'))]
+        keys = ['body'] if self._props.get('heading') else ['title', 'subtitle', 'body']
+        return [*super()._displayed_contents(only_visible=only_visible), *(self._props.get(key) for key in keys)]
