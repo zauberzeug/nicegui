@@ -1,7 +1,11 @@
 import asyncio
 import functools
+from collections.abc import Callable
 from dataclasses import dataclass
 
+import numpy as np
+import pandas as pd
+import polars as pl
 import pytest
 
 from nicegui import ElementFilter, Event, background_tasks, ui
@@ -353,6 +357,25 @@ async def test_state_after_nested_refreshable(user: User):
     user.find('Inner: 0').click()
     await user.should_see('Inner: 1')
     await user.should_see('Outer: 1')
+
+
+@pytest.mark.parametrize('create', [np.array, pd.Series, pl.Series, pd.DataFrame, pl.DataFrame])
+async def test_state_with_array_or_dataframe(user: User, create: Callable):
+    @ui.refreshable
+    def content():
+        data, set_data = ui.state(create([1, 2]))
+        ui.label(f'{len(data)} rows')
+        ui.button('Update', on_click=lambda: set_data(create([1, 2, 3])))
+
+    @ui.page('/')
+    def page():
+        content()
+
+    await user.open('/')
+    await user.should_see('2 rows')
+
+    user.find('Update').click()
+    await user.should_see('3 rows')
 
 
 async def test_state_in_concurrent_async_refreshables(user: User):

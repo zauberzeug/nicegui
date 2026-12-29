@@ -4,7 +4,7 @@ import asyncio
 import copy
 import functools
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Concatenate, Generic, ParamSpec, Self, TypeVar, cast
@@ -209,8 +209,9 @@ def state(value: Any) -> tuple[Any, Callable[[Any], None]]:
         value = target.locals[index]
 
     def set_value(new_value: Any) -> None:
-        if target.locals[index] == new_value:
-            return
+        with suppress(Exception):  # e.g. arrays and dataframes, which have no single truth value, count as changed
+            if target.locals[index] == new_value:
+                return
         target.locals[index] = new_value
         target.refreshable.refresh()
 
