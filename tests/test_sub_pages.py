@@ -624,6 +624,38 @@ def test_navigating_to_path_outside_root_path(screen: Screen, root_path: str):
     screen.should_not_contain('Admin overview')
 
 
+@pytest.mark.parametrize('root_path', ['/gui', '/gui/'])
+@pytest.mark.parametrize('link', ['/guide', '/gui/guide'])
+def test_link_starting_with_the_letters_of_the_path_prefix(screen: Screen, root_path: str, link: str):
+    class ReverseProxy:
+
+        def __init__(self, app) -> None:
+            self.app = app
+
+        async def __call__(self, scope, receive, send) -> None:
+            if scope.get('path', '').startswith('/gui/'):
+                path = '/' + scope['path'].removeprefix('/gui').lstrip('/')
+                scope = {**scope, 'root_path': root_path, 'path': root_path + path}  # like uvicorn
+            await self.app(scope, receive, send)
+
+    app.add_middleware(ReverseProxy)
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index page')})
+        ui.markdown(f'[Go to guide]({link})')
+
+    @ui.page('/guide')
+    def guide():
+        ui.label('Guide page')
+
+    screen.open('/gui/')
+    screen.should_contain('Index page')
+
+    screen.click('Go to guide')
+    screen.should_contain('Guide page')
+
+
 @pytest.mark.parametrize('show_404', [True, False])
 def test_links_pointing_to_path_which_is_not_a_sub_page(screen: Screen, show_404: bool):
     calls = {'index': 0, 'main': 0, 'sub': 0, 'other': 0}
