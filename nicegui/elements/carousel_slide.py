@@ -1,3 +1,4 @@
+from itertools import count
 from typing import cast
 
 from ..context import context
@@ -17,11 +18,9 @@ class CarouselSlide(DisableableElement, default_classes='nicegui-carousel-slide'
         """
         super().__init__(tag='q-carousel-slide')
         self.carousel = cast(ValueElement, context.slot.parent)
-        slides = self.carousel.default_slot.children
-        number = len(slides)
-        while any(slide.props.get('name') == f'slide_{number}' for slide in slides):
-            number += 1  # the name can still be in use if other slides have been removed
-        name = name or f'slide_{number}'
+        names = [slide.props.get('name') for slide in self.carousel.default_slot.children]
+        # counting the slides is not enough, the name can still be in use if other slides have been removed
+        name = name or next(n for i in count(len(names)) if (n := f'slide_{i}') not in names)
         self._props['name'] = name
         if self.carousel.value is None:
             self.carousel.value = name
