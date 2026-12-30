@@ -88,6 +88,24 @@ def test_replace_mermaid(screen: Screen):
     screen.should_not_contain('Node_A')
 
 
+def test_clear_content(screen: Screen):
+    @ui.page('/')
+    def page():
+        m = ui.mermaid('graph LR; Node_A')
+        ui.button('Clear', on_click=lambda: m.set_content(''))
+        ui.button('Restore', on_click=lambda: m.set_content('graph LR; Node_A'))
+
+    screen.open('/')
+    screen.should_contain('Node_A')
+
+    screen.click('Clear')
+    screen.should_not_contain('Node_A')
+    screen.should_not_contain('Syntax error in text')
+
+    screen.click('Restore')
+    screen.should_contain('Node_A')
+
+
 def test_create_dynamically(screen: Screen):
     @ui.page('/')
     def page():

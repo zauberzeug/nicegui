@@ -40,6 +40,10 @@ export default {
       is_running = true;
       while (queue.length) {
         const { element, content, clickable } = queue.shift();
+        if (!content) {
+          element.innerHTML = ""; // Mermaid would render a syntax error
+          continue;
+        }
         const svgId = element.id + "_mermaid";
         try {
           const { svg, bindFunctions, diagramType } = await mermaid.render(svgId, content);
