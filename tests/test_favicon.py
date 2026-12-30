@@ -1,3 +1,4 @@
+import html
 import urllib.parse
 from pathlib import Path
 
@@ -5,7 +6,7 @@ import httpx2
 import pytest
 
 from nicegui import favicon, ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 DEFAULT_FAVICON_PATH = Path(__file__).parent.parent / 'nicegui' / 'static' / 'favicon.ico'
 LOGO_FAVICON_PATH = Path(__file__).parent.parent / 'website' / 'static' / 'logo_square.png'
@@ -121,3 +122,19 @@ def test_page_specific_emoji(screen: Screen):
     assert get_favicon_url(screen).startswith('data:image/svg+xml')
     screen.open('/')
     assert_favicon(DEFAULT_FAVICON_PATH)
+
+
+@pytest.mark.parametrize('prolog', [
+    '',
+    '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Created with Inkscape -->\n',
+    '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "svg11.dtd" [<!ENTITY ns "http://www.w3.org/2000/svg">]>',
+])
+async def test_svg(prolog: str, user: User):
+    svg = prolog + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg>'
+
+    @ui.page('/', favicon=svg)
+    def page():
+        ui.label('Hello, world')
+
+    response = await user.http_client.get('/')
+    assert f'href="data:image/svg+xml,{urllib.parse.quote(svg)}"' in html.unescape(response.text)

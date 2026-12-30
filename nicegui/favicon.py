@@ -71,7 +71,7 @@ def _is_char(favicon: str) -> bool:
 
 
 def _is_svg(favicon: str) -> bool:
-    return favicon.startswith('<svg')
+    return favicon.startswith('<') and '<svg' in favicon  # an XML declaration or comments may precede the SVG tag
 
 
 def _is_data_url(favicon: str) -> bool:
