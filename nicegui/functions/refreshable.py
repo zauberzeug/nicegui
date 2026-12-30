@@ -42,18 +42,26 @@ class RefreshableTarget:
                 result = func(self.instance, *self.args, **self.kwargs)
 
         if helpers.should_await(result):
-            self.container.task = background_tasks.create(result, name='refreshable', handle_exceptions=False,
-                                                          context=self._activate())
-            return cast(_T, self._wait_for_latest_run())
+            task = background_tasks.create(result, name='refreshable', handle_exceptions=False,
+                                           context=self._activate())
+            self.container.task = task
+            return cast(_T, self._wait_for_latest_run(task))
 
         return result
 
-    async def _wait_for_latest_run(self) -> Any:
+    async def _wait_for_latest_run(self, own_task: asyncio.Task) -> Any:
         """Wait until there is no newer run, because each refresh cancels the previous one."""
         while True:
             task = self.container.task
             assert task is not None
-            await asyncio.wait([task])
+            try:
+                await asyncio.wait([task])
+            except asyncio.CancelledError:
+                # the caller gave up, e.g. after a timeout, so stop its own run (a newer one belongs to another caller)
+                if not own_task.cancelling():
+                    own_task.cancel()
+                await own_task  # let it clean up first, and raise its error, if any
+                raise
             if task is self.container.task:
                 return None if task.cancelled() else task.result()
 

@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import functools
 from dataclasses import dataclass
 
@@ -540,3 +541,79 @@ async def test_refresh_during_initial_await(user: User):
     await user.should_see('content')
     await asyncio.sleep(0.1)
     assert len(user.find('content').elements) == 1
+
+
+@pytest.mark.parametrize('refresh', [False, True])
+async def test_timeout_stops_async_refreshable(user: User, refresh: bool):
+    events = []
+
+    @ui.refreshable
+    async def content(delay: float):
+        try:
+            await asyncio.sleep(delay)
+            events.append('done')
+        finally:
+            await asyncio.sleep(0)
+            events.append('cleanup')
+
+    @ui.page('/')
+    async def page():
+        await content(0)
+
+        async def load():
+            try:
+                async with asyncio.timeout(0.1):
+                    await (content.refresh(0.3) if refresh else content(0.3))
+            except TimeoutError:
+                events.append('timeout')
+
+        ui.button('Load', on_click=load)
+
+    await user.open('/')
+    user.find('Load').click()
+    await asyncio.sleep(0.5)
+    assert events == ['done', 'cleanup', 'cleanup', 'timeout']
+
+
+async def test_cleanup_error_of_async_refreshable_after_timeout(user: User):
+    @ui.refreshable
+    async def content():
+        try:
+            await asyncio.sleep(1)
+        finally:
+            raise ValueError('cleanup failed')
+
+    @ui.page('/')
+    async def page():
+        with pytest.raises(ValueError, match='cleanup failed'):
+            async with asyncio.timeout(0.1):
+                await content()
+        ui.label('caught')
+
+    await user.open('/')
+    await user.should_see('caught')
+
+
+async def test_timeout_keeps_newer_run_of_async_refreshable(user: User):
+    release = asyncio.Event()
+
+    @ui.refreshable
+    async def content(text: str):
+        await release.wait()
+        ui.label(text)
+
+    @ui.page('/')
+    def page():
+        async def load():
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(0.1):
+                    result = content('old')
+                    content.refresh('new')
+                    await result
+            release.set()
+
+        ui.button('Load', on_click=load)
+
+    await user.open('/')
+    user.find('Load').click()
+    await user.should_see('new')
