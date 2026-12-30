@@ -683,22 +683,24 @@ async def test_name_property(user: User) -> None:
     await user.should_see('step 1')  # a step renders its title, which defaults to its name
 
 
-async def test_timeline_entries_and_expansion_captions_are_visible(user: User) -> None:
+async def test_secondary_texts_are_visible(user: User) -> None:
     @ui.page('/')
     def page():
         with ui.timeline():
             ui.timeline_entry('Entry body', title='Entry title', subtitle='Entry subtitle')
             ui.timeline_entry('Heading body', title='Heading title', subtitle='Heading subtitle', heading=True)
         ui.expansion('Expansion', caption='Expansion caption')
+        ui.chat_message('Hello', stamp='just now')
+        ui.table(rows=[], title='Table title')
+        ui.input(value='example', prefix='https://', suffix='.com')
+        ui.number(value=42, prefix='~', suffix='kg')
 
     await user.open('/')
-    await user.should_see('Entry title')
-    await user.should_see('Entry subtitle')
-    await user.should_see('Entry body')
-    await user.should_see('Heading body')
+    for text in ['Entry title', 'Entry subtitle', 'Entry body', 'Heading body', 'Expansion caption',
+                 'just now', 'Table title', 'https://', '.com', '~', 'kg']:
+        await user.should_see(text)
     await user.should_not_see('Heading title')
     await user.should_not_see('Heading subtitle')
-    await user.should_see('Expansion caption')
 
 
 async def test_should_not_see(user: User) -> None:

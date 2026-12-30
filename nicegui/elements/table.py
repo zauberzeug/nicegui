@@ -150,6 +150,9 @@ class Table(FilterElement, component='table.js'):
                 lines.append('| ' + ' | '.join(cells) + ' |')
         return '\n'.join(lines)
 
+    def _displayed_contents(self, *, only_visible: bool) -> list:
+        return [*super()._displayed_contents(only_visible=only_visible), self._props.get('title')]
+
     def on_select(self, callback: Handler[TableSelectionEventArguments]) -> Self:
         """Add a callback to be invoked when the selection changes."""
         self._selection_handlers.append(callback)

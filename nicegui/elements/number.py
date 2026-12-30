@@ -193,4 +193,5 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         return value
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
-        return [*super()._displayed_contents(only_visible=only_visible), self._props.get(self.VALUE_PROP)]
+        return [*super()._displayed_contents(only_visible=only_visible),
+                self._props.get(self.VALUE_PROP), self.prefix, self.suffix]

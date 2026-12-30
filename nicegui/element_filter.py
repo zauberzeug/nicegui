@@ -61,7 +61,7 @@ class ElementFilter(Generic[T]):
         - Its ancestors include all of the specified markers defined via ``within``.
         - Its ancestors include none of the specified markers defined via ``not_within``.
 
-        Element "content" includes its text, label, icon, placeholder, value, message, content, source.
+        Element "content" includes the texts it displays (e.g. text, label, title, caption, placeholder, value), its icon and its source.
         Partial matches like "Hello" in "Hello World!" are sufficient for content filtering.
 
         :param kind: filter by element type; the iterator will be of type ``kind``
