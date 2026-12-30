@@ -4,6 +4,7 @@ import pytest
 from selenium.webdriver import Keys
 
 from nicegui import ui
+from nicegui.observables import ObservableDict
 from nicegui.testing import Screen
 
 
@@ -40,6 +41,21 @@ def test_changing_value_in_change_handler(screen: Screen):
     screen.find_by_tag('input').send_keys('z' + Keys.ENTER)  # the server's answer to "x,y" is still on its way
     screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 3)
     screen.should_not_contain('x,y')
+
+
+def test_editing_value_in_place(screen: Screen):
+    @ui.page('/')
+    def page():
+        data = ObservableDict({'tags': ['a']})
+        chips = ui.input_chips().bind_value(data, 'tags')
+        ui.button('Add', on_click=lambda: data['tags'].append('b'))
+        ui.label().bind_text_from(chips, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    screen.click('Add')
+    screen.wait_for(lambda: len(screen.find_all_by_class('q-chip')) == 2)
+    screen.find_by_tag('input').send_keys('c' + Keys.ENTER)
+    screen.should_contain("value = ['a', 'b', 'c']")
 
 
 @pytest.mark.parametrize('auto_validation', [True, False])
