@@ -669,6 +669,23 @@ def test_clicking_the_grid_reports_only_the_ground(screen: Screen):
     screen.wait_for(lambda: hits == ['ground'])
 
 
+def test_clicking_a_point_cloud_after_updating_its_points(screen: Screen):
+    hits: list[str] = []
+
+    @ui.page('/')
+    def page():
+        with ui.scene(on_click=lambda e: hits.extend(hit.object_name for hit in e.hits), grid=False) as scene:
+            cloud = scene.point_cloud([[100, 0, 0]]).with_name('cloud')
+        ui.button('Update', on_click=lambda: cloud.set_points([[0, 0, 0]]))
+
+    screen.open('/')
+    screen.find_by_tag('canvas').click()  # the raycaster caches the bounding sphere of the initial points
+    screen.click('Update')
+    screen.wait(0.5)
+    screen.find_by_tag('canvas').click()
+    screen.wait_for(lambda: hits == ['cloud'])
+
+
 def test_geometry_primitives(screen: Screen):
     scene: ui.scene
     objects: dict[str, Object3D] = {}
