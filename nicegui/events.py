@@ -259,7 +259,11 @@ class KeyboardKey:
     @property
     def number(self) -> int | None:
         """Integer value of a number key."""
-        return int(self.code[len('Digit'):]) if self.code.startswith('Digit') else None
+        if self.code.startswith('Digit'):
+            return int(self.code[len('Digit'):])
+        if self.code.startswith('Numpad') and self.name.isdecimal():  # e.g. "ArrowLeft" if NumLock is off
+            return int(self.name)
+        return None
 
     @property
     def backspace(self) -> bool:
