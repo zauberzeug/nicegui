@@ -1,3 +1,20 @@
+function getPathPrefix() {
+  return window.path_prefix || "";
+}
+
+function getCurrentPath() {
+  return window.location.pathname + window.location.search + window.location.hash;
+}
+
+function stripPathPrefix(path) {
+  const prefix = getPathPrefix();
+  return prefix && path.startsWith(prefix) ? path.substring(prefix.length) : path;
+}
+
+function getCleanCurrentPath() {
+  return stripPathPrefix(getCurrentPath());
+}
+
 function buildFullPath(cleanPath) {
   return getPathPrefix() + cleanPath;
 }
