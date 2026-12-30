@@ -22,11 +22,6 @@ function buildFullPath(cleanPath) {
   return getPathPrefix() + cleanPath;
 }
 
-function handleStateEvent(event) {
-  const cleanPath = event.state?.page || getCleanCurrentPath();
-  emitEvent("sub_pages_open", cleanPath);
-}
-
 function decodeFragment(fragment) {
   try {
     return decodeURIComponent(fragment);
@@ -52,9 +47,6 @@ function handleFragmentNavigation(href, targetUrl) {
   history.pushState({ page: cleanHref }, "", buildFullPath(cleanHref));
   return true;
 }
-
-window.addEventListener("popstate", handleStateEvent);
-window.addEventListener("pushstate", handleStateEvent);
 
 document.addEventListener("click", (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
