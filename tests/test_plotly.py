@@ -43,6 +43,26 @@ def test_replace_plotly(screen: Screen):
     screen.wait_for(lambda: screen.find_by_tag('text').text == 'B')
 
 
+def test_removed_plots_do_not_affect_others(screen: Screen):
+    figure = {'data': [{'type': 'scattergl', 'x': [1, 2], 'y': [1, 2]}]}
+
+    @ui.page('/')
+    def page():
+        ui.plotly(figure).on('plotly_webglcontextlost', lambda: ui.label('Context lost'), [])
+        container = ui.row()
+
+        def replace():
+            with container.clear():
+                for _ in range(3):
+                    ui.plotly(figure)
+        ui.button('Replace', on_click=replace)
+
+    screen.open('/')
+    for _ in range(5):  # each plot uses two WebGL contexts and Chrome drops the oldest one if there are more than 16
+        screen.click('Replace')
+    screen.should_not_contain('Context lost', duration=1)
+
+
 def test_create_dynamically(screen: Screen):
     @ui.page('/')
     def page():
