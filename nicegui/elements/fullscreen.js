@@ -17,7 +17,7 @@ export default {
         if (this.requireEscapeHold && navigator.keyboard && typeof navigator.keyboard.lock === "function") {
           navigator.keyboard.lock(["Escape"]);
         }
-      });
+      }).catch(this.handleFullscreenChange); // e.g. on iPhones, which have no fullscreen
     },
     exit() {
       Promise.resolve(this.pendingRequest).catch(() => {}).then(() => {

@@ -78,3 +78,16 @@ def test_fullscreen_button_click(screen: Screen):
         screen.wait_for(lambda: values == [True, False, True, False, True, False])
         screen.wait_for_js('Boolean(document.fullscreenElement)', False)
         assert mock_run.mock_calls == [call('enter'), call('exit')], 'client reports are not sent back'
+
+
+def test_value_is_reset_if_browser_refuses(screen: Screen):
+    values = []
+
+    @ui.page('/')
+    def page():
+        fullscreen = ui.fullscreen(on_value_change=lambda e: values.append(e.value))
+        ui.timer(0.1, fullscreen.enter, once=True)  # not triggered by the user, so the browser refuses
+
+    screen.open('/')
+    screen.wait_for(lambda: values == [True, False])
+    screen.allowed_js_errors.append('requestFullscreen')
