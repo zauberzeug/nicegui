@@ -3,6 +3,7 @@ from collections.abc import Awaitable
 from typing import Any, Literal
 
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
@@ -260,6 +261,7 @@ def test_autocompletion(screen: Screen):
     @ui.page('/')
     def page():
         nonlocal input_
+        ui.input('Previous')
         input_ = ui.input('Input', autocomplete=['foo', 'bar', 'baz'])
 
     screen.open('/')
@@ -273,6 +275,13 @@ def test_autocompletion(screen: Screen):
     element.send_keys(Keys.BACKSPACE)
     screen.should_contain('oo')
 
+    ActionChains(screen.selenium).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
+    assert (element.get_attribute('value'), screen.selenium.switch_to.active_element.get_attribute('aria-label')) == (
+        'f', 'Previous',
+    )
+    screen.wait_for(lambda: input_.value == 'f')
+
+    element.click()
     element.send_keys(Keys.TAB)
     screen.wait_for(lambda: element.get_attribute('value') == 'foo')
     screen.wait_for(lambda: input_.value == 'foo')

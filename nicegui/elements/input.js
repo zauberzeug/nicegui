@@ -5,7 +5,7 @@ export default {
       v-bind="$attrs"
       v-model="inputValue"
       :shadow-text="shadowText"
-      @keydown.tab="perform_autocomplete"
+      @keydown.tab.exact="perform_autocomplete"
       :list="id + '-datalist'"
     >
       <template v-for="(_, slot) in $slots" v-slot:[slot]="slotProps">
