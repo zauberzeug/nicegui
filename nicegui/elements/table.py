@@ -325,7 +325,7 @@ class Table(FilterElement, component='table.js'):
         elif column_defaults is not None:
             self.columns[:] = self._normalize_columns(self.columns)
         if clear_selection:
-            self.selected.clear()
+            self._clear_selection()
 
     @staticmethod
     def _pandas_df_to_rows_and_columns(df: 'pd.DataFrame') -> tuple[list[dict], list[dict]]:
@@ -398,7 +398,7 @@ class Table(FilterElement, component='table.js'):
 
     @selected.setter
     def selected(self, value: list[dict]) -> None:
-        self._props['selected'] = value[:]  # avoid sharing the list, e.g. with the rows when selecting all of them
+        self._props['selected'] = value
 
     @property
     def selection(self) -> Literal[None, 'single', 'multiple']:
@@ -488,6 +488,12 @@ class Table(FilterElement, component='table.js'):
         """
         self.rows[:] = rows
         if clear_selection:
+            self._clear_selection()
+
+    def _clear_selection(self) -> None:
+        if self.selected is self.rows:
+            self.selected = []  # clearing a shared list, e.g. after selecting all rows, would remove the rows as well
+        else:
             self.selected.clear()
 
     async def get_filtered_sorted_rows(self, *, timeout: float = 1) -> list[dict]:
