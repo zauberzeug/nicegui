@@ -255,3 +255,25 @@ def test_anywidget_slow_render(screen: Screen):
 
     screen.open('/')
     screen.wait_for('custom: Hi!')
+
+
+def test_anywidget_await_message_in_render(screen: Screen):
+    class Widget(anywidget.AnyWidget):  # pylint: disable=abstract-method
+        _esm = '''
+            async function render({ model, el }) {
+              const reply = new Promise(resolve => model.on("msg:custom", resolve));
+              model.send("which rows?");
+              el.innerHTML = await reply;
+            }
+
+            export default { render };
+        '''
+
+    @ui.page('/')
+    def page():
+        w = Widget()
+        w.on_msg(lambda *_: w.send('All of them!'))
+        ui.anywidget(w)
+
+    screen.open('/')
+    screen.wait_for('All of them!')

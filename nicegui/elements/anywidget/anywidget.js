@@ -23,6 +23,7 @@ export default {
     this.model = {
       attributes: { ...this.traits },
       callbacks: {},
+      pendingMessages: [],
       get: function (key) {
         return cleanObject(this.attributes[key]);
       },
@@ -39,6 +40,7 @@ export default {
       on: function (event, callback) {
         if (!this.callbacks[event]) this.callbacks[event] = [];
         this.callbacks[event].push(callback);
+        this.pendingMessages.forEach(([key, data]) => key === event && callback(data, []));
       },
       off: function (event, callback) {
         if (!event) this.callbacks = {};
@@ -56,9 +58,6 @@ export default {
       },
     };
 
-    this.setupDone = false;
-    this.pendingMessages = [];
-
     // Dynamically load esm_content as an ECMAScript module
     const mod = await load_widget(this.esm_content, this.traits._anywidget_id);
     if (signal.aborted) return; // the element was deleted while the module was loading
@@ -72,11 +71,8 @@ export default {
       this.controller.abort(); // AFM: a failing hook aborts its signal, which runs the cleanups wired to it
       throw error;
     }
-    // Handle any messages that arrived before setup finished.
-    this.setupDone = true;
-    this.pendingMessages.forEach(
-        ([key, data]) => this.model.callbacks[key]?.forEach(cb => cb(data, [])));
-    this.pendingMessages.length = 0;
+    // Setup done, pending messages can be discarded
+    this.model.pendingMessages.length = 0;
     load_css(this.css_content, this.traits._anywidget_id);
   },
   unmounted() {
@@ -87,10 +83,10 @@ export default {
       this.model.set(trait, value);
     },
     handle_message(key, data) {
-      if (this.setupDone) {
-        this.model.callbacks[key]?.forEach(cb => cb(data, []));
+      if (this.model.callbacks.hasOwnProperty(key)) {
+        this.model.callbacks[key].forEach(cb => cb(data, []));
       } else {
-        this.pendingMessages.push([key, data])
+        this.model.pendingMessages.push([key, data])
       }
     }
   },
