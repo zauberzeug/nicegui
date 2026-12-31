@@ -169,12 +169,16 @@ class ValueElement(Element, Generic[ValueT]):
 
     def _answer(self) -> None:
         """Send the value the server made of the client's change, without outranking the client's next change."""
+        self._mark_as_answer()
+        self.update()
+
+    def _mark_as_answer(self) -> None:
+        """Let the client's next change still count although the next update brings another model value."""
         if self._value_revision != self._answer_revision:
             self._answered_revision = self._value_revision
         self._value_revision += 1
         self._answer_revision = self._value_revision
         self._client_value = self._props[self.VALUE_PROP]
-        self.update()
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
