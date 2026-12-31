@@ -195,6 +195,7 @@ export default {
     this.drag_controls.addEventListener("dragend", handleDrag);
 
     const render = () => {
+      if (this.released) return;
       requestAnimationFrame(() => setTimeout(() => render(), 1000 / this.fps));
       this.camera_tween?.update();
       this.timer.update();
@@ -245,6 +246,18 @@ export default {
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("DOMContentLoaded", this.resize);
     this.resizeObserver?.disconnect();
+    this.controls?.dispose();
+    delete window["scene_" + parseHtmlId(this.$el.id)];
+  },
+
+  unmounted() {
+    const release = () => {
+      if (this.$el.isConnected) return setTimeout(release, 100); // still visible, e.g. in a dialog which is fading out
+      this.released = true; // stops the render loop
+      this.renderer?.dispose();
+      this.renderer?.forceContextLoss(); // browsers drop the oldest context if there are too many
+    };
+    release();
   },
 
   methods: {

@@ -208,10 +208,17 @@ class Element(Visibility):
         The ``parent`` field holds a reference to its element.
         Whenever an element is entered via a ``with`` expression, its default slot is automatically entered as well.
 
+        If the element already has a slot with this name, it is replaced and its content is deleted.
+
         :param name: name of the slot
         :param template: Vue template of the slot
         :return: the slot
         """
+        if name in self.slots:
+            old_slot = self.slots[name]
+            self.client.remove_elements([e for child in old_slot for e in child.descendants(include_self=True)])
+            old_slot.children.clear()
+            self.update()
         self.slots[name] = Slot(self, name, template)
         return self.slots[name]
 

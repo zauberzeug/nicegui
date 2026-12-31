@@ -58,7 +58,7 @@ class ColorInput(LabelElement, ValueElement[str], DisableableElement):
         self._update_preview()
 
     def _update_preview(self) -> None:
-        if not self.preview:
+        if not self.preview or self.button.is_deleted:  # the "append" slot can be cleared or replaced
             return
 
         color = (self.value or '').strip()

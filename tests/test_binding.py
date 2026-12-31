@@ -650,3 +650,23 @@ def test_bindable_dataclass_keeps_defaults_of_fields_without_init(nicegui_reset_
     model.value = 2
     assert target == {'value': 2}
     assert Model().value == 1
+
+
+async def test_failing_transform_does_not_stop_other_bindings(user: User, caplog: pytest.LogCaptureFixture):
+    data: dict[str, float | None] = {'temperature': 20.0, 'humidity': 50.0}
+
+    @ui.page('/')
+    def page():
+        ui.label().bind_text_from(data, 'temperature', lambda value: f'{value:.1f} °C')
+        ui.label().bind_text_from(data, 'humidity', lambda value: f'{value} %')
+
+    await user.open('/')
+    await user.should_see('20.0 °C')
+
+    data.update(temperature=None, humidity=60.0)
+    await user.should_see('60.0 %')
+    assert 'TypeError: unsupported format string' in caplog.text
+
+    data.update(temperature=21.0)
+    await user.should_see('21.0 °C')
+    caplog.clear()

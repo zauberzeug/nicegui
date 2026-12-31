@@ -8,7 +8,10 @@ function getCurrentPath() {
 
 function stripPathPrefix(path) {
   const prefix = getPathPrefix();
-  return prefix && path.startsWith(prefix) ? path.substring(prefix.length) : path;
+  const rest = path.substring(prefix.length);
+  // the prefix has to end with a path segment, so "/gui" is not a prefix of "/guide"
+  const endsWithSegment = prefix.endsWith("/") || /^([/?#]|$)/.test(rest);
+  return path.startsWith(prefix) && endsWithSegment ? rest : path;
 }
 
 function getCleanCurrentPath() {
@@ -17,11 +20,6 @@ function getCleanCurrentPath() {
 
 function buildFullPath(cleanPath) {
   return getPathPrefix() + cleanPath;
-}
-
-function handleStateEvent(event) {
-  const cleanPath = event.state?.page || getCleanCurrentPath();
-  emitEvent("sub_pages_open", cleanPath);
 }
 
 function decodeFragment(fragment) {
@@ -49,9 +47,6 @@ function handleFragmentNavigation(href, targetUrl) {
   history.pushState({ page: cleanHref }, "", buildFullPath(cleanHref));
   return true;
 }
-
-window.addEventListener("popstate", handleStateEvent);
-window.addEventListener("pushstate", handleStateEvent);
 
 document.addEventListener("click", (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

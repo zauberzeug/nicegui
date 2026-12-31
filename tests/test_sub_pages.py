@@ -516,6 +516,38 @@ def test_adding_sub_pages_after_initialization(screen: Screen):
     assert screen.current_path == '/sub'
 
 
+def test_browser_back_before_sub_pages_are_created(screen: Screen):
+    calls = {'main': 0, 'other': 0}
+
+    @ui.page('/')
+    @ui.page('/other')
+    def index():
+        ui.button('Create sub pages', on_click=lambda: ui.sub_pages({'/': main, '/other': other}))
+
+    def main():
+        calls['main'] += 1
+        ui.link('Go to other', '/other')
+
+    def other():
+        calls['other'] += 1
+        ui.label('other page')
+
+    screen.open('/')
+    screen.click('Create sub pages')
+    screen.click('Go to other')
+    screen.should_contain('other page')
+    screen.wait_for(lambda: screen.current_path == '/other')
+
+    screen.selenium.refresh()
+    screen.should_contain('Create sub pages')
+    screen.selenium.back()
+    screen.wait_for(lambda: screen.current_path == '/')
+    screen.click('Create sub pages')
+    screen.should_contain('Go to other')
+    screen.should_not_contain('other page')
+    assert calls == {'main': 2, 'other': 1}, 'the page we have left already is not built again'
+
+
 def test_direct_access_to_sub_page_which_was_added_after_initialization(screen: Screen):
     calls = {'sub_content': 0}
 
@@ -622,6 +654,38 @@ def test_navigating_to_path_outside_root_path(screen: Screen, root_path: str):
     screen.click('Go to other')
     screen.should_contain('Other page')
     screen.should_not_contain('Admin overview')
+
+
+@pytest.mark.parametrize('root_path', ['/gui', '/gui/'])
+@pytest.mark.parametrize('link', ['/guide', '/gui/guide'])
+def test_link_starting_with_the_letters_of_the_path_prefix(screen: Screen, root_path: str, link: str):
+    class ReverseProxy:
+
+        def __init__(self, app) -> None:
+            self.app = app
+
+        async def __call__(self, scope, receive, send) -> None:
+            if scope.get('path', '').startswith('/gui/'):
+                path = '/' + scope['path'].removeprefix('/gui').lstrip('/')
+                scope = {**scope, 'root_path': root_path, 'path': root_path + path}  # like uvicorn
+            await self.app(scope, receive, send)
+
+    app.add_middleware(ReverseProxy)
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index page')})
+        ui.markdown(f'[Go to guide]({link})')
+
+    @ui.page('/guide')
+    def guide():
+        ui.label('Guide page')
+
+    screen.open('/gui/')
+    screen.should_contain('Index page')
+
+    screen.click('Go to guide')
+    screen.should_contain('Guide page')
 
 
 @pytest.mark.parametrize('show_404', [True, False])

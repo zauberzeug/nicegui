@@ -74,6 +74,7 @@ export default {
     this.resizeObserver.observe(this.$el);
 
     const render = () => {
+      if (this.released) return;
       requestAnimationFrame(() => setTimeout(() => render(), 1000 / this.fps));
       this.camera_tween?.update();
       this.renderer.render(this.scene, this.camera);
@@ -119,6 +120,16 @@ export default {
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("DOMContentLoaded", this.resize);
     this.resizeObserver?.disconnect();
+  },
+
+  unmounted() {
+    const release = () => {
+      if (this.$el.isConnected) return setTimeout(release, 100); // still visible, e.g. in a dialog which is fading out
+      this.released = true; // stops the render loop
+      this.renderer?.dispose();
+      this.renderer?.forceContextLoss(); // browsers drop the oldest context if there are too many
+    };
+    release();
   },
 
   methods: {
