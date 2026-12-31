@@ -7,6 +7,7 @@ export default {
     this.Plotly = Plotly;
     this.update();
     this.$nextTick(() => {
+      if (this.unmounted) return;
       this.resizeObserver = new ResizeObserver(() => {
         if (this.options.config?.responsive === false) return;
         this.Plotly.Plots.resize(this.$el);
@@ -15,10 +16,26 @@ export default {
     });
   },
   unmounted() {
+    this.unmounted = true; // may run before the async mounted() has loaded Plotly
     this.resizeObserver?.disconnect();
+    this.release();
   },
   methods: {
+    release() {
+      if (this.$el.isConnected) {
+        setTimeout(this.release, 100); // still visible, e.g. in a tab panel that is sliding out
+        return;
+      }
+      const canvases = this.$el.querySelectorAll("canvas"); // purge() removes them from the element
+      this.Plotly?.purge(this.$el);
+      // browsers drop the oldest WebGL context if there are too many, so don't wait for the garbage collector
+      for (const canvas of canvases) {
+        canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+      }
+    },
     update() {
+      if (this.unmounted) return;
+
       // wait for plotly to be loaded
       if (typeof this.Plotly === "undefined") {
         setTimeout(this.update, 10);
