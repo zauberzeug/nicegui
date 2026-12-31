@@ -124,3 +124,26 @@ def test_stale_socket_disconnect_does_not_wedge_a_reconnected_browser(screen: Sc
     screen.wait_for(lambda: events['disconnects'] == 1)
     screen.click('Click me')
     screen.wait_for(lambda: events['clicks'] == 1)  # the click of a reconnected browser must still reach the server
+
+
+def test_reconnecting_keeps_the_latest_update(screen: Screen):
+    @ui.page('/', reconnect_timeout=5.0)
+    def page():
+        label = ui.label('Ready')
+        ui.button('Start', on_click=lambda: label.set_text('Halfway'))
+        ui.context.client.on_disconnect(lambda: label.set_text('Done'))
+
+    screen.open('/')
+    document_id = screen.selenium.execute_script('return window.documentId;')
+
+    # let the browser miss the response to the click, because it considers the socket dead before the server does
+    screen.selenium.execute_script('''
+        const transport = window.socket.io.engine.transport;
+        document.querySelector("button").click();
+        transport.onClose("transport close");
+        setTimeout(() => transport.ws.close(), 200);
+    ''')
+    screen.should_contain('Done')
+    screen.wait(0.5)  # the missed update is repeated as well
+    screen.should_contain('Done')
+    assert screen.selenium.execute_script('return window.documentId;') == document_id
