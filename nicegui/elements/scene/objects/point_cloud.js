@@ -19,5 +19,6 @@ export default class PointCloud {
     } else {
       geometry.setAttribute("color", new THREE.Float32BufferAttribute(color.flat(), 3));
     }
+    geometry.computeBoundingSphere(); // used for frustum culling and raycasting
   }
 }
