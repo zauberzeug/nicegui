@@ -24,7 +24,6 @@ propagation_visited: ContextVar[set[BindingKey] | None] = ContextVar('propagatio
 
 bindings: defaultdict[BindingKey, list[Binding]] = defaultdict(list)
 active_links: list[ActiveLink] = []
-_failing_links: dict[int, ActiveLink] = {}  # links that failed in the last refresh step, by their ID
 _active_links_added = asyncio.Event()
 _binding_keys_by_object: defaultdict[int, set[BindingKey]] = defaultdict(set)
 
@@ -80,11 +79,8 @@ async def refresh_loop() -> None:
 
 
 def _refresh_step() -> None:
-    global _failing_links  # pylint: disable=global-statement # noqa: PLW0603
     t = time.monotonic()
-    failing_links: dict[int, ActiveLink] = {}
-    for link in active_links:
-        source_obj, source_name, target_obj, target_name, transform = link
+    for source_obj, source_name, target_obj, target_name, transform in active_links:
         try:
             if (source_value := _get_attribute(source_obj, source_name)) is not _MISSING:
                 value = transform(source_value) if transform else source_value
@@ -93,10 +89,7 @@ def _refresh_step() -> None:
                     _set_attribute(target_obj, target_name, value)
                     _propagate(target_obj, target_name)
         except Exception as e:  # one failing link must not stop the others, which might belong to other clients
-            failing_links[id(link)] = link
-            if id(link) not in _failing_links:  # report once until the link recovers instead of on every refresh
-                core.app.handle_exception(e)
-    _failing_links = failing_links
+            core.app.handle_exception(e)
     elapsed = time.monotonic() - t
     if elapsed > MAX_PROPAGATION_TIME:
         log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')

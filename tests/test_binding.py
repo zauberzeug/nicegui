@@ -665,14 +665,8 @@ async def test_failing_transform_does_not_stop_other_bindings(user: User, caplog
 
     data.update(temperature=None, humidity=60.0)
     await user.should_see('60.0 %')
-    data.update(humidity=70.0)
-    await user.should_see('70.0 %')
-    assert caplog.text.count('TypeError: unsupported format string') == 1, 'should be reported only once'
+    assert 'TypeError: unsupported format string' in caplog.text
 
     data.update(temperature=21.0)
     await user.should_see('21.0 °C')
-
-    data.update(temperature=None, humidity=80.0)
-    await user.should_see('80.0 %')
-    assert caplog.text.count('TypeError: unsupported format string') == 2, 'should be reported again after recovering'
     caplog.clear()
