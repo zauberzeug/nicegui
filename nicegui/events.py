@@ -254,7 +254,7 @@ class KeyboardKey:
     @property
     def is_cursorkey(self) -> bool:
         """Whether the key is a cursor key (arrow keys)."""
-        return self.code.startswith('Arrow')
+        return self.name.startswith('Arrow')
 
     @property
     def number(self) -> int | None:
