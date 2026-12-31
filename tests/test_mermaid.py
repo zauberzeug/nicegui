@@ -16,6 +16,7 @@ def test_mermaid(screen: Screen):
             graph TD;
                 Node_C --> Node_D;
         '''))
+        ui.button('Clear', on_click=lambda: m.set_content(''))
 
     screen.open('/')
     node_a = screen.selenium.find_element(By.XPATH, '//span[p[contains(text(), "Node_A")]]')
@@ -25,6 +26,13 @@ def test_mermaid(screen: Screen):
     node_c = screen.selenium.find_element(By.XPATH, '//span[p[contains(text(), "Node_C")]]')
     assert node_c.get_attribute('class') == 'nodeLabel'
     screen.should_not_contain('Node_A')
+
+    screen.click('Clear')
+    screen.should_not_contain('Node_C')
+    screen.should_not_contain('Syntax error in text')
+
+    screen.click('Set new content')
+    screen.should_contain('Node_C')
 
 
 def test_mermaid_with_line_breaks(screen: Screen):
