@@ -127,6 +127,9 @@ async def test_table(user: User):
     ), '| Name | Age |\n| --- | --- |\n| Alice | 30 |\n| Bob | 25 |\n| a \\| b | 99 |\n| two<br>lines | 1 |')
     await _assert_markdown(user, lambda: ui.table.from_pandas(pd.DataFrame([['x', 'y']])),
                            '| 0 | 1 |\n| --- | --- |\n| x | y |')
+    df = pd.DataFrame([['integer label', 'float label']], columns=pd.Index([1, 1.0], dtype=object))
+    await _assert_markdown(user, lambda: ui.table.from_pandas(df),
+                           '| 1 | 1.0 |\n| --- | --- |\n| integer label | float label |')
 
 
 async def test_checkbox(user: User):

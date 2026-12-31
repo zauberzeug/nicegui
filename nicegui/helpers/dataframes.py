@@ -39,7 +39,7 @@ def _to_serializable(value: Any) -> Any:
 def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[Any]]:
     """Convert a Pandas DataFrame into records, the corresponding column keys and the original column labels.
 
-    Column labels which are equal as strings are numbered to get unique keys (e.g. "a_0" and "a_1"),
+    Column labels which compare equal as values or strings are numbered to get unique keys (e.g. "a_0" and "a_1"),
     while the labels keep the original names.
     Column labels other than strings and numbers (like timestamps from a pivot table) are converted to strings.
     Columns which cannot be serialized to JSON (datetimes, timedeltas, complex numbers,
@@ -82,7 +82,7 @@ def pandas_to_records(df: 'pd.DataFrame') -> tuple[list[dict], list[Any], list[A
                                  for label, plain in zip(df.columns, is_plain, strict=True)], dtype=object)
     df = df.set_axis(labels, axis=1)
     names = labels.map(str)  # labels like 1 and '1' differ in Pandas but collide as JSON keys
-    is_duplicate = names.duplicated(keep=False)
+    is_duplicate = labels.duplicated(keep=False) | names.duplicated(keep=False)
     if is_duplicate.any():
         taken = set(names)
 
