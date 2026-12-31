@@ -126,6 +126,23 @@ def test_error_source_accurate(screen: Screen):
     assert not errors, 'No errors should be collected because the invalid diagram has no error handler'
 
 
+def test_live_preview_while_typing(screen: Screen):
+    @ui.page('/')
+    def page():
+        @ui.refreshable
+        def preview():
+            ui.mermaid(code.value)
+
+        code = ui.input('Code', value='graph LR; ', on_change=preview.refresh)
+        preview()
+
+    screen.allowed_js_errors.append(':18 Object')
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Code"]')
+    element.send_keys('Node_A --> Node_B')  # the syntax is temporarily invalid while typing
+    screen.should_contain('Node_B')
+
+
 @pytest.mark.parametrize('security_level', ['loose', 'strict'])
 def test_click_mermaid_node(security_level: str, screen: Screen):
     @ui.page('/')

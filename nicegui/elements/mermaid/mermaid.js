@@ -58,7 +58,7 @@ export default {
           bindFunctions?.(element);
           const mermaidErrorFormat = { str: error.message, message: error.message, hash: error.name, error };
           console.error(mermaidErrorFormat);
-          getElement(element).$emit("error", mermaidErrorFormat);
+          getElement(element)?.$emit("error", mermaidErrorFormat); // the element might have been removed while rendering
         }
       }
       is_running = false;
