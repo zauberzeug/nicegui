@@ -54,3 +54,19 @@ async def test_date_conversion(user: User, range_input: bool):
 
     date_input.picker.value = None
     assert date_input.value == ''
+
+
+def test_show_value_replaced_by_change_handler_after_blur(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.date_input('Text', on_change=lambda e: e.sender.set_value(e.value.replace('/', '-')))
+        ui.input('Other')
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    element.send_keys('2026/12/26')
+    screen.wait(0.5)
+    assert element.get_attribute('value') == '2026/12/26'  # while typing, the client keeps what was typed
+
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Other"]').click()
+    screen.wait_for(lambda: element.get_attribute('value') == '2026-12-26')

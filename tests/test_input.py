@@ -373,6 +373,22 @@ def test_keep_value_set_in_change_handler(screen: Screen):
     assert element.get_attribute('value') == 'AB'
 
 
+def test_show_value_replaced_by_change_handler_after_blur(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.input('Text', on_change=lambda e: e.sender.set_value(e.value.upper()))
+        ui.input('Other')
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    element.send_keys('abc')
+    screen.wait(0.5)
+    assert element.get_attribute('value') == 'abc'  # while typing, the client keeps what was typed
+
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Other"]').click()
+    screen.wait_for(lambda: element.get_attribute('value') == 'ABC')
+
+
 @pytest.mark.usefixtures('slow_updates')
 def test_typing_while_server_changes_value(screen: Screen):
     @ui.page('/')

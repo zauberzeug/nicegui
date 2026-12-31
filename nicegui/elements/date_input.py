@@ -33,6 +33,7 @@ class DateInput(LabelElement, ValueElement[str], DisableableElement):
         """
         super().__init__(tag='q-input', label=label, value=value, on_value_change=on_change)
         self._props['for'] = self.html_id
+        self.on('blur', self._show_replaced_value, [])
         self._props.set_optional('placeholder', placeholder)
 
         with self.add_slot('append'):

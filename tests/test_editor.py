@@ -1,3 +1,4 @@
+from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
 from nicegui import ui
@@ -64,3 +65,17 @@ def test_sanitize(screen: Screen):
     screen.should_not_contain('Bravo')
     screen.should_not_contain('Delta')
     assert sum(img.get_attribute('onerror') is not None for img in screen.find_all_by_tag('img')) == 2
+
+
+def test_show_value_replaced_by_change_handler_after_blur(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.editor(on_change=lambda e: e.sender.set_value(e.value.upper()))
+        ui.input('Other')
+
+    screen.open('/')
+    content = screen.selenium.find_element(By.CSS_SELECTOR, '.q-editor__content')
+    content.click()
+    content.send_keys('abc')
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Other"]').click()
+    screen.wait_for(lambda: content.text == 'ABC')

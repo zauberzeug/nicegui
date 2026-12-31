@@ -1,3 +1,4 @@
+from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
 from nicegui import ui
@@ -62,3 +63,19 @@ def test_picking_color(screen: Screen):
     content = screen.find_by_class('q-color-picker__header-content')
     assert content.value_of_css_property('background-color') in {'rgba(245, 186, 186, 1)', 'rgba(245, 184, 184, 1)'}
     assert output.text in {'#f5baba', '#f5b8b8'}
+
+
+def test_show_value_replaced_by_change_handler_after_blur(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.color_input('Text', on_change=lambda e: e.sender.set_value(e.value.upper()))
+        ui.input('Other')
+
+    screen.open('/')
+    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Text"]')
+    element.send_keys('#abc')
+    screen.wait(0.5)
+    assert element.get_attribute('value') == '#abc'  # while typing, the client keeps what was typed
+
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Other"]').click()
+    screen.wait_for(lambda: element.get_attribute('value') == '#ABC')
