@@ -7,6 +7,7 @@ from . import doc
     The following demo shows how to use `ui.clipboard.read()`, `ui.clipboard.write()` and `ui.clipboard.read_image()` to interact with the clipboard.
 
     Note that your browser may ask for permission to access the clipboard or may not support this feature at all.
+    Images larger than 10 MB raise a `ValueError` unless you pass a larger `max_size` to `ui.clipboard.read_image()`.
 ''')
 def main_demo() -> None:
     ui.button('Write Text', on_click=lambda: ui.clipboard.write('Hi!'))

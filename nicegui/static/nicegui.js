@@ -406,6 +406,20 @@ function createRandomUUID() {
   }
 }
 
+// registered here and not in sub_pages.js because the user can navigate before the first ui.sub_pages is created
+{
+  // block-scoped because a global name could clash with scripts of the user
+  const handleStateEvent = (event) => {
+    if (!mounted_app) return setTimeout(() => handleStateEvent(event), 10); // events can't be emitted before mounting
+    const prefix = window.path_prefix || "";
+    const path = window.location.pathname + window.location.search + window.location.hash;
+    const cleanPath = path.startsWith(prefix) ? path.substring(prefix.length) : path;
+    emitEvent("sub_pages_open", event.state?.page || cleanPath);
+  };
+  window.addEventListener("popstate", handleStateEvent);
+  window.addEventListener("pushstate", handleStateEvent);
+}
+
 const OLD_TAB_ID = sessionStorage.__nicegui_tab_closed === "false" ? sessionStorage.__nicegui_tab_id : null;
 const TAB_ID =
   !sessionStorage.__nicegui_tab_id || sessionStorage.__nicegui_tab_closed === "false"

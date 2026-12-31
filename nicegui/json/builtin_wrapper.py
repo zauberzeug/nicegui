@@ -1,8 +1,12 @@
 import importlib.util
 import json
-from datetime import date, datetime
+import math
+from dataclasses import fields, is_dataclass
+from datetime import date, datetime, time
 from decimal import Decimal
+from enum import Enum
 from typing import Any
+from uuid import UUID
 
 from fastapi.responses import JSONResponse
 
@@ -24,14 +28,31 @@ def dumps(obj: Any,
     """
     if separators is None:
         separators = (',', ':')
-    return json.dumps(
-        obj,
+    encoder = NiceGUIJSONEncoder(
         sort_keys=sort_keys,
         separators=separators,
         indent=2 if indent else None,
         allow_nan=False,
-        ensure_ascii=False,
-        cls=NiceGUIJSONEncoder)
+        ensure_ascii=False)
+    try:
+        return encoder.encode(obj)
+    except (TypeError, ValueError):
+        # non-finite numbers and special dictionary keys never reach `default`,
+        # so replace them and try again, which spares ordinary data the extra pass
+        return encoder.encode(_sanitize(obj, encoder))
+
+
+def _sanitize(obj: Any, encoder: json.JSONEncoder) -> Any:
+    """Replace non-finite numbers and convert dictionary keys to match the output of meteorjson."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {_sanitize(key, encoder): _sanitize(value, encoder) for key, value in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return tuple(_sanitize(item, encoder) for item in obj)
+    if obj is None or isinstance(obj, (str, int)):
+        return obj
+    return _sanitize(encoder.default(obj), encoder)
 
 
 def loads(value: str | bytes) -> Any:
@@ -50,21 +71,32 @@ class NiceGUIJSONResponse(JSONResponse):
 
 
 class NiceGUIJSONEncoder(json.JSONEncoder):
-    """Special JSON encoder that supports NumPy arrays, date/datetime, Decimal and registered custom types."""
+    """Special JSON encoder that supports common Python types, NumPy arrays and registered custom types."""
 
     def default(self, o):
         if converter := find_converter(o):
             return converter(o)
         if HAS_NUMPY:
             import numpy as np  # pylint: disable=import-outside-toplevel
+            if isinstance(o, np.bool_):
+                return bool(o)
             if isinstance(o, np.integer):
                 return int(o)
             if isinstance(o, np.floating):
                 return float(o)
-            if isinstance(o, np.ndarray):
-                return o.tolist()
-        if isinstance(o, (datetime, date)):
+            if isinstance(o, (np.datetime64, np.ndarray)):
+                # like meteorjson, write any unit as a datetime with microseconds,
+                # because tolist() alone yields a date for days and an integer for nanoseconds
+                return (o.astype('datetime64[us]') if o.dtype.kind == 'M' else o).tolist()
+        if isinstance(o, (datetime, date, time)):
             return o.isoformat()
+        if isinstance(o, UUID):
+            return str(o)
         if isinstance(o, Decimal):
             return float(o)
+        if isinstance(o, Enum):
+            return o.value
+        if is_dataclass(o) and not isinstance(o, type):
+            # like meteorjson, skip fields with a leading underscore
+            return {field.name: getattr(o, field.name) for field in fields(o) if not field.name.startswith('_')}
         return json.JSONEncoder.default(self, o)

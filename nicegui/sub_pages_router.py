@@ -83,8 +83,10 @@ class SubPagesRouter:
     async def _handle_navigate(self, path: str) -> None:
         # keep a reference to the client because _handle_open clears the slots so that context.client does not work anymore
         client = context.client
-        if path.startswith(('?', '#')):
-            path = urljoin(self.current_path, path)  # like the browser, stay on the current path
+        if path and not path.startswith('/'):
+            # resolve relative paths with a dummy origin so excess ".." segments clamp at "/" like the browser
+            base = 'http://nicegui.invalid'
+            path = urljoin(base + (self.current_path or '/'), path).removeprefix(base)
         await self._handle_open(path)
         if (
             not has_any_unresolved_path(client) or  # path is handled by `ui.sub_pages`
@@ -107,7 +109,7 @@ class SubPagesRouter:
         client_func = \
             getattr(client_route.endpoint, '__func__', client_route.endpoint) if client_route is not None else None
 
-        other_routes = list(core.app._iter_http_routes())  # pylint: disable=protected-access
+        other_routes = list(core.app._iter_routes())  # pylint: disable=protected-access
         parsed = urlsplit(path)  # ignore query string and fragment which would prevent route matching
         if parsed.netloc:
             return False  # a protocol-relative link like "//host/path" points to another host, not to one of our routes

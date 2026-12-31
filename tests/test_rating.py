@@ -22,6 +22,21 @@ def test_rating_click(screen: Screen):
     screen.should_contain('Value: 0')
 
 
+def test_colors(screen: Screen):
+    @ui.page('/')
+    def page():
+        for color in ['red-5', 'red-500', '#ff0000']:
+            ui.rating(max=1, color=color)
+        ui.rating(max=2, color=['red-5', 'red-500'])
+
+    screen.open('/')
+    screen.wait(0.5)
+    assert [icon.value_of_css_property('color') for icon in screen.find_all_by_class('q-rating__icon')] == [
+        'rgba(239, 83, 80, 1)', 'oklch(0.637 0.237 25.331)', 'rgba(255, 0, 0, 1)',
+        'rgba(239, 83, 80, 1)', 'oklch(0.637 0.237 25.331)',
+    ]
+
+
 @pytest.mark.parametrize('entry_point', ['constructor', 'assignment', 'binding'])
 @pytest.mark.parametrize('value, expected', [
     (-1, 0),  # below the lowest rating

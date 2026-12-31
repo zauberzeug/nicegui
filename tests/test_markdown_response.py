@@ -85,6 +85,17 @@ async def test_label(user: User):
     await _assert_markdown(user, lambda: ui.label('Hello World'), 'Hello World')
 
 
+async def test_number_as_text(user: User):
+    data = {'count': 0}
+
+    def build() -> None:
+        ui.label().bind_text_from(data, 'count')
+        ui.linear_progress(0.5)
+        ui.checkbox().bind_text_from(data, 'count')
+        ui.button().bind_text_from(data, 'count')
+    await _assert_markdown(user, build, '0\n\n0.5\n\n- [ ] 0\n\n[Button: 0]')
+
+
 async def test_markdown_element_passthrough(user: User):
     await _assert_markdown(user, lambda: ui.markdown('## Heading\n\n**Bold!**'), '## Heading\n\n**Bold!**')
 
@@ -233,7 +244,8 @@ async def test_dialog(user: User):
 
 async def test_context_menu(user: User):
     def build() -> None:
-        with ui.label('Right-click me'):
+        with ui.card():
+            ui.label('Right-click me')
             with ui.context_menu():
                 ui.label('Nested content')
     await _assert_markdown(user, build, 'Right-click me')
@@ -267,6 +279,7 @@ async def test_badge(user: User):
 
 async def test_chip(user: User):
     await _assert_markdown(user, lambda: ui.chip('Tag'), 'Tag')
+    await _assert_markdown(user, lambda: ui.chip('Tag').set_value(False), '')
 
 
 async def test_html(user: User):

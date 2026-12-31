@@ -76,6 +76,19 @@ async def test_clicking_disabled_button(user: User) -> None:
     await user.should_not_see('Button clicked')
 
 
+async def test_triggering_event_on_disabled_element(user: User) -> None:
+    @ui.page('/')
+    def page():
+        name = ui.input('Name', value='A', autocomplete=['Alice'])
+        name.on('keydown.enter', lambda: ui.notify('Submitted')).disable()
+
+    await user.open('/')
+    user.find(ui.input).trigger('keydown.enter')
+    await user.should_not_see('Submitted')
+    user.find(ui.input).trigger('keydown.tab')
+    await user.should_not_see('Alice')
+
+
 async def test_assertion_raised_when_no_nicegui_page_is_returned(user: User) -> None:
     @app.get('/plain')
     def index() -> PlainTextResponse:
@@ -145,6 +158,27 @@ async def test_navigation(user: User) -> None:
     await user.should_see('Other page')
     user.find('forward').click()
     await user.should_see('Third page')
+
+
+async def test_navigation_with_relative_url(user: User) -> None:
+    @ui.page('/')
+    def main():
+        ui.label('Main page')
+
+    @ui.page('/items/{item}')
+    def items(item: str, tab: str = 'info'):
+        ui.label(f'{item}: {tab}')
+        ui.link('details', '?tab=details')
+        ui.button('next', on_click=lambda: ui.navigate.to('b'))
+
+    await user.open('/items/a')
+    await user.should_see('a: info')
+
+    user.find('details').click()
+    await user.should_see('a: details')
+
+    user.find('next').click()
+    await user.should_see('b: info')
 
 
 async def test_multi_user_navigation(create_user: Callable[[], User]) -> None:
@@ -233,18 +267,20 @@ async def test_split_dropdown_button_emits_click_without_opening(user: User, val
     assert button.value is False
 
 
-async def test_selectable_chip_toggles_its_selection(user: User) -> None:
+@pytest.mark.parametrize('selectable', [False, True])
+async def test_only_selectable_chip_toggles_its_selection(user: User, selectable: bool) -> None:
     chip: ui.chip
 
     @ui.page('/')
     def page():
         nonlocal chip
-        chip = ui.chip('my element', selectable=True)
+        with ui.chip('my element', selectable=selectable) as chip:
+            ui.label('content')
 
     await user.open('/')
     user.find('element').click()
-    assert chip.selected is True
-    user.find('element').click()
+    assert chip.selected is selectable
+    user.find('content').click()
     assert chip.selected is False
 
 
@@ -289,6 +325,8 @@ async def test_click_on_item_text_calls_its_click_handler(user: User) -> None:
         nonlocal menu, submenu
         with ui.list():
             ui.item('list item', on_click=lambda: ui.notify('Clicked list item'))
+        with ui.button(on_click=lambda: ui.notify('Clicked button')):
+            ui.label('button content')
         with ui.button('button'):
             with ui.menu() as menu:
                 with ui.menu_item('menu item', on_click=lambda: ui.notify('Clicked menu item')):
@@ -298,6 +336,9 @@ async def test_click_on_item_text_calls_its_click_handler(user: User) -> None:
     await user.open('/')
     user.find('list item').click()
     await user.should_see('Clicked list item')
+
+    user.find('button content').click()
+    await user.should_see('Clicked button')
 
     menu.open()
     submenu.open()
@@ -309,6 +350,48 @@ async def test_click_on_item_text_calls_its_click_handler(user: User) -> None:
     user.find('menu item').click()
     await user.should_see('Clicked menu item')
     assert menu.value is False
+
+
+@pytest.mark.parametrize('event, expected_clicks, expected_page', [
+    ('click', ['label', 'link', 'card'], 'Other page'),
+    ('click.stop', ['label'], 'Other page'),  # the browser follows the link nevertheless
+    ('click.prevent', ['label', 'link', 'card'], 'Content'),
+])
+async def test_click_passes_through_the_parents(user: User,
+                                                event: str, expected_clicks: list[str], expected_page: str) -> None:
+    clicks: list[str] = []
+
+    @ui.page('/other')
+    def other_page():
+        ui.label('Other page')
+
+    @ui.page('/')
+    def page():
+        with ui.card().on('click', lambda: clicks.append('card')):
+            with ui.link(target=other_page).on('click', lambda: clicks.append('link')):
+                ui.label('Content').on(event, lambda: clicks.append('label'))
+                with ui.checkbox('Checkbox'):
+                    ui.label('Terms')
+                ui.dropdown_button('Split', split=True)
+                with ui.button().props('disable'):
+                    ui.label('Disabled')
+                with ui.teleport('body'):
+                    ui.label('Teleported')
+            with ui.input().on('click', lambda: clicks.append('input')).add_slot('append'):
+                ui.label('Slot')
+
+    await user.open('/')
+    for text in ['Checkbox', 'Terms', 'Split', 'Disabled', 'Teleported']:
+        user.find(text).click()
+        assert clicks == [], f'a click on "{text}" does not reach the parents'
+
+    user.find('Slot').click()
+    assert clicks == ['card'], 'an input does not listen to clicks on the content of its slots'
+    clicks.clear()
+
+    user.find('Content').click()
+    assert clicks == expected_clicks
+    await user.should_see(expected_page)
 
 
 @pytest.mark.parametrize('kind', [ui.menu_item, ui.button, ui.label])
@@ -366,6 +449,7 @@ async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
         with ui.dropdown_button('Dropdown'):
             with ui.button():
                 ui.label('Anchor')
+                ui.label('Stop').on('click.stop', lambda: None)
                 with ui.menu():
                     with ui.menu_item('Menu content', auto_close=False):
                         with ui.menu().props('auto-close'):
@@ -373,6 +457,8 @@ async def test_click_on_menu_item_text_opens_its_submenu(user: User) -> None:
 
     await user.open('/')
     user.find('Dropdown').click()
+    user.find('Stop').click()
+    await user.should_not_see('Menu content')
     user.find('Anchor').click()
     await user.should_see('Menu content')
     await user.should_not_see('Submenu content')
@@ -622,11 +708,11 @@ async def test_should_not_see_notification(user: User) -> None:
     await user.should_not_see('Hello')
 
 
-@pytest.mark.parametrize('event', ['keydown.enter', 'my-event'])
-async def test_trigger_event(user: User, event: str) -> None:
+@pytest.mark.parametrize('event, modifier', [('keydown.enter', ''), ('keydown.enter', '.prevent'), ('my-event', '')])
+async def test_trigger_event(user: User, event: str, modifier: str) -> None:
     @ui.page('/')
     def page():
-        ui.input().on(event, lambda: ui.notify(f'{event} triggered'))
+        ui.input().on(event + modifier, lambda: ui.notify(f'{event} triggered'))
 
     await user.open('/')
     user.find(ui.input).trigger(event)
@@ -918,20 +1004,21 @@ async def test_select_click_handler(user: User) -> None:
 
     @ui.page('/')
     def _():
-        ui.select(['A', 'B', 'C']).on('click', lambda: clicks.append('click'))
+        with ui.card().on('click', lambda: clicks.append('card')):
+            ui.select(['A', 'B', 'C']).on('click', lambda: clicks.append('select'))
 
     await user.open('/')
     user.find(ui.select).click()
-    assert len(clicks) == 1, 'Opening select should fire click handler'
+    assert clicks == ['select', 'card'], 'Opening select should fire click handler'
 
     user.find('B').click()
-    assert len(clicks) == 1, 'Clicking option should not fire click handler'
+    assert clicks == ['select', 'card'], 'Clicking option should not fire click handler'
 
     user.find(ui.select).click()
-    assert len(clicks) == 2, 'Opening select should fire click handler again'
+    assert clicks == ['select', 'card'] * 2, 'Opening select should fire click handler again'
 
     user.find(ui.select).click()
-    assert len(clicks) == 3, 'Closing select should fire click handler'
+    assert clicks == ['select', 'card'] * 3, 'Closing select should fire click handler'
 
 
 async def test_upload_table(user: User) -> None:
@@ -991,15 +1078,24 @@ async def test_validation(user: User) -> None:
     await user.should_see('Not a number')
 
 
-async def test_trigger_autocomplete(user: User) -> None:
+@pytest.mark.parametrize('value, expected_value', [
+    ('a', 'apple'),
+    ('A', 'Apple'),  # the match is case-insensitive, but the typed text is kept
+    ('AP', 'APple'),
+    ('x', 'x'),
+    ('', ''),
+    (None, None),
+])
+async def test_trigger_autocomplete(user: User, value: Any, expected_value: Any) -> None:
     @ui.page('/')
     def page():
-        ui.input(label='fruit', autocomplete=['apple', 'banana', 'cherry'])
+        fruit = ui.input(label='fruit', value=value, autocomplete=['apple', 'banana', 'cherry'])
+        ui.label().bind_text_from(fruit, 'value', lambda value: f'value: {value!r}')
 
     await user.open('/')
-    await user.should_not_see('apple')
-    user.find('fruit').type('a').trigger('keydown.tab')
-    await user.should_see('apple')
+    await user.should_see(f'value: {value!r}')
+    user.find('fruit').trigger('keydown.tab')
+    await user.should_see(f'value: {expected_value!r}')
 
 
 async def test_seeing_invisible_elements(user: User) -> None:
@@ -1101,8 +1197,11 @@ async def test_clearing_disabled_element(user: User) -> None:
     (ui.date_input, '2025-01-01', ''),
     (ui.time_input, '12:00', ''),
     (ui.color_input, '#ff0000', ''),
+    (ui.editor, 'abc', ''),
+    (ui.codemirror, 'abc', ''),
+    (ui.input_chips, ['A', 'B'], []),
 ])
-async def test_clearing_value_elements(user: User, kind: type[ValueElement[str]], initial: Any, expected: Any) -> None:
+async def test_clearing_value_elements(user: User, kind: type[ValueElement[Any]], initial: Any, expected: Any) -> None:
     @ui.page('/')
     def page():
         kind(value=initial)
@@ -1110,6 +1209,28 @@ async def test_clearing_value_elements(user: User, kind: type[ValueElement[str]]
     await user.open('/')
     user.find(kind).clear()
     assert next(iter(user.find(kind).elements)).value == expected
+
+
+async def test_clearing_multiple_selection(user: User) -> None:
+    @ui.page('/')
+    def page():
+        ui.select(['A', 'B', 'C'], multiple=True, value=['A', 'B'],
+                  on_change=lambda e: ui.notify(f'Changed: {e.value}'))
+
+    await user.open('/')
+    await user.should_see('A')
+
+    user.find(ui.select).clear()
+    await user.should_see('Changed: []')
+    await user.should_not_see('A')
+
+    user.find(ui.select).click()
+    user.find('C').click()
+    await user.should_see("Changed: ['C']")
+
+    select = next(iter(user.find(ui.select).elements))
+    select.value = None
+    assert select.value == []
 
 
 async def test_drawer(user: User):
@@ -1315,11 +1436,14 @@ async def test_switching_tabs(user: User) -> None:
     def _():
         with ui.tabs(on_change=lambda e: ui.notify(f'Switching to {e.value}')):
             ui.tab('A')
-            ui.tab('B')
+            with ui.tab('B'):
+                ui.badge('new')
 
     await user.open('/')
     user.find('A').click()
     await user.should_see('Switching to A')
+    user.find('new').click()
+    await user.should_see('Switching to B')
 
 
 async def test_switching_tabs_wrapped_in_row(user: User) -> None:

@@ -428,6 +428,27 @@ def test_configuring_controls_after_initialization(screen: Screen):
     assert screen.selenium.execute_script(f'return {enable_rotate}') is False, 'configuration survives initialization'
 
 
+def test_drag_constraints(screen: Screen):
+    scene: ui.scene
+    positions: list[tuple[float, float, float]] = []
+
+    @ui.page('/')
+    def page():
+        nonlocal scene
+        with ui.scene(drag_constraints='x = 1, z = Math.max(z, x)',
+                      on_drag_end=lambda e: positions.append((e.x, e.y, e.z))) as scene:
+            scene.sphere().with_name('sphere').draggable()
+
+    screen.open('/')
+    screen.wait_for_js(f'getElement({scene.id}).draggable_objects.length', 1)
+    canvas = screen.find_by_tag('canvas')
+    ActionChains(screen.selenium).click_and_hold(canvas).move_by_offset(20, 50).release().perform()
+    screen.wait_for(lambda: len(positions) == 1)
+    x, y, z = positions[0]
+    assert y < 0, 'an unconstrained coordinate follows the mouse'
+    assert (x, z) == (1, 1), 'each constraint sees the result of the previous one'
+
+
 async def test_dragend_after_object_deleted(user: User):
     events: list[str] = []
     scene: ui.scene

@@ -130,8 +130,10 @@ def test_nested_observables():
     assert count == 3
     data['c']['x'] = 2
     assert count == 4
+    data.last_modified = 0
     data['c']['t'].append(4)
     assert count == 5
+    assert data.last_modified > 0, 'a nested change should refresh the timestamp of all ancestors'
     data['d'].add(4)
     assert count == 6
 
@@ -304,10 +306,10 @@ def test_items_contained_multiple_times_are_detached_on_last_removal():
     reset_counter()
     data: ObservableList[dict[str, int]] = ObservableList(on_change=increment_counter)
     item: ObservableDict[str, int] = ObservableDict()
-    data.append(item)
-    data.append(item)
+    data.extend([item, item, item])
     item['x'] = 1
-    assert count == 3, 'items contained multiple times should fire only one change event'
+    assert count == 2, 'items contained multiple times should fire only one change event'
+    data.pop()
     data.pop()
     item['y'] = 2
     assert count == 5, 'items which are still contained once should fire change events'

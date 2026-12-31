@@ -114,7 +114,7 @@ class Table(FilterElement, component='table.js'):
         for column in self._props['columns']:
             field = column.get('field')
             name = column.get('name')
-            if not field or not name or f'body-cell-{name}' in self.slots:
+            if not field or not name or {'body', 'body-cell', f'body-cell-{name}'} & self.slots.keys():
                 continue
             for row in self._props['rows']:
                 value = row.get(field)

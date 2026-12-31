@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from nicegui import background_tasks
 from nicegui.elements.sub_pages import SubPages
@@ -21,6 +21,8 @@ class UserNavigate:
         if path.startswith('#'):
             # navigation to an element does not do anything in the user simulation (the whole content is always visible)
             return
+        if self.user.client is not None:
+            path = urljoin(self.user.client.sub_pages_router.current_path, path)  # like the browser
         background_tasks.create(self._open(path, clear_forward_history=True), name=f'navigate to {path}')
 
     def back(self) -> None:

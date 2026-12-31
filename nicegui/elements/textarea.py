@@ -1,4 +1,4 @@
-from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
+from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .input import Input
 from .mixins.validation_element import ValidationDict, ValidationFunction
@@ -10,7 +10,7 @@ class Textarea(Input):
     def __init__(self,
                  label: str | None = DEFAULT_PROP | None, *,
                  placeholder: str | None = DEFAULT_PROP | None,
-                 value: str = DEFAULT_PROPS['model-value'] | '',
+                 value: str = DEFAULT_PROP | '',
                  on_change: Handler[ValueChangeEventArguments[str]] | None = None,
                  validation: ValidationFunction[str] | ValidationDict[str] | None = None,
                  ) -> None:

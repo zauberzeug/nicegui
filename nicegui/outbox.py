@@ -81,7 +81,8 @@ class Outbox:
             try:
                 if not self._enqueue_event.is_set():
                     try:
-                        await asyncio.wait_for(self._enqueue_event.wait(), timeout=1.0)
+                        async with asyncio.timeout(1.0):  # `asyncio.wait_for` can swallow a cancellation in Python 3.11
+                            await self._enqueue_event.wait()
                     except TimeoutError:
                         continue
 

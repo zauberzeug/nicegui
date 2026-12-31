@@ -20,6 +20,22 @@ def test_add_head_html(screen: Screen) -> None:
     screen.wait_for(lambda: screen.find('Label').value_of_css_property('background-color') == 'rgba(0, 255, 0, 1)')
 
 
+def test_add_html_with_flag_emoji_after_page_is_built(screen: Screen):
+    flag = '\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f'  # flag of England
+
+    @ui.page('/')
+    def page():
+        def add():
+            ui.add_head_html(f'<meta name="flag" content="{flag}">')
+            ui.add_body_html(f'<div>Flag: {flag}</div>')
+        ui.button('Add', on_click=add)
+
+    screen.open('/')
+    screen.click('Add')
+    assert screen.find('Flag:').text == f'Flag: {flag}'
+    assert screen.selenium.find_element('name', 'flag').get_attribute('content') == flag
+
+
 @pytest.mark.parametrize('shared', [False, True])
 @pytest.mark.parametrize('delayed', [False, True])
 def test_css(screen: Screen, shared: bool, delayed: bool):

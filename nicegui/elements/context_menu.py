@@ -33,3 +33,6 @@ class ContextMenu(Element):
 
     def _is_visible_for_filter(self, slot: str | None = None) -> bool:
         return self._is_open and super()._is_visible_for_filter(slot)
+
+    def _render_markdown(self) -> str:
+        return self._children_to_markdown() if self._is_open else ''
