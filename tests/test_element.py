@@ -290,6 +290,44 @@ def test_move_slots(screen: Screen):
     screen.wait_for(lambda: screen.find('B').location['y'] < screen.find('X').location['y'])  # X is in B.default
 
 
+async def test_replacing_slot_deletes_its_content(user: User):
+    labels: list[ui.label] = []
+
+    @ui.page('/')
+    def page():
+        expansion = ui.expansion()
+
+        def set_header(text: str) -> None:
+            with expansion.add_slot('header'):
+                labels.append(ui.label(text))
+
+        set_header('Old header')
+        ui.button('Replace', on_click=lambda: set_header('New header'))
+
+    await user.open('/')
+    await user.should_see('Old header')
+
+    user.find('Replace').click()
+    await user.should_see('New header')
+    await user.should_not_see('Old header')
+    assert [label.is_deleted for label in labels] == [True, False]
+
+
+def test_replacing_slot_template(screen: Screen):
+    @ui.page('/')
+    def page():
+        expansion = ui.expansion()
+        expansion.add_slot('header', '<span>Old header</span>')
+        ui.button('Replace', on_click=lambda: expansion.add_slot('header', '<span>New header</span>'))
+
+    screen.open('/')
+    screen.should_contain('Old header')
+
+    screen.click('Replace')
+    screen.should_contain('New header')
+    screen.should_not_contain('Old header')
+
+
 async def test_move_to_invalid_slot_keeps_element_in_place(user: User):
     card: ui.card
     label: ui.label

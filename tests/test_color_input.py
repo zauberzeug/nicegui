@@ -1,3 +1,4 @@
+import pytest
 from selenium.webdriver.common.keys import Keys
 
 from nicegui import ui
@@ -25,6 +26,20 @@ async def test_empty_value_with_preview(user: User):
 
     await user.open('/')
     await user.should_see('background: transparent')
+
+
+async def test_preview_with_replaced_append_slot(user: User, caplog: pytest.LogCaptureFixture):
+    @ui.page('/')
+    def page():
+        color_input = ui.color_input(label='Color', on_change=lambda e: ui.label(f'content: {e.value}'), preview=True)
+        with color_input.add_slot('append'):
+            ui.label('Custom')
+
+    await user.open('/')
+    await user.should_see('Custom')
+    user.find('Color').type('#001100')
+    await user.should_see('content: #001100')
+    assert not [record for record in caplog.records if 'still being used' in record.message]
 
 
 async def test_opening_color_picker(user: User):
