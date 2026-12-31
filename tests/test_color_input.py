@@ -27,6 +27,18 @@ async def test_empty_value_with_preview(user: User):
     await user.should_see('background: transparent')
 
 
+async def test_opening_color_picker(user: User):
+    @ui.page('/')
+    def page():
+        ui.color_input(label='Color')
+
+    await user.open('/')
+    user.find('Color').click()  # in the browser only the button opens the picker
+    await user.should_not_see(ui.color_picker)
+    user.find('colorize').click()
+    await user.should_see(ui.color_picker)
+
+
 def test_picking_color(screen: Screen):
     output: ui.label
 
@@ -41,7 +53,7 @@ def test_picking_color(screen: Screen):
     screen.click_at_position(screen.find('HEX'), x=0, y=60)
     content = screen.find_by_class('q-color-picker__header-content')
     assert content.value_of_css_property('background-color') in {'rgba(245, 186, 186, 1)', 'rgba(245, 184, 184, 1)'}
-    assert output.text in {'#f5baba', '#f5b8b8'}
+    screen.wait_for(lambda: output.text in {'#f5baba', '#f5b8b8'})
 
     screen.type(Keys.ESCAPE)
     screen.should_not_contain('HEX')

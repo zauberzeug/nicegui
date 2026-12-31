@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
+from fastapi import FastAPI
 from selenium.webdriver import ActionChains
 from selenium.webdriver.common.keys import Keys
 
@@ -53,6 +54,7 @@ def test_switching_between_sub_pages(screen: Screen):
     screen.should_not_contain('Page A')
     assert calls == {'index': 1, 'a': 1, 'b': 1}
 
+    screen.wait_for(lambda: screen.current_path == '/b')
     screen.selenium.back()
     screen.should_contain('Index')
     screen.should_contain('Page A')
@@ -376,11 +378,11 @@ def test_parameterized_sub_pages(screen: Screen):
 
     screen.click('Go to one')
     screen.should_contain('one-1-True')
-    assert screen.current_path == '/one-1'
+    screen.wait_for(lambda: screen.current_path == '/one-1')
 
     screen.click('Go to two')
     screen.should_contain('two-two')
-    assert screen.current_path == '/two/two'
+    screen.wait_for(lambda: screen.current_path == '/two/two')
     assert calls == {'index': 1, 'main': 1}
 
     screen.click('Go to wrong match')
@@ -388,7 +390,7 @@ def test_parameterized_sub_pages(screen: Screen):
     screen.should_not_contain('one-1-True')
     screen.should_not_contain('two-two')
     screen.should_contain('404: sub page /two-3 not found')
-    assert screen.current_path == '/two-3'
+    screen.wait_for(lambda: screen.current_path == '/two-3')
 
     assert calls == {'index': 1, 'main': 2}, 'main re-evaluates to determine if a nested sub page might handle the path'
 
@@ -507,11 +509,43 @@ def test_adding_sub_pages_after_initialization(screen: Screen):
     screen.open('/')
     screen.click('Go to sub')
     screen.should_contain('404: sub page /sub not found')
-    assert screen.current_path == '/sub'
+    screen.wait_for(lambda: screen.current_path == '/sub')
 
     screen.click('Add sub page')
     screen.should_contain('sub-content')  # because browser points to /sub we see the sub page content
     assert screen.current_path == '/sub'
+
+
+def test_browser_back_before_sub_pages_are_created(screen: Screen):
+    calls = {'main': 0, 'other': 0}
+
+    @ui.page('/')
+    @ui.page('/other')
+    def index():
+        ui.button('Create sub pages', on_click=lambda: ui.sub_pages({'/': main, '/other': other}))
+
+    def main():
+        calls['main'] += 1
+        ui.link('Go to other', '/other')
+
+    def other():
+        calls['other'] += 1
+        ui.label('other page')
+
+    screen.open('/')
+    screen.click('Create sub pages')
+    screen.click('Go to other')
+    screen.should_contain('other page')
+    screen.wait_for(lambda: screen.current_path == '/other')
+
+    screen.selenium.refresh()
+    screen.should_contain('Create sub pages')
+    screen.selenium.back()
+    screen.wait_for(lambda: screen.current_path == '/')
+    screen.click('Create sub pages')
+    screen.should_contain('Go to other')
+    screen.should_not_contain('other page')
+    assert calls == {'main': 2, 'other': 1}, 'the page we have left already is not built again'
 
 
 def test_direct_access_to_sub_page_which_was_added_after_initialization(screen: Screen):
@@ -538,7 +572,7 @@ def test_direct_access_to_sub_page_which_was_added_after_initialization(screen: 
 
     screen.click('Go to main')
     screen.should_contain('Go to sub')
-    assert screen.current_path == '/'
+    screen.wait_for(lambda: screen.current_path == '/')
     assert calls == {'sub_content': 1}
 
 
@@ -563,19 +597,19 @@ def test_starting_on_non_root_path(screen: Screen, page_route: str):
 
     screen.click('Go to main')
     screen.should_contain('main-content')
-    assert screen.current_path == '/foo'
+    screen.wait_for(lambda: screen.current_path == '/foo')
 
     screen.click('Go to sub')
     screen.should_contain('sub-content')
-    assert screen.current_path.rstrip('/') == '/foo/sub'
+    screen.wait_for(lambda: screen.current_path.rstrip('/') == '/foo/sub')
 
     screen.click('Go to main')
     screen.should_contain('main-content')
-    assert screen.current_path == '/foo'
+    screen.wait_for(lambda: screen.current_path == '/foo')
 
     screen.click('Go to sub')
     screen.should_contain('sub-content')
-    assert screen.current_path.rstrip('/') == '/foo/sub'
+    screen.wait_for(lambda: screen.current_path.rstrip('/') == '/foo/sub')
 
 
 @pytest.mark.parametrize('root_path', ['/admin', '/admin/', '/admin;v1'])
@@ -622,6 +656,38 @@ def test_navigating_to_path_outside_root_path(screen: Screen, root_path: str):
     screen.should_not_contain('Admin overview')
 
 
+@pytest.mark.parametrize('root_path', ['/gui', '/gui/'])
+@pytest.mark.parametrize('link', ['/guide', '/gui/guide'])
+def test_link_starting_with_the_letters_of_the_path_prefix(screen: Screen, root_path: str, link: str):
+    class ReverseProxy:
+
+        def __init__(self, app) -> None:
+            self.app = app
+
+        async def __call__(self, scope, receive, send) -> None:
+            if scope.get('path', '').startswith('/gui/'):
+                path = '/' + scope['path'].removeprefix('/gui').lstrip('/')
+                scope = {**scope, 'root_path': root_path, 'path': root_path + path}  # like uvicorn
+            await self.app(scope, receive, send)
+
+    app.add_middleware(ReverseProxy)
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index page')})
+        ui.markdown(f'[Go to guide]({link})')
+
+    @ui.page('/guide')
+    def guide():
+        ui.label('Guide page')
+
+    screen.open('/gui/')
+    screen.should_contain('Index page')
+
+    screen.click('Go to guide')
+    screen.should_contain('Guide page')
+
+
 @pytest.mark.parametrize('show_404', [True, False])
 def test_links_pointing_to_path_which_is_not_a_sub_page(screen: Screen, show_404: bool):
     calls = {'index': 0, 'main': 0, 'sub': 0, 'other': 0}
@@ -655,7 +721,7 @@ def test_links_pointing_to_path_which_is_not_a_sub_page(screen: Screen, show_404
     screen.click('Go to sub')
     screen.should_contain('sub page')
     assert calls == {'index': 1, 'main': 1, 'sub': 1, 'other': 0}
-    assert screen.current_path == '/sub'
+    screen.wait_for(lambda: screen.current_path == '/sub')
 
     screen.click('Go to other')
     screen.should_contain('other page')
@@ -685,7 +751,7 @@ def test_navigate_to_path_which_is_not_a_sub_page(screen: Screen):
     screen.open('/')
     screen.click('Go to sub')
     screen.should_contain('sub page')
-    assert screen.current_path == '/sub'
+    screen.wait_for(lambda: screen.current_path == '/sub')
 
     screen.click('Go to other')
     screen.should_contain('other page')
@@ -797,6 +863,7 @@ def test_sub_page_with_query_parameters(screen: Screen, use_page_arguments: bool
     screen.click('Button to main')
     screen.should_contain('access: button')
     assert calls == {'index': 1, 'main_content': 3}
+    screen.wait_for(lambda: screen.current_path == '/?access=button')
 
     screen.click('Button to main')
     screen.should_contain('access: button')
@@ -810,6 +877,7 @@ def test_sub_page_with_query_parameters(screen: Screen, use_page_arguments: bool
     screen.should_contain('access: link')
     assert calls == {'index': 1, 'main_content': 4}, 'Should not rebuild when clicking same link again'
 
+    screen.wait_for(lambda: screen.current_path == '/?access=link')
     screen.selenium.back()
     screen.should_contain('access: button')
     assert calls == {'index': 1, 'main_content': 5}
@@ -952,6 +1020,47 @@ async def test_string_annotations(user: User):
     await user.should_see('tag:x')
 
 
+async def test_route_with_trailing_slash(user: User):
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({
+            '/other/': lambda: ui.label('Other'),
+            '/user/{name}/': lambda name: ui.label(f'User {name}'),
+        })
+
+    await user.open('/other')
+    await user.should_see('Other')
+
+    await user.open('/other/')
+    await user.should_see('Other')
+
+    await user.open('/user/Alice')
+    await user.should_see('User Alice')
+
+
+async def test_refreshable_as_page_builder(user: User):
+    class Shop:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        @ui.refreshable_method
+        def item(self, item_id: int) -> None:
+            ui.label(f'{self.name} {item_id!r}')
+
+    @ui.refreshable
+    def item(item_id: int) -> None:
+        ui.label(f'function {item_id!r}')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def index():
+        ui.sub_pages({'/function/{item_id}': item, '/a/{item_id}': Shop('A').item, '/b/{item_id}': Shop('B').item})
+
+    for path, text in {'/function/1': 'function 1', '/a/2': 'A 2', '/b/3': 'B 3'}.items():
+        await user.open(path)
+        await user.should_see(text)
+
+
 @pytest.mark.parametrize('open_with', ['url', 'link', 'navigate_to', 'prefixed_url'])
 @pytest.mark.parametrize('path, name, query', [
     ('/user/John%20Doe', 'John Doe', ''),
@@ -998,7 +1107,7 @@ def test_sub_pages_with_url_fragments(screen: Screen):
     def main():
         calls['main'] += 1
         ui.label('Main page')
-        ui.link('Go to bottom', '/page#bottom')
+        ui.link('Go to bottom', '/page#the%20bottom')
         # extend content of main page so we can verify that scroll positions are reset when doing cross-page navigation
         for i in range(100):
             ui.label(f'Line {i}')
@@ -1007,10 +1116,10 @@ def test_sub_pages_with_url_fragments(screen: Screen):
         calls['targets'] += 1
         ui.link_target('top')
         ui.label('Top target content')
-        ui.link('Go to bottom', '/page#bottom')
+        ui.link('Go to bottom', '/page#the%20bottom')
         for i in range(100):
             ui.label(f'Line {i}')
-        ui.link_target('bottom')
+        ui.link_target('the bottom')
         ui.label('Bottom target content')
         ui.link('Go to top', '/page#top')
         ui.link('Back to main', '/')
@@ -1024,9 +1133,9 @@ def test_sub_pages_with_url_fragments(screen: Screen):
         return scroll_y() == y_before  # clicking while a smooth scroll is still moving the page would miss its target
 
     # Test 1: Direct navigation with fragment should work
-    screen.open('/page#bottom')
+    screen.open('/page#the%20bottom')
     screen.should_contain('Bottom target content')
-    assert screen.current_path == '/page#bottom'
+    assert screen.current_path == '/page#the%20bottom'
     screen.wait_for(lambda: scroll_y() > 500)
     screen.wait_for(scroll_has_settled)
     scroll_y_bottom = scroll_y()
@@ -1045,14 +1154,14 @@ def test_sub_pages_with_url_fragments(screen: Screen):
     screen.wait_for(scroll_has_settled)
     screen.click('Back to main')
     screen.should_contain('Main page')
-    assert screen.current_path == '/'
+    screen.wait_for(lambda: screen.current_path == '/')
     assert calls == {'index': 1, 'main': 1, 'targets': 1}
     screen.wait_for_js('window.scrollY', 0)
 
     # Test 4: Cross-page fragment navigation
     screen.click('Go to bottom')
     screen.should_contain('Bottom target content')
-    assert screen.current_path == '/page#bottom'
+    screen.wait_for(lambda: screen.current_path == '/page#the%20bottom')
     screen.wait_for(lambda: scroll_y() > 0)
     screen.wait_for(scroll_has_settled)
     assert calls == {'index': 1, 'main': 1, 'targets': 2}
@@ -1510,6 +1619,30 @@ def test_navigate_from_sub_pages_to_api_router_page(screen: Screen, router_prefi
     assert screen.current_path == '/other/'
 
 
+@pytest.mark.parametrize('path', ['/mounted/hello', '/mounted'])
+def test_navigate_from_sub_pages_to_mounted_app(screen: Screen, path: str):
+    mounted_app = FastAPI()
+
+    @mounted_app.get('/{path:path}')
+    def read_item(path: str) -> str:
+        return f'Mounted app at /{path}'
+
+    app.mount('/mounted', mounted_app)
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index')})
+        ui.link('Go to mounted app', path)
+
+    screen.open('/')
+    screen.should_contain('Index')
+
+    screen.click('Go to mounted app')
+    screen.should_contain('Mounted app at')
+
+    app.remove_route('/mounted')  # mounts are not reset between tests
+
+
 @pytest.mark.parametrize('suffix', ['?x=1', '#section'])
 def test_navigate_from_sub_pages_to_page_with_query_or_fragment(screen: Screen, suffix: str):
     @ui.page('/other')
@@ -1527,6 +1660,26 @@ def test_navigate_from_sub_pages_to_page_with_query_or_fragment(screen: Screen, 
     screen.click('Go to other page')
     screen.should_contain('Other')
     assert screen.current_path == f'/other{suffix}'
+
+
+@pytest.mark.parametrize('route, path', [
+    ('/my page', '/my%20page'),
+    ('/über', '/%C3%BCber'),
+    ('/über/', '/%C3%BCber'),
+])
+async def test_navigate_from_sub_pages_to_page_with_percent_encoded_path(user: User, route: str, path: str):
+    @ui.page(route)
+    def other_page():
+        ui.label('Other')
+
+    @ui.page('/')
+    def index():
+        ui.sub_pages({'/': lambda: ui.label('Index')})
+        ui.link('Go to other page', path)
+
+    await user.open('/')
+    user.find('Go to other page').click()
+    await user.should_see('Other')
 
 
 def test_remaining_path_for_wildcard_routing(screen: Screen):

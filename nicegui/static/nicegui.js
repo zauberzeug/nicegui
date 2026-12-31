@@ -206,6 +206,7 @@ function stringifyEventArgs(args, event_args) {
   return result;
 }
 
+const pendingEmitters = []; // events triggered before the handshake, in the order in which the server should get them
 const waitingCallbacks = new Map();
 function throttle(callback, time, leading, trailing, id) {
   if (time <= 0) {
@@ -248,12 +249,20 @@ function renderRecursively(elements, id, propsContext) {
     return;
   }
 
+  // a string for plain HTML elements, also in Vue's production build, where isNativeTag is always false
+  const component = app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag);
+  // Plain HTML elements get a string, so Vue only writes it when it changes and client-side changes survive (#6657).
+  // Components keep the object, because Vue would split a string at semicolons inside quotes or parentheses (#6584).
+  let style = Object.keys(element.style).length ? element.style : undefined;
+  if (typeof component === "string" && style) {
+    style = Object.entries(element.style).reduce((str, [p, val]) => `${str}${p}:${val};`, "");
+  }
   const props = {
     id: HTML_ID_PREFIX + id,
     ref: "r" + id,
     key: id, // HACK: workaround for #600 and #898
     class: element.class.join(" ") || undefined,
-    style: Object.keys(element.style).length ? element.style : undefined,
+    style: style,
     ...element.props,
   };
   Object.entries(props).forEach(([key, value]) => {
@@ -266,7 +275,7 @@ function renderRecursively(elements, id, propsContext) {
       }
       try {
         try {
-          props[key.substring(1)] = new Function("props", `return (${value})`)(propsContext);
+          props[key.substring(1)] = new Function("props", `return (${value}\n)`)(propsContext); // newline ends a comment
         } catch (e) {
           props[key.substring(1)] = eval(value);
         }
@@ -281,20 +290,26 @@ function renderRecursively(elements, id, propsContext) {
     event.specials.forEach((s) => (event_name += s[0].toLocaleUpperCase() + s.substring(1)));
 
     const emit = (...args) => {
+      // the server ignores the change if it has set another value since this revision (#6603)
+      const isValueChange = event.listener_id === element.value_listener_id;
+      const revision = isValueChange ? { value_revision: element.value_revision } : {};
       const emitter = () =>
         window.socket.emit("event", {
           id: id,
           client_id: window.clientId,
           listener_id: event.listener_id,
           args: stringifyEventArgs(args, event.args),
+          ...revision,
         });
       const delayed_emitter = () => {
         if (window.did_handshake) emitter();
-        else setTimeout(delayed_emitter, 10);
+        else pendingEmitters.push(emitter);
       };
       throttle(delayed_emitter, event.throttle, event.leading_events, event.trailing_events, event.listener_id);
       if (element.props["loopback"] === False && event.type == "update:modelValue") {
         element.props["model-value"] = args[0];
+      } else if (isValueChange) {
+        Vue.toRaw(element).client_value = args[0]; // the component already shows it and only needs it when remounted
       }
     };
 
@@ -336,13 +351,14 @@ function renderRecursively(elements, id, propsContext) {
       return rendered;
     };
   });
-  return Vue.h(app.config.isNativeTag(element.tag) ? element.tag : Vue.resolveComponent(element.tag), props, slots);
+  return Vue.h(component, props, slots);
 }
 
 function runJavascript(code, request_id) {
   new Promise((resolve) => resolve(eval(code)))
     .catch((reason) => {
-      if (reason instanceof SyntaxError) return eval(`(async() => {${code}})()`);
+      if (reason instanceof SyntaxError)
+        return eval(`(async() => {${code}\n})()`); // newline ends a comment
       else throw reason;
     })
     .then((result) => {
@@ -388,6 +404,20 @@ function createRandomUUID() {
       (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16),
     );
   }
+}
+
+// registered here and not in sub_pages.js because the user can navigate before the first ui.sub_pages is created
+{
+  // block-scoped because a global name could clash with scripts of the user
+  const handleStateEvent = (event) => {
+    if (!mounted_app) return setTimeout(() => handleStateEvent(event), 10); // events can't be emitted before mounting
+    const prefix = window.path_prefix || "";
+    const path = window.location.pathname + window.location.search + window.location.hash;
+    const cleanPath = path.startsWith(prefix) ? path.substring(prefix.length) : path;
+    emitEvent("sub_pages_open", event.state?.page || cleanPath);
+  };
+  window.addEventListener("popstate", handleStateEvent);
+  window.addEventListener("pushstate", handleStateEvent);
 }
 
 const OLD_TAB_ID = sessionStorage.__nicegui_tab_closed === "false" ? sessionStorage.__nicegui_tab_id : null;
@@ -469,6 +499,7 @@ function createApp(elements, options) {
               window.location.reload();
             }
             window.did_handshake = true;
+            pendingEmitters.splice(0).forEach((emitter) => emitter());
             document.getElementById("popup").ariaHidden = true;
           }
 
@@ -523,18 +554,19 @@ function createApp(elements, options) {
           msg.components.forEach((c, i) => app.component(c.tag, imports[i].default));
         },
         update: async (msg) => {
-          let eventListenersChanged = false;
+          const remountedElements = {};
           for (const [id, element] of Object.entries(msg)) {
             if (element === null) continue;
             if (!(id in this.elements)) continue;
             if (id === "0") continue; // the layout's event props are refreshed without remounting (see #6248)
             const oldListenerIds = new Set((this.elements[id]?.events || []).map((ev) => ev.listener_id));
             if (element.events?.some((e) => !oldListenerIds.has(e.listener_id))) {
+              const old = (remountedElements[id] = this.elements[id]);
+              if (old.client_value !== undefined) old.props[old.value_prop] = old.client_value;
               delete this.elements[id];
-              eventListenersChanged = true;
             }
           }
-          if (eventListenersChanged) {
+          if (Object.keys(remountedElements).length > 0) {
             logAndEmit("warning", "Event listeners changed after initial definition. Re-rendering affected elements.");
             await this.$nextTick();
           }
@@ -551,13 +583,21 @@ function createApp(elements, options) {
               }
             }
             delete element.preserved_props;
+            const previous = this.elements[id] ?? remountedElements[id];
+            if (element.value_prop && previous?.value_revision >= element.value_revision) {
+              // the server has not set another value, so keep the one of the client, which might be newer
+              element.value_revision = previous.value_revision; // an update repeated after a reconnect can be older
+              element.client_value = previous.client_value;
+              element.props[element.value_prop] = previous.props[element.value_prop];
+              if (element.update_method === "updateValue") element.update_method = null; // other methods might do more than set the value
+            }
             this.elements[id] = element;
           }
 
           await this.$nextTick();
           for (const [id, element] of Object.entries(msg)) {
             if (element?.update_method) {
-              getElement(id)?.[element.update_method]();
+              runMethod(id, element.update_method, []);
             }
           }
         },

@@ -60,8 +60,20 @@ def test_classes(screen: Screen):
     ('background-image: url(data:image/png;base64,iVBORw0KGgo=); color: red',
      {'background-image': 'url(data:image/png;base64,iVBORw0KGgo=)', 'color': 'red'}),
     ("font-family: 'a;b', serif", {'font-family': "'a;b', serif"}),
+    (r"font-family: 'D\'Angelo; Sans', serif; color: red",
+     {'font-family': r"'D\'Angelo; Sans', serif", 'color': 'red'}),
+    (r'content: "a\";b"; color: red', {'content': r'"a\";b"', 'color': 'red'}),
+    (r'background: url("a\");b"); color: red', {'background': r'url("a\");b")', 'color': 'red'}),
+    (r"content: 'a\\'; color: red", {'content': r"'a\\'", 'color': 'red'}),
+    ("content: 'a\\\nb;c'; color: red", {'content': "'a\\\nb;c'", 'color': 'red'}),
     ('''background: url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>"); color: red''',
      {'background': '''url("data:image/svg+xml;utf8,<svg style='fill:rgb(0,0,0);stroke:red'/>")''', 'color': 'red'}),
+    ("/* it's */ color: red; /* a: b; c */ background: blue /* end */", {'color': 'red', 'background': 'blue'}),
+    ('margin: 1px/**/2px; width: calc(1px /* :) */+ 2px); color: red /* unclosed; top: 0',
+     {'margin': '1px/**/2px', 'width': 'calc(1px + 2px)', 'color': 'red'}),
+    ('font-family: a\\/*x*/b; color: red', {'font-family': 'a\\/*x*/b', 'color': 'red'}),
+    ('content: "/* a */"; background: url(a/*b.png); color: red',
+     {'content': '"/* a */"', 'background': 'url(a/*b.png)', 'color': 'red'}),
 ])
 def test_style_parsing(value: str | None, expected: dict[str, str]):
     assert Style.parse(value) == expected
@@ -181,6 +193,14 @@ def test_style(screen: Screen):
     # Quasar components merge the style with their own, so a semicolon in quotes must survive this as well
     button.style("font-family: 'a;b', serif")
     screen.selenium.find_element(By.XPATH, '//button[normalize-space(@style)=\'font-family: "a;b", serif;\']')
+
+    # client-side style changes on plain HTML elements survive re-renders (#6657)
+    screen.selenium.execute_script(f'getHtmlElement({label.id}).style.color = "green"')
+    label.classes('client-style-check')
+    screen.selenium.find_element(By.XPATH, '//*[contains(@class, "client-style-check")]')
+    assert_style('text-decoration: underline; color: green;')
+    label.style('color: blue')
+    assert_style('text-decoration: underline; color: blue;')
 
 
 def test_props(screen: Screen):

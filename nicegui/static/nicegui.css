@@ -226,6 +226,19 @@
 .nicegui-separator.q-separator--horizontal {
   width: 100%;
 }
+/* QSlideItem only sets classes like "bg-red", which win over these rules but don't exist for CSS colors */
+.q-slide-item[style*="--nicegui-slide-item-left-color"] > .q-slide-item__left[class*="bg-"] {
+  background: var(--nicegui-slide-item-left-color);
+}
+.q-slide-item[style*="--nicegui-slide-item-right-color"] > .q-slide-item__right[class*="bg-"] {
+  background: var(--nicegui-slide-item-right-color);
+}
+.q-slide-item[style*="--nicegui-slide-item-top-color"] > .q-slide-item__top[class*="bg-"] {
+  background: var(--nicegui-slide-item-top-color);
+}
+.q-slide-item[style*="--nicegui-slide-item-bottom-color"] > .q-slide-item__bottom[class*="bg-"] {
+  background: var(--nicegui-slide-item-bottom-color);
+}
 .nicegui-aggrid,
 .nicegui-codemirror,
 .nicegui-echart,
@@ -258,6 +271,9 @@
   white-space: pre;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   padding: 0.5rem;
+}
+.nicegui-log .q-scrollarea__content > div:empty {
+  min-height: 1lh; /* keep blank lines visible */
 }
 .nicegui-log .q-scrollarea__content > :last-child {
   scroll-snap-align: end;

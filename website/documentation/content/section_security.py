@@ -319,8 +319,10 @@ doc.text('Examples Are Starting Points', '''
       But production apps typically need rate limiting, CSRF protections for any state-changing endpoints you add,
       password hashing, and audit logging — none of which the example provides.
     - **Validate uploaded content server-side.**
-      The `ui.upload()` element enforces `max_file_size`, `max_total_size`, and `max_files` in the browser only.
+      The `ui.upload()` element enforces `max_file_size`, `max_total_size`, `max_files`, and `multiple` in the browser only.
       If your `on_upload` handler writes to disk or processes the file, also validate size and type on the server.
+      The handler only runs once the file has been received,
+      so limit request sizes and rates in front of the application, e.g. with `client_max_body_size` and `limit_req` in nginx.
     - **Treat reload mode (`reload=True`) as developer-only.**
       Auto-reload watches the working directory and re-imports changed files.
       This is convenient locally, but not appropriate for production.

@@ -130,8 +130,10 @@ def test_nested_observables():
     assert count == 3
     data['c']['x'] = 2
     assert count == 4
+    data.last_modified = 0
     data['c']['t'].append(4)
     assert count == 5
+    assert data.last_modified > 0, 'a nested change should refresh the timestamp of all ancestors'
     data['d'].add(4)
     assert count == 6
 
@@ -254,6 +256,38 @@ def test_removed_list_items_are_detached():
     assert count == n, 'detached items should not fire change events anymore'
 
 
+def test_items_from_failed_list_operations_are_not_observed():
+    reset_counter()
+    data: ObservableList[dict[str, int]] = ObservableList([{}, {}], on_change=increment_counter)
+    orphans: list[ObservableDict[str, int]] = [ObservableDict(), ObservableDict(), ObservableDict(), ObservableDict()]
+
+    def failing_iterable():
+        yield orphans[0]
+        raise RuntimeError('boom')
+
+    with pytest.raises(RuntimeError, match='boom'):
+        data.extend(failing_iterable())
+    with pytest.raises(RuntimeError, match='boom'):
+        data[:] = failing_iterable()
+    with pytest.raises(ValueError):
+        data[::2] = [orphans[1], orphans[2]]
+    with pytest.raises(TypeError):
+        data.insert('a', orphans[3])  # type: ignore[arg-type]
+    assert count == 0
+
+    for orphan in orphans:
+        orphan['x'] = 1
+    assert count == 0, 'items which were never added should not fire change events'
+
+    with pytest.raises(TypeError):
+        data.insert('a', data[0])  # type: ignore[arg-type]
+    data[0]['x'] = 1
+    with pytest.raises(ValueError):
+        data[::2] = [data[0], data[1]]
+    data[0]['y'] = 2
+    assert count == 2, 'items which are still contained should fire change events'
+
+
 def test_multiplying_list_in_place():
     reset_counter()
     data: ObservableList[dict[str, int]] = ObservableList([{}], on_change=increment_counter)
@@ -272,10 +306,10 @@ def test_items_contained_multiple_times_are_detached_on_last_removal():
     reset_counter()
     data: ObservableList[dict[str, int]] = ObservableList(on_change=increment_counter)
     item: ObservableDict[str, int] = ObservableDict()
-    data.append(item)
-    data.append(item)
+    data.extend([item, item, item])
     item['x'] = 1
-    assert count == 3, 'items contained multiple times should fire only one change event'
+    assert count == 2, 'items contained multiple times should fire only one change event'
+    data.pop()
     data.pop()
     item['y'] = 2
     assert count == 5, 'items which are still contained once should fire change events'

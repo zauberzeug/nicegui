@@ -51,3 +51,26 @@ def test_run_with_api_endpoint_404_still_returns_json(nicegui_reset_globals):
     assert response.headers['content-type'].startswith('application/json'), \
         'API endpoints raising HTTPException(404) should keep getting JSON'
     assert response.json() == {'detail': 'item not found'}
+
+
+def test_run_with_clearing_storage_in_api_endpoint(nicegui_reset_globals):
+    """An API endpoint has no UI context, but must still be able to clear the storage."""
+    fastapi_app = FastAPI()
+
+    @app.get('/api/reset')
+    def api_reset():
+        app.storage.clear()
+
+    ui.run_with(fastapi_app)
+    with TestClient(fastapi_app) as client:
+        app.storage.general['key'] = 'value'
+        response = client.get('/api/reset')
+    assert response.status_code == 200
+    assert not app.storage.general, 'the general storage should be empty after clearing'
+
+
+def test_run_with_clearing_storage_after_discarding_global_ui(nicegui_reset_globals):
+    """Clearing the storage must not fail because of the deleted client of discarded UI."""
+    ui.label('discarded')
+    ui.run_with(FastAPI())
+    app.storage.clear()

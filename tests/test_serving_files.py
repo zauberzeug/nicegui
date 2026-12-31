@@ -24,11 +24,10 @@ VIDEO_FILE.write_bytes(b'\x00' * 2000)  # dummy video file large enough to be st
 
 
 @pytest.fixture
-def secret_file():
-    secret_path = Path(TEST_DIR) / '.env'
+def secret_file(tmp_path: Path) -> Path:
+    secret_path = tmp_path / '.env'
     secret_path.write_text('TOP SECRET DATA')
-    yield secret_path
-    secret_path.unlink(missing_ok=True)
+    return secret_path
 
 
 def assert_video_file_streaming(path: str) -> None:
@@ -55,8 +54,10 @@ def test_media_files_can_be_streamed(screen: Screen):
     assert_video_file_streaming('/media/test.mp4')
 
 
-def test_media_files_against_path_traversal(screen: Screen, secret_file):
-    app.add_media_files('/media', Path(TEST_DIR) / 'media')
+def test_media_files_against_path_traversal(screen: Screen, secret_file: Path):
+    media_dir = secret_file.parent / 'media'
+    media_dir.mkdir()
+    app.add_media_files('/media', media_dir)
 
     @ui.page('/')
     def page():

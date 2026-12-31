@@ -61,3 +61,6 @@ class Header(ValueElement[bool], component='header.js', default_classes='nicegui
         """Hide the header"""
         self.value = False
         return self
+
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        return self.value and super()._is_visible_for_filter(slot)

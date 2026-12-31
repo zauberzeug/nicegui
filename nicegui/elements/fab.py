@@ -50,6 +50,9 @@ class Fab(ValueElement[bool], LabelElement, IconElement, BackgroundColorElement,
         self.value = not self.value
         return self
 
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        return (slot != 'default' or self.value) and super()._is_visible_for_filter(slot)
+
 
 class FabAction(LabelElement, IconElement, BackgroundColorElement, DisableableElement):
 

@@ -1,3 +1,5 @@
+from selenium.webdriver.common.by import By
+
 from nicegui import ui
 from nicegui.testing import Screen
 
@@ -27,13 +29,16 @@ def test_log_with_newlines(screen: Screen):
     @ui.page('/')
     def page():
         nonlocal log
-        log = ui.log(max_lines=3)
+        log = ui.log(max_lines=5)
         log.push('A')
         log.push('B')
-        log.push('C\nD')
+        log.push('')
+        log.push('C\n\nD')
 
     screen.open('/')
-    assert screen.find_element(log).text == 'B\nC\nD'
+    lines = screen.find_element(log).find_elements(By.CSS_SELECTOR, '.q-scrollarea__content > *')
+    assert [line.text for line in lines] == ['B', '', 'C', '', 'D']
+    assert len({line.size['height'] for line in lines}) == 1, 'blank lines should be as high as the others'
 
 
 def test_replace_log(screen: Screen):

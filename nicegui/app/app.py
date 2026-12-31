@@ -102,9 +102,16 @@ class App(FastAPI):
         """Stop NiceGUI. (For internal use only.)"""
         self._state = State.STOPPING
         for handler in self._shutdown_handlers:
-            result = handler(self) if len(inspect.signature(handler).parameters) == 1 else handler()
-            if helpers.should_await(result):
-                await result
+            try:
+                result = handler(self) if len(inspect.signature(handler).parameters) == 1 else handler()
+                if helpers.should_await(result):
+                    await result
+            except asyncio.CancelledError:  # e.g. from awaiting a task the handler has just cancelled
+                if (task := asyncio.current_task()) is not None and task.cancelling():
+                    raise  # the shutdown itself is being cancelled
+                log.exception(f'Shutdown handler {getattr(handler, "__name__", handler)} was cancelled')
+            except Exception as e:  # one failing handler must not prevent the others from running
+                self.handle_exception(e)
         self._state = State.STOPPED
 
     def safe_invoke(self, func: Callable) -> None:
@@ -400,15 +407,28 @@ class App(FastAPI):
         brand.update({name.replace('_', '-'): value for name, value in custom_colors.items()})
         QUASAR_COLORS.update({name.replace('_', '-') for name in custom_colors})
 
-    def remove_route(self, path: str) -> None:
-        """Remove routes with the given path, including those of included routers."""
+    def remove_route(self, path: str, *, methods: Iterable[str] | None = None) -> None:
+        """Remove routes with the given path, including those of included routers.
+
+        :param path: path of the routes to remove
+        :param methods: only remove routes serving one of these HTTP methods (default: ``None``, all routes, *added in version 4.3.0*)
+        """
         self._auto_route_holders.pop(path, None)
         routers = list(self._iter_routers())
         # check the raw routes first: building the effective routes of included routers is expensive
         if not any(path.endswith(route_path) for router in routers for route in router.routes
                    if isinstance(route_path := getattr(route, 'path', None), str)):
             return
-        removed = {id(route.original_route) for route in self._iter_routes() if route.path == path}
+        if methods is not None:
+            methods = {method.upper() for method in methods}
+        removed = {
+            id(route.original_route) for route in self._iter_routes()
+            if route.path == path and (
+                methods is None
+                or (route_methods := getattr(route.original_route, 'methods', ())) is None  # serves all methods
+                or not methods.isdisjoint(route_methods)
+            )
+        }
         for router in routers:
             if any(id(route) in removed for route in router.routes):
                 if sum(candidate is router for candidate in routers) > 1:
@@ -481,6 +501,8 @@ class App(FastAPI):
     def reset(self) -> None:
         """Reset app to its initial state. (Useful for testing.)"""
         self.storage.clear()
+        self.storage._users.clear()  # pylint: disable=protected-access
+        self.storage._tabs.clear()  # pylint: disable=protected-access
         self._startup_handlers.clear()
         self._shutdown_handlers.clear()
         self._connect_handlers.clear()
@@ -504,7 +526,7 @@ class App(FastAPI):
 
         :param path: string to filter clients by (or ``None`` to get all clients, *added in version 3.9.0*)
         """
-        for client in Client.instances.values():
+        for client in list(Client.instances.values()):  # a snapshot, because clients may come and go while iterating
             if path is None or client.page.path == path:
                 yield client
 

@@ -2,6 +2,7 @@ import atexit
 import os
 import shutil
 import tempfile
+import time
 from collections.abc import Generator
 from pathlib import Path
 
@@ -46,6 +47,7 @@ def nicegui_chrome_options() -> Options:
     assert DOWNLOAD_DIR is not None, 'pytest_configure must run before this fixture'
     chrome_options = Options()
     chrome_options.add_argument('disable-dev-shm-usage')
+    chrome_options.add_argument('disable-renderer-backgrounding')  # hidden and prerendered pages starve on a busy Mac
     chrome_options.add_argument('disable-search-engine-choice-screen')
     chrome_options.add_argument('no-sandbox')
     chrome_options.add_argument('headless')
@@ -55,6 +57,7 @@ def nicegui_chrome_options() -> Options:
     else:
         chrome_options.add_argument('--use-gl=angle')
     chrome_options.add_argument('window-size=800,600')
+    chrome_options.add_argument('disable-features=MacAppCodeSignClone')  # avoid leaving Chrome copies on macOS
     chrome_options.add_experimental_option('prefs', {
         'download.default_directory': str(DOWNLOAD_DIR),
         'download.prompt_for_download': False,  # To auto download the file
@@ -69,15 +72,27 @@ def nicegui_chrome_options() -> Options:
 @pytest.fixture(scope='session')
 def nicegui_remove_all_screenshots() -> None:
     """Prune directories of finished concurrent runs and remove screenshots from previous runs."""
-    # The FileLock is intentionally not stored; the kernel fd keeps the flock until process exit.
-    assert FileLock(Screen.SCREENSHOT_DIR / '.lock').acquire(), 'should be able to lock own screenshot dir'
-    if Screen.SCREENSHOT_DIR.parent.exists():
-        for path in Screen.SCREENSHOT_DIR.parent.iterdir():
-            if path.is_dir() and path.name.isdigit() and (probe := FileLock(path / '.lock')).acquire():
-                probe.release()
-                shutil.rmtree(path, ignore_errors=True)
-    for path in Screen.SCREENSHOT_DIR.glob('*.png'):
-        path.unlink()
+    # Serialize claiming the own screenshot directory and pruning the others with a
+    # global startup lock in the parent directory. Without it, one worker can delete
+    # a directory another worker has created but not yet locked, breaking that
+    # worker before a single test runs (see issue #6609).
+    startup_lock = FileLock(Screen.SCREENSHOT_DIR.parent / '.lock')
+    deadline = time.monotonic() + 30
+    while not startup_lock.acquire():
+        assert time.monotonic() < deadline, f'should be able to lock {startup_lock.path} within 30 seconds'
+        time.sleep(0.01)
+    try:
+        # The FileLock is intentionally not stored; the kernel fd keeps the flock until process exit.
+        assert FileLock(Screen.SCREENSHOT_DIR / '.lock').acquire(), 'should be able to lock own screenshot dir'
+        if Screen.SCREENSHOT_DIR.name == str(os.getpid()):  # siblings of a custom directory are not ours to delete
+            for path in Screen.SCREENSHOT_DIR.parent.iterdir():
+                if path.is_dir() and path.name.isdigit() and (probe := FileLock(path / '.lock')).acquire():
+                    probe.release()
+                    shutil.rmtree(path, ignore_errors=True)
+        for path in Screen.SCREENSHOT_DIR.glob('*.png'):
+            path.unlink()
+    finally:
+        startup_lock.release()
 
 
 @pytest.fixture(scope='session')

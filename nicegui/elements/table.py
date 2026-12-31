@@ -114,7 +114,7 @@ class Table(FilterElement, component='table.js'):
         for column in self._props['columns']:
             field = column.get('field')
             name = column.get('name')
-            if not field or not name or f'body-cell-{name}' in self.slots:
+            if not field or not name or {'body', 'body-cell', f'body-cell-{name}'} & self.slots.keys():
                 continue
             for row in self._props['rows']:
                 value = row.get(field)
@@ -125,9 +125,9 @@ class Table(FilterElement, component='table.js'):
                         'NiceGUI is intervening by adding a slot template to display the list as comma-separated values.'
                     )
                     self.add_slot(f'body-cell-{name}', '''
-                        <td class="text-right" :props="props">
+                        <q-td :props="props">
                             {{ Array.isArray(props.value) ? props.value.join(', ') : props.value }}
-                        </td>
+                        </q-td>
                     ''')
                     break
 
@@ -179,8 +179,8 @@ class Table(FilterElement, component='table.js'):
         """Create a table from a Pandas DataFrame.
 
         Note:
-        If the DataFrame contains non-serializable columns of type ``datetime64[ns]``, ``timedelta64[ns]``, ``complex128`` or ``period[M]``,
-        they will be converted to strings.
+        If the DataFrame contains non-serializable columns of type ``datetime64[ns]``, ``timedelta64[ns]``, ``complex128``, ``period[M]`` or ``interval``,
+        they will be converted to strings, also if they are categorical like the result of ``pd.cut``.
         Column labels other than strings and numbers (e.g. timestamps from a pivot table) are converted to strings as well
         and become the field names of the columns.
         To use a different conversion, convert the DataFrame manually before passing it to this method.
@@ -238,8 +238,9 @@ class Table(FilterElement, component='table.js'):
         """Create a table from a Polars DataFrame.
 
         Note:
-        If the DataFrame contains non-serializable columns of type ``Binary``, ``Duration`` or ``Object``,
-        they will be converted to strings.
+        If the DataFrame contains values which cannot be serialized to JSON
+        (like ``Binary`` or ``Duration`` values, also nested inside lists, arrays and structs, or integers beyond 64 bits),
+        they will be converted to strings, while serializable values are kept as they are.
         To use a different conversion, convert the DataFrame manually before passing it to this method.
 
         *Added in version 2.7.0*
@@ -287,7 +288,7 @@ class Table(FilterElement, component='table.js'):
         :param df: Pandas DataFrame
         :param clear_selection: whether to clear the selection (default: True)
         :param columns: list of column objects (defaults to the columns of the dataframe)
-        :param column_defaults: optional default column properties
+        :param column_defaults: optional default column properties (fills in missing values of existing columns, see ``column_defaults``)
         """
         rows, columns_from_df = self._pandas_df_to_rows_and_columns(df)
         self._update_table(rows, columns_from_df, clear_selection, columns, column_defaults)
@@ -304,7 +305,7 @@ class Table(FilterElement, component='table.js'):
         :param df: Polars DataFrame
         :param clear_selection: whether to clear the selection (default: True)
         :param columns: list of column objects (defaults to the columns of the dataframe)
-        :param column_defaults: optional default column properties
+        :param column_defaults: optional default column properties (fills in missing values of existing columns, see ``column_defaults``)
         """
         rows, columns_from_df = self._polars_df_to_rows_and_columns(df)
         self._update_table(rows, columns_from_df, clear_selection, columns, column_defaults)
@@ -321,6 +322,8 @@ class Table(FilterElement, component='table.js'):
             self._column_defaults = column_defaults
         if columns or self._use_columns_from_df:
             self.columns[:] = self._normalize_columns(columns or columns_from_df)
+        elif column_defaults is not None:
+            self.columns[:] = self._normalize_columns(self.columns)
         if clear_selection:
             self.selected.clear()
 
@@ -361,7 +364,11 @@ class Table(FilterElement, component='table.js'):
 
     @property
     def column_defaults(self) -> dict | None:
-        """Default column properties."""
+        """Default column properties.
+
+        Defaults fill in missing values, but never replace existing ones, including those from previous defaults.
+        To apply different defaults, set this property and assign the original column definitions to ``columns`` again.
+        """
         return self._column_defaults
 
     @column_defaults.setter

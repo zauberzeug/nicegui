@@ -6,7 +6,7 @@ import pytest
 import socketio
 
 from nicegui import Client, app, run, ui
-from nicegui.testing import Screen, User
+from nicegui.testing import Screen, User, user_simulation
 
 
 async def test_ui_on_exception_from_async_connect_handler(user: User, caplog: pytest.LogCaptureFixture):
@@ -151,9 +151,36 @@ def test_startup_and_shutdown_handlers(screen: Screen):
 
     screen.allowed_js_errors.append('ERR_CONNECTION_REFUSED')  # the browser tries to reconnect to the stopped server
     app.shutdown()
-    # the first cpu_bound call spawns a worker process, which takes a while
-    screen.wait_for(lambda: 'shutdown' in events)
+    assert screen.server_thread is not None
+    screen.server_thread.join(timeout=30)  # the first cpu_bound call spawns a worker process, which takes a while
     assert events == ['startup', 'startup_async', 'shutdown_async', 'shutdown_cpu_bound', 'shutdown']
+
+
+async def test_failing_shutdown_handlers_do_not_skip_the_others(caplog: pytest.LogCaptureFixture):
+    events: list[str] = []
+
+    def fail():
+        raise RuntimeError('boom')
+
+    async def fail_async():
+        raise RuntimeError('async boom')
+
+    async def await_cancelled_task():
+        task = asyncio.create_task(asyncio.sleep(10))
+        task.cancel()
+        await task
+
+    async with user_simulation(lambda: None):
+        app.on_exception(lambda e: events.append(f'exception: {e}'))
+        app.on_shutdown(fail)
+        app.on_shutdown(fail_async)
+        app.on_shutdown(await_cancelled_task)
+        app.on_shutdown(lambda: events.append('shutdown'))
+
+    assert events == ['exception: boom', 'exception: async boom', 'shutdown']
+    assert [record.message for record in caplog.records] == \
+        ['boom', 'async boom', 'Shutdown handler await_cancelled_task was cancelled']
+    assert app.is_stopped
 
 
 def test_all_lifecycle_handlers_are_called(screen: Screen):

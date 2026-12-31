@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import contextvars
 import os
 import uuid
@@ -227,15 +228,15 @@ class Storage:
     def clear(self) -> None:
         """Clear all storage."""
         self._general.clear()
-        self._users.clear()
-        if not helpers.is_pytest():
-            context.client.storage.clear()
-        self._tabs.clear()
+        for storage in (*self._users.values(), *self._tabs.values()):
+            storage.clear()  # only remove the content, because connected clients still use these objects
+        for client in core.app.clients():
+            client.storage.clear()
         for filepath in self.path.glob('storage-*.json'):
             helpers.unlink_with_retry(filepath, missing_ok=True)
         for tmp_path in self.path.glob('storage-*.json.tmp'):
             helpers.unlink_with_retry(tmp_path, missing_ok=True)  # an in-flight backup releases it from a worker thread
-        if self.path.exists():
+        with contextlib.suppress(OSError):  # e.g. if it contains other files or is a mounted volume
             self.path.rmdir()
 
     async def on_shutdown(self) -> None:

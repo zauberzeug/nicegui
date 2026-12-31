@@ -1,3 +1,4 @@
+from itertools import count
 from typing import cast
 
 from ..context import context
@@ -17,7 +18,13 @@ class CarouselSlide(DisableableElement, default_classes='nicegui-carousel-slide'
         """
         super().__init__(tag='q-carousel-slide')
         self.carousel = cast(ValueElement, context.slot.parent)
-        name = name or f'slide_{len(self.carousel.default_slot.children)}'
+        names = [slide.props.get('name') for slide in self.carousel.default_slot.children]
+        # counting the slides is not enough, the name can still be in use if other slides have been removed
+        name = name or next(n for i in count(len(names)) if (n := f'slide_{i}') not in names)
         self._props['name'] = name
         if self.carousel.value is None:
             self.carousel.value = name
+
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        shown = self.carousel.props.get('model-value') == self._props['name']
+        return shown and self.enabled and super()._is_visible_for_filter(slot)

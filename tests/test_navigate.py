@@ -1,7 +1,7 @@
 import pytest
 
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 @pytest.mark.parametrize('new_tab', [False, True])
@@ -78,6 +78,42 @@ def test_navigate_to_mailto_url(screen: Screen, sub_pages: bool):
                                    'window.open = (url, target) => window.__open_calls.push([url, target]);')
     screen.click('Send mail')
     screen.wait_for_js('window.__open_calls', [['mailto:test@example.com', '_self']])
+
+
+@pytest.mark.parametrize('target, expected_path, expected_content', [
+    ('#section', '/items/a?tab=1#section', 'Item a tab 1'),
+    ('?tab=2', '/items/a?tab=2', 'Item a tab 2'),
+    ('b', '/items/b', 'Item b tab 0'),
+    ('./b?tab=2', '/items/b?tab=2', 'Item b tab 2'),
+    ('../settings', '/settings', 'Settings'),
+    ('../../settings', '/settings', 'Settings'),
+    ('..', '/', 'Main'),
+    ('../outside', '/outside', 'Outside'),
+])
+async def test_navigate_to_relative_url_in_sub_pages(
+    user: User, target: str, expected_path: str, expected_content: str,
+):
+    @ui.page('/outside')
+    def outside():
+        ui.label('Outside')
+
+    @ui.page('/')
+    @ui.page('/{_:path}')
+    def page():
+        ui.context.client.sub_pages_router.on_path_changed(lambda path: ui.notify(f'Navigated to {path}'))
+        ui.button('Go', on_click=lambda: ui.navigate.to(target))
+        ui.sub_pages({
+            '/': lambda: ui.label('Main'),
+            '/items/{item}': lambda item, tab='0': ui.label(f'Item {item} tab {tab}'),
+            '/settings': lambda: ui.label('Settings'),
+        })
+
+    await user.open('/items/a?tab=1')
+    await user.should_see('Item a tab 1')
+
+    user.find('Go').click()
+    await user.should_see(f'Navigated to {expected_path}')
+    await user.should_see(expected_content)
 
 
 def test_xss_via_history_push(screen: Screen):

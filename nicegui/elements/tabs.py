@@ -44,11 +44,16 @@ class TabPanel(DisableableElement, default_classes='nicegui-tab-panel'):
         super().__init__(tag='q-tab-panel')
         self._props['name'] = name.props['name'] if isinstance(name, Tab) else name
 
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        parent = self.parent_slot.parent if self.parent_slot else None
+        shown = isinstance(parent, TabPanels) and parent.props.get('model-value') == self._props['name']
+        return shown and self.enabled and super()._is_visible_for_filter(slot)
+
 
 class Tabs(ValueElement[str | Tab | TabPanel | None]):
 
     def __init__(self, *,
-                 value: Tab | TabPanel | None = None,
+                 value: Tab | TabPanel | str | None = None,
                  on_change: Handler[ValueChangeEventArguments[str | Tab | TabPanel | None]] | None = None,
                  ) -> None:
         """Tabs
@@ -88,11 +93,13 @@ class TabPanels(ValueElement[str | Tab | TabPanel | None]):
         If client-side performance is an issue, you can disable this feature.
 
         :param tabs: an optional ``ui.tabs`` element that controls this element
-        :param value: ``ui.tab``, ``ui.tab_panel``, or name of the tab panel to be initially visible
+        :param value: ``ui.tab``, ``ui.tab_panel``, or name of the tab panel to be initially visible (default: ``None``, meaning the value of ``tabs``)
         :param on_change: callback to be executed when the visible tab panel changes (*since version 3.6.0*: event ``value`` is the tab name)
         :param animated: whether the tab panels should be animated (default: ``True``)
         :param keep_alive: whether to use Vue's keep-alive component on the content (default: ``True``)
         """
+        if value is None and tabs is not None:
+            value = tabs.value  # otherwise the binding below would clear the value of the tabs
         super().__init__(tag='q-tab-panels', value=value, on_value_change=on_change)
         if tabs is not None:
             tabs.bind_value(self, 'value')

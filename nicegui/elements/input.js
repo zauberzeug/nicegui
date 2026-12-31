@@ -29,7 +29,7 @@ export default {
   },
   beforeUnmount() {
     const element = mounted_app.elements[parseHtmlId(this.$props.id)];
-    if (element) element.props.value = this.inputValue;
+    if (element?.client_value !== undefined) element.props.value = element.client_value;
   },
   watch: {
     value(newValue) {

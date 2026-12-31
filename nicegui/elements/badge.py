@@ -26,4 +26,4 @@ class Badge(TextElement, BackgroundColorElement, TextColorElement):
         self._props['outline'] = outline
 
     def _render_markdown(self) -> str:
-        return self._text or ''
+        return self._text_to_markdown()

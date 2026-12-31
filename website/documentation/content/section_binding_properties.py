@@ -14,6 +14,9 @@ doc.title('*Binding* Properties')
     To define a one-way binding use the `_from` and `_to` variants of these methods.
     Just pass a property of the model as parameter to these methods to create the binding.
     The values will be updated immediately and whenever one of them changes.
+
+    If you need to add, remove or replace elements, have a look at
+    [refreshable UI](/documentation/refreshable#refreshable_ui_or_binding_) instead.
 ''')
 def bindings_demo():
     class Demo:

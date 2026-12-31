@@ -1,5 +1,7 @@
+import pytest
+
 from nicegui import ui
-from nicegui.testing import Screen
+from nicegui.testing import Screen, User
 
 
 def test_with_strings(screen: Screen):
@@ -48,13 +50,13 @@ def test_with_tab_objects(screen: Screen):
 
     screen.click('One')
     screen.should_contain('First tab')
-    assert tab_events == ['Two', 'One']
-    assert tab_panel_events == ['One']
+    screen.wait_for(lambda: tab_events == ['Two', 'One'])
+    screen.wait_for(lambda: tab_panel_events == ['One'])
 
     screen.click('Switch to Two')
     screen.should_contain('Second tab')
-    assert tab_events == ['Two', 'One', 'Two']
-    assert tab_panel_events == ['One', 'Two']
+    screen.wait_for(lambda: tab_events == ['Two', 'One', 'Two'])
+    screen.wait_for(lambda: tab_panel_events == ['One', 'Two'])
 
 
 def test_updating_offscreen_elements_with_update_method(screen: Screen):
@@ -73,3 +75,23 @@ def test_updating_offscreen_elements_with_update_method(screen: Screen):
 
     screen.open('/')
     screen.click('Update')
+
+
+@pytest.mark.parametrize('value, expected', [(None, 'B'), ('A', 'A')])
+async def test_tab_panels_take_the_value_of_the_tabs(user: User, value: str | None, expected: str):
+    data = {'tab': 'B'}
+
+    @ui.page('/')
+    def page():
+        with ui.tabs().bind_value(data, 'tab') as tabs:
+            ui.tab('A')
+            ui.tab('B')
+        with ui.tab_panels(tabs, value=value):
+            with ui.tab_panel('A'):
+                ui.label('Panel A')
+            with ui.tab_panel('B'):
+                ui.label('Panel B')
+
+    await user.open('/')
+    await user.should_see(f'Panel {expected}')
+    assert data == {'tab': expected}

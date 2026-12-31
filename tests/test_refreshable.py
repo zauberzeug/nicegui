@@ -1,9 +1,10 @@
 import asyncio
 import functools
+from dataclasses import dataclass
 
 import pytest
 
-from nicegui import ui
+from nicegui import ElementFilter, Event, background_tasks, ui
 from nicegui.testing import Screen, User
 
 
@@ -139,6 +140,78 @@ def test_refreshable_method_back_to_back_refresh(screen: Screen) -> None:
     screen.should_contain('B2')
 
 
+async def test_refreshable_methods_keep_their_instance(user: User):
+    @dataclass
+    class Card:
+        name: str
+
+        @ui.refreshable_method
+        def show(self, text: str) -> None:
+            ui.label(f'{self.name}: {text}')
+
+    @ui.page('/')
+    def page():
+        for i, show in enumerate([Card('A').show, Card('B').show, Card('B').show]):
+            show('old')
+            ui.button(f'Refresh {i}', on_click=lambda show=show: show.refresh('new'))
+
+    def labels() -> list[str]:
+        with user:
+            return [label.text for label in ElementFilter(kind=ui.label)]
+
+    await user.open('/')
+    assert labels() == ['A: old', 'B: old', 'B: old']
+
+    user.find('Refresh 1').click()
+    await user.should_see('B: new')
+    assert labels() == ['A: old', 'B: new', 'B: old'], 'an equal instance should not be refreshed'
+
+
+def test_comparing_refreshable_methods():
+    @dataclass  # instances are equal but not hashable
+    class Card:
+        name: str
+
+        @ui.refreshable_method
+        def show(self) -> None:
+            pass
+
+        @ui.refreshable_method
+        def edit(self) -> None:
+            pass
+
+    a, b = Card('A'), Card('A')
+    assert a.show == a.show
+    assert len({a.show, a.show, a.edit, b.show, Card.show}) == 4
+
+    event = Event[[]]()
+    event.subscribe(a.show)
+    event.subscribe(b.show)
+    event.unsubscribe(a.show)
+    assert [callback.func for callback in event.callbacks] == [b.show]
+
+
+async def test_refresh_recursive_function(user: User):
+    calls: list[int] = []
+
+    @ui.refreshable
+    def countdown(number: int) -> None:
+        calls.append(number)
+        ui.label(f'Number {number}')
+        if number > 0:
+            countdown(number - 1)
+
+    @ui.page('/')
+    def page():
+        countdown(2)
+
+    await user.open('/')
+    calls.clear()
+    with user:
+        await countdown.refresh()
+    assert calls == [2, 1, 0], 'nested targets are deleted by the refresh and should not run again'
+
+
 def test_refresh_with_arguments(screen: Screen):
     count = 0
 
@@ -253,6 +326,52 @@ def test_refreshable_with_state(screen: Screen):
     screen.wait(0.5)
     screen.should_contain('A: 1')
     screen.should_contain('B: 1')
+
+
+async def test_state_after_nested_refreshable(user: User):
+    @ui.refreshable
+    def inner():
+        count, set_count = ui.state(0)
+        ui.button(f'Inner: {count}', on_click=lambda: set_count(count + 1))
+
+    @ui.refreshable
+    def outer():
+        inner()
+        count, set_count = ui.state(0)
+        ui.button(f'Outer: {count}', on_click=lambda: set_count(count + 1))
+
+    @ui.page('/')
+    def page():
+        outer()
+        with pytest.raises(RuntimeError, match='can only be used inside'):
+            ui.state(0)
+
+    await user.open('/')
+    user.find('Outer: 0').click()
+    await user.should_see('Outer: 1')
+
+    user.find('Inner: 0').click()
+    await user.should_see('Inner: 1')
+    await user.should_see('Outer: 1')
+
+
+async def test_state_in_concurrent_async_refreshables(user: User):
+    def counter(title: str):
+        @ui.refreshable
+        async def content():
+            await asyncio.sleep(0)
+            count, set_count = ui.state(0)
+            ui.button(f'{title}: {count}', on_click=lambda: set_count(count + 1))
+        return content()
+
+    @ui.page('/')
+    async def page():
+        await asyncio.gather(counter('A'), counter('B'))
+
+    await user.open('/')
+    user.find('A: 0').click()
+    await user.should_see('A: 1')
+    await user.should_see('B: 0')
 
 
 def test_refreshable_with_return_value(screen: Screen):
@@ -372,3 +491,52 @@ async def test_refresh_partial(user: User) -> None:
     numbers.append(2)
     part.refresh()
     await user.should_see('numbers: [1, 2]')
+
+
+async def test_async_refreshable_with_two_state_setters(user: User):
+    # https://github.com/zauberzeug/nicegui/issues/6627
+    @ui.refreshable
+    async def content():
+        await asyncio.sleep(0)
+        count, set_count = ui.state(0)
+        color, set_color = ui.state('blue')
+        ui.label(f'{count} {color}')
+        ui.button('Go', on_click=lambda: (set_count(1), set_color('red')))
+
+    @ui.page('/')
+    async def page():
+        await content()
+
+    await user.open('/')
+    await user.should_see('0 blue')
+
+    user.find('Go').click()
+    await user.should_see('1 red')
+    await user.should_not_see('0 blue')
+    await asyncio.sleep(0.1)
+    assert len(user.find('1 red').elements) == 1
+
+
+async def test_refresh_during_initial_await(user: User):
+    # https://github.com/zauberzeug/nicegui/issues/6627
+    release = asyncio.Event()
+
+    @ui.refreshable
+    async def content():
+        await release.wait()
+        ui.label('content')
+
+    @ui.page('/')
+    async def page():
+        async def refresh_and_release():
+            await asyncio.sleep(0.1)  # the initial run is still waiting at this point
+            content.refresh()
+            release.set()
+
+        background_tasks.create(refresh_and_release())
+        await content()
+
+    await user.open('/')
+    await user.should_see('content')
+    await asyncio.sleep(0.1)
+    assert len(user.find('content').elements) == 1

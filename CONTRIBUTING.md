@@ -253,6 +253,9 @@ Run these from the project root:
 
    Tests require python-selenium with ChromeDriver — see [tests/README.md](tests/README.md) for setup.
 
+   CI runs the tests in parallel with `uv run pytest -n 4`.
+   Use the same command to reproduce a test that only fails in CI, or to get through the whole suite faster.
+
 3. **Add documentation** for new features and behavior changes:
 
    - **Element demos** live in `website/documentation/content/<element>_documentation.py`.

@@ -122,7 +122,7 @@ def test_deleting_object_right_after_creation(screen: Screen):
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("warmup")?.type', 'Mesh')
     screen.click('Create and delete')
     screen.wait_for_js(f'scene_{scene.id}.getObjectByName("group")?.type', 'Group')
-    assert screen.selenium.execute_script(f'return scene_{scene.id}.getObjectByName("box")?.type ?? null') is None
+    screen.wait_for_js(f'scene_{scene.id}.getObjectByName("box")?.type', None)
 
 
 def test_moving_right_after_detaching(screen: Screen):
@@ -167,7 +167,9 @@ def test_replace_scene(screen: Screen):
     screen.open('/')
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'sphere')
 
+    old_scene = scene
     screen.click('Replace scene')
+    screen.wait_for(lambda: scene is not old_scene)
     screen.wait_for_js(f'scene_{scene.id}.children[4].name', 'box')
 
 
@@ -313,7 +315,7 @@ def test_no_cyclic_references(screen: Screen):
 
     screen.open('/')
     screen.click('Clear')
-    assert len(objects) == 0
+    screen.wait_for(lambda: len(objects) == 0)
 
 
 @pytest.mark.parametrize('control_type,constructor', [('map', 'MapControls'), ('trackball', 'TrackballControls')])
@@ -426,6 +428,27 @@ def test_configuring_controls_after_initialization(screen: Screen):
     assert screen.selenium.execute_script(f'return {enable_rotate}') is False, 'configuration survives initialization'
 
 
+def test_drag_constraints(screen: Screen):
+    scene: ui.scene
+    positions: list[tuple[float, float, float]] = []
+
+    @ui.page('/')
+    def page():
+        nonlocal scene
+        with ui.scene(drag_constraints='x = 1, z = Math.max(z, x)',
+                      on_drag_end=lambda e: positions.append((e.x, e.y, e.z))) as scene:
+            scene.sphere().with_name('sphere').draggable()
+
+    screen.open('/')
+    screen.wait_for_js(f'getElement({scene.id}).draggable_objects.length', 1)
+    canvas = screen.find_by_tag('canvas')
+    ActionChains(screen.selenium).click_and_hold(canvas).move_by_offset(20, 50).release().perform()
+    screen.wait_for(lambda: len(positions) == 1)
+    x, y, z = positions[0]
+    assert y < 0, 'an unconstrained coordinate follows the mouse'
+    assert (x, z) == (1, 1), 'each constraint sees the result of the previous one'
+
+
 async def test_dragend_after_object_deleted(user: User):
     events: list[str] = []
     scene: ui.scene
@@ -502,6 +525,27 @@ async def test_object_constructed_after_await_lands_in_own_scene(create_user: Ca
 
     await asyncio.gather(create_user().open('/first'), create_user().open('/second'))
     assert results == [True]
+
+
+async def test_object_in_group_lands_in_group(user: User):
+    @ui.page('/')
+    def page():
+        with ui.scene() as scene:
+            group = scene.group()
+        with ui.scene():
+            pass
+
+        def add(source: str) -> None:
+            with group:
+                box = ui.scene.box()
+            ui.label(f'{source}: {"in group" if box.scene is scene and box.parent is group else "elsewhere"}')
+        add('page')
+        ui.button('Add', on_click=lambda: add('handler'))
+
+    await user.open('/')
+    await user.should_see('page: in group')
+    user.find('Add').click()
+    await user.should_see('handler: in group')
 
 
 def test_context_loss_recovery_restores_objects(screen: Screen):

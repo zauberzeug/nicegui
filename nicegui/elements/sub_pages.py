@@ -153,7 +153,7 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
         while segments:
             path = '/'.join(segments) or '/'
             for route, builder in self._routes.items():
-                parameters = self._match_path(route, path)
+                parameters = self._match_path(route.rstrip('/') or route, path)  # the path has no trailing slash
                 if parameters is not None:
                     return RouteMatch(
                         path=path,
@@ -208,10 +208,13 @@ class SubPages(Element, component='sub_pages.js', default_classes='nicegui-sub-p
             self._scroll_to_top(behavior=behavior)
 
     def _scroll_to_fragment(self, fragment: str, *, behavior: str) -> None:
+        names = [fragment, unquote(fragment)]  # like the browser, also try the decoded fragment
         self.client.run_javascript(f'''
             requestAnimationFrame(() => {{
-                const frag = {json.dumps(fragment)};
-                const el = document.getElementById(frag) || document.querySelector("a[name=" + JSON.stringify(frag) + "]");
+                const names = {json.dumps(names)};
+                const el = names
+                    .map((name) => document.getElementById(name) || document.querySelector("a[name=" + JSON.stringify(name) + "]"))
+                    .find(Boolean);
                 el?.scrollIntoView({{ behavior: "{behavior}" }});
             }});
         ''')

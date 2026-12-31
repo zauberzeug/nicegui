@@ -62,6 +62,13 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+
+  verify-pypi:  # a separate job, so that the installed dependencies cannot request the PyPI publishing token
+    needs: [extract-version, pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
       - name: Verify PyPI package
         env:
           VERSION: ${{ needs.extract-version.outputs.version }}
@@ -74,7 +81,7 @@ jobs:
           exit 1
 
   release:
-    needs: [extract-version, pypi]
+    needs: [extract-version, verify-pypi]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -87,7 +94,7 @@ jobs:
         run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "v$VERSION" $([[ "$VERSION" == *rc* ]] && echo --prerelease)
 
   docker:
-    needs: [extract-version, pypi]
+    needs: [extract-version, verify-pypi]
     permissions:
       contents: read
     uses: $/.github/workflows/_docker.yml

@@ -5,7 +5,9 @@ import time
 import weakref
 from collections.abc import Callable
 
+import pytest
 from fastapi import Response
+from selenium.webdriver.common.action_chains import ActionChains
 
 from nicegui import app, ui
 from nicegui.testing import Screen, User
@@ -111,6 +113,39 @@ def test_leaflet_initializes_when_created_hidden(screen: Screen):
     screen.wait_for(lambda: bool(screen.find_all_by_class('leaflet-marker-icon')))
 
 
+@pytest.mark.parametrize('active_mode', [None, 'edit', 'draw'])
+def test_draw_after_clearing_layers(screen: Screen, active_mode: str | None):
+    @ui.page('/')
+    def page():
+        m = ui.leaflet(draw_control=True).classes('h-96')  # high enough to show the whole toolbar
+        ui.button('Clear map', on_click=m.clear_layers)
+
+    def draw(shape: str, *points: tuple[int, int]) -> None:
+        screen.find_by_class(f'leaflet-draw-draw-{shape}').click()
+        for x, y in points:
+            ActionChains(screen.selenium) \
+                .move_to_element_with_offset(screen.find_by_class('nicegui-leaflet'), x, y).click().perform()
+
+    marker_count = 'document.querySelectorAll(".leaflet-marker-icon").length'
+    polygon_count = 'document.querySelectorAll("path.leaflet-interactive").length'
+
+    screen.open('/')
+    draw('marker', (0, 0))
+    screen.wait_for_js(marker_count, 1)
+    if active_mode == 'edit':
+        screen.find_by_class('leaflet-draw-edit-edit').click()
+    elif active_mode == 'draw':
+        draw('polygon', (50, 50), (100, 50))
+
+    screen.click('Clear map')
+    screen.wait_for_js(marker_count, 0)
+    assert screen.find_by_class('leaflet-draw-edit-edit').get_attribute('title') == 'No layers to edit'
+
+    draw('polygon', (50, 50), (100, 50), (100, 100), (50, 50))
+    screen.wait_for_js(polygon_count, 1)
+    screen.wait_for_js(marker_count, 0)  # the corner markers disappear when the polygon is finished
+
+
 async def test_leaflet_is_collected_after_client_deletion(user: User):
     held = []  # stands in for a timer or handler holding the map
     objects: weakref.WeakSet = weakref.WeakSet()
@@ -150,3 +185,22 @@ async def test_layer_constructed_after_await_lands_in_own_map(create_user: Calla
 
     await asyncio.gather(create_user().open('/first'), create_user().open('/second'))
     assert results == [True]
+
+
+def test_marker_draggable_after_init(screen: Screen):
+    @ui.page('/')
+    def page():
+        m = ui.leaflet(center=(51.5, -0.09))
+        m.marker(latlng=m.center).draggable()
+        marker = m.marker(latlng=m.center)
+        ui.button('Enable', on_click=lambda: marker.draggable())
+        ui.button('Disable', on_click=lambda: marker.draggable(False))
+
+    screen.open('/')
+    screen.wait_for_js('document.querySelectorAll(".leaflet-marker-icon").length', 2)
+    draggable_count = 'document.querySelectorAll(".leaflet-marker-draggable").length'
+    screen.wait_for_js(draggable_count, 1)
+    screen.click('Enable')
+    screen.wait_for_js(draggable_count, 2)
+    screen.click('Disable')
+    screen.wait_for_js(draggable_count, 1)

@@ -90,7 +90,8 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
         Editor signals report the focus, visible line range and geometry,
         and ``reveal_line`` scrolls a given line into view.
 
-        :param value: initial value of the editor (default: "")
+        :param value: initial value of the editor (default: "");
+            like any value assigned later, its line breaks are normalized to LF, so ``value`` can differ from the assigned string
         :param on_change: callback to be executed when the value changes (default: ``None``)
         :param keymap: mapping of CodeMirror key strings (e.g. "Mod-s", "F5") to handlers, optionally wrapped with ``KeyBinding`` (default: ``None``, *added in version 3.14.0*)
         :param on_selection_change: callback when the selection changes (throttled to 50 ms) (*added in version 4.1.0*)
@@ -110,7 +111,7 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
         :param line_tooltips: initial mapping of 1-indexed line numbers to tooltip content (default: ``None``, *added in version 3.13.0*)
         :param line_tooltip_html: render tooltip content as sanitized HTML rather than plain text (default: ``False``, *added in version 3.13.0*)
         """
-        super().__init__(value=value, on_value_change=self._update_codepoints, keymap=keymap,
+        super().__init__(value=_normalize_line_breaks(value), on_value_change=self._update_codepoints, keymap=keymap,
                          decorations=decorations, decoration_html=decoration_html,
                          line_anchors=line_anchors, on_anchor_change=on_anchor_change,
                          on_selection_change=on_selection_change, on_focus_change=on_focus_change,
@@ -211,6 +212,9 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
     def line_tooltips(self, value: dict[int, str]) -> None:
         self._props['line-tooltips'] = value
 
+    def _to_valid_value(self, value: str) -> str:
+        return _normalize_line_breaks(value)
+
     def _event_args_to_value(self, e: GenericEventArguments) -> str:
         """The event contains a change set which is applied to the current value."""
         return self._apply_change_set(e.args['sections'], e.args['inserted'])
@@ -254,6 +258,11 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
 
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), self._props.get(self.VALUE_PROP)]
+
+
+def _normalize_line_breaks(value: str) -> str:
+    """Use the line breaks of the CodeMirror document, which counts each of them as one character in its change sets."""
+    return value.replace('\r\n', '\n').replace('\r', '\n') if value else value
 
 
 def _resolve_language(language: SUPPORTED_LANGUAGES | None) -> SUPPORTED_LANGUAGES | None:

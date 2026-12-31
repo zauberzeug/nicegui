@@ -84,6 +84,7 @@ class Object3D:
         return self
 
     def __enter__(self) -> Self:
+        Object3D._current_scene.set(weakref.ref(self.scene))
         self.scene.stack.append(self)
         return self
 

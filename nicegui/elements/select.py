@@ -2,6 +2,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import suppress
 from typing import Any, Literal, Self
 
+from .. import json
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .choice_element import ChoiceElement
@@ -108,8 +109,9 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
                 value = []
             else:
                 args = [
-                    self._values[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
+                    self._id_to_value[arg['value']] if isinstance(arg, dict) else self._handle_new_value(arg)
                     for arg in e.args
+                    if not isinstance(arg, dict) or arg['value'] in self._id_to_value  # skip options that are gone
                 ]
                 if self._props.get('new-value-mode') == 'add-unique':
                     args = [arg for i, arg in enumerate(args) if arg not in args[:i]]  # eliminate duplicates (#4896)
@@ -120,7 +122,7 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             new_value = self._handle_new_value(e.args)
             value = new_value if new_value in self._values else None
         else:
-            value = self._values[e.args['value']]
+            value = self._id_to_value.get(e.args['value'], self.value)  # an option that is gone changes nothing
         return value
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
@@ -132,14 +134,17 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             raise
         if self.is_deleted:
             return  # a change handler has deleted the element
-        if any(isinstance(arg, str) for arg in (e.args if isinstance(e.args, list) else [e.args])):
-            self._forget_client_value()  # the client shows the typed text and the old options
-            self.update()
-        else:
-            # what the client shows, with labels that may be outdated; it shows an empty list after clearing
-            self._client_value = [] if self.multiple and e.args is None else e.args
-            if self._props[self.VALUE_PROP] != self._client_value:
-                self.update()  # a change handler replaced the value the client sent, or its options were outdated
+        shown_value = [] if self.multiple and e.args is None else e.args  # the client shows an empty list after clearing
+        if json.loads(json.dumps(self._props[self.VALUE_PROP])) != shown_value:  # the client shows enums as strings
+            if self._props.get('new-value-mode') in {'add', 'toggle'}:
+                self._forget_client_value()  # the client still shows the typed text, which must not be handled twice
+                self.update()
+            else:
+                self._answer()  # the client shows typed text, outdated labels or a value replaced by a handler
+
+    def _to_valid_value(self, value: Any) -> Any:
+        value = super()._to_valid_value(value)
+        return [] if self.multiple and value is None else value  # like in the constructor
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:
@@ -147,12 +152,12 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
             for item in value or []:
                 with suppress(ValueError):
                     index = self._values.index(item)
-                    result.append({'value': index, 'label': self._labels[index]})
+                    result.append({'value': self._option_ids[index], 'label': self._labels[index]})
             return result
         else:
             try:
                 index = self._values.index(value)
-                return {'value': index, 'label': self._labels[index]}
+                return {'value': self._option_ids[index], 'label': self._labels[index]}
             except ValueError:
                 return None
 

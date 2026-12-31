@@ -59,21 +59,31 @@ def test_dialog_scroll_behavior(screen: Screen):
     @ui.page('/')
     def page():
         ui.add_css('html { scroll-behavior: smooth }')
-        ui.link('Go to bottom', '#bottom')
-        ui.link_target('bottom').classes('mt-[2000px]')
-        ui.button('dialog', on_click=lambda: ui.dialog(value=True))
+        closed_dialog = ui.dialog()
+        with ui.dialog() as outer, ui.card():
+            ui.button('open inner', on_click=lambda: ui.dialog(value=True))
+            ui.button('delete closed', on_click=closed_dialog.delete)
+        ui.button('dialog', on_click=outer.open)
+
+    def scroll_behavior() -> str:
+        return screen.selenium.execute_script('return getComputedStyle(document.documentElement).scrollBehavior')
 
     screen.open('/')
-    screen.click('Go to bottom')
-    screen.wait(1)
-    position = screen.selenium.execute_script('return window.scrollY')
-    assert position > 1000
-
     screen.click('dialog')
     screen.wait(0.5)
-    screen.type(Keys.ESCAPE)
+    screen.click('delete closed')
     screen.wait(0.2)
-    assert screen.selenium.execute_script('return window.scrollY') == position
+    assert scroll_behavior() == 'auto', 'smooth scrolling is disabled while a dialog is open (#5031)'
+
+    screen.click('open inner')
+    screen.wait(0.5)
+    screen.type(Keys.ESCAPE)
+    screen.wait(0.5)
+    assert scroll_behavior() == 'auto', 'smooth scrolling stays disabled after closing the inner dialog'
+
+    screen.type(Keys.ESCAPE)
+    screen.wait(0.5)
+    assert scroll_behavior() == 'smooth', 'smooth scrolling is restored after closing the last dialog'
 
 
 def test_dialog_in_menu(screen: Screen):
@@ -148,7 +158,7 @@ async def test_submit_and_delete_dialog_in_same_handler(user: User):
 
 
 @pytest.mark.parametrize('element_factory,selector,text', [
-    (lambda: ui.input('Input'), '//*[@aria-label="Input"]', 'input'),
+    (lambda: ui.input('Input', validation={'Too long': lambda x: len(x) < 5}), '//*[@aria-label="Input"]', 'input'),
     (lambda: ui.textarea('Textarea'), '//*[@aria-label="Textarea"]', 'textarea'),
     (lambda: ui.color_input('Color'), '//*[@aria-label="Color"]', '#ff0000'),
     (lambda: ui.date_input('Date'), '//*[@aria-label="Date"]', '2025-12-31'),
@@ -183,6 +193,26 @@ def test_reopening_dialog_with_various_inputs(element_factory: Callable, selecto
         return element.get_attribute('value') or element.text == text
 
 
+def test_setting_value_while_closing_dialog(screen: Screen):
+    @ui.page('/')
+    def page():
+        with ui.dialog(value=True) as dialog, ui.card():
+            text = ui.input('Input')
+            ui.button('Submit', on_click=lambda: (dialog.close(), text.set_value('empty')))
+        ui.label().bind_text_from(dialog, 'value', lambda x: 'Dialog open' if x else 'Dialog closed')
+        ui.button('Edit', on_click=dialog.open)
+
+    screen.open('/')
+    screen.selenium.find_element(By.XPATH, '//*[@aria-label="Input"]').send_keys('draft')
+    screen.click('Submit')
+    screen.should_contain('Dialog closed')
+
+    screen.click('Edit')
+    screen.should_contain('Dialog open')
+    screen.wait_for(
+        lambda: screen.selenium.find_element(By.XPATH, '//*[@aria-label="Input"]').get_attribute('value') == 'empty')
+
+
 async def test_dialog_awaited_twice(user: User):
     """Every task awaiting the same dialog must receive the submitted result, e.g. after a double-click."""
     results = []
@@ -199,12 +229,14 @@ async def test_dialog_awaited_twice(user: User):
         ui.button('Open', on_click=show)
 
     await user.open('/')
+    await user.should_not_see(kind=ui.button, content='Yes')
     user.find('Open').click()
     user.find('Open').click()
     await asyncio.sleep(0.1)  # let both handlers start awaiting the dialog
     user.find('Yes').click()
     await asyncio.sleep(0.1)  # let both handlers resume
     assert results == ['Yes', 'Yes']
+    await user.should_not_see(kind=ui.button, content='Yes')
 
     user.find('Open').click()
     await asyncio.sleep(0.1)

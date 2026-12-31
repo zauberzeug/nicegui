@@ -58,3 +58,6 @@ class Footer(ValueElement[bool], default_classes='nicegui-footer'):
         """Hide the footer"""
         self.value = False
         return self
+
+    def _is_visible_for_filter(self, slot: str | None = None) -> bool:
+        return self.value and super()._is_visible_for_filter(slot)

@@ -4,6 +4,8 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+import tinycss2  # type: ignore[import-untyped]
+
 from .observables import ObservableDict
 
 if TYPE_CHECKING:
@@ -11,18 +13,22 @@ if TYPE_CHECKING:
 
 T = TypeVar('T', bound='Element')
 
-DECLARATION_PATTERN = re.compile(r'''
+SINGLE_QUOTED_STRING = r"""'[^'\\]*(?:\\.[^'\\]*)*'"""  # may contain escaped characters like "\'"
+DOUBLE_QUOTED_STRING = r'''"[^"\\]*(?:\\.[^"\\]*)*"'''  # may contain escaped characters like '\"'
+DECLARATION_PATTERN = re.compile(rf'''
 # A declaration is a run of the following parts, so it ends at the first semicolon outside of quotes and parentheses
 (?:
     [^;'"(]                 # an ordinary character
-    | '[^']*'               # a string in single quotes
-    | "[^"]*"               # a string in double quotes
+    | {SINGLE_QUOTED_STRING}  # a string in single quotes
+    | {DOUBLE_QUOTED_STRING}  # a string in double quotes
     | \(                    # a parenthesized group like "url(data:image/png;base64,...)"
-        (?:[^)'"] | '[^']*' | "[^"]*")*     # which may contain quoted strings with ")"
+        (?:                 # which may contain quoted strings with ")"
+            [^)'"] | {SINGLE_QUOTED_STRING} | {DOUBLE_QUOTED_STRING}
+        )*
       \)
     | ['"(]                 # an unmatched quote or parenthesis, taken as an ordinary character
 )+
-''', re.VERBOSE)
+''', re.VERBOSE | re.DOTALL)
 
 
 class Style(ObservableDict[str, str], Generic[T]):
@@ -96,8 +102,11 @@ class Style(ObservableDict[str, str], Generic[T]):
     @staticmethod
     def parse(text: str | None) -> dict[str, str]:
         """Parse a string of styles into a dictionary."""
+        text = text or ''
+        if '/*' in text:
+            text = tinycss2.serialize(tinycss2.parse_component_value_list(text, skip_comments=True))
         result = {}
-        for word in DECLARATION_PATTERN.findall(text or ''):
+        for word in DECLARATION_PATTERN.findall(text):
             word = word.strip()  # noqa: PLW2901
             if word:
                 key, value = word.split(':', 1)

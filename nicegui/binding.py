@@ -91,34 +91,43 @@ def _refresh_step() -> None:
         log.warning(f'binding propagation for {len(active_links)} active links took {elapsed:.3f} s')
 
 
-def _propagate(source_obj: Any, source_name: tuple[str, ...]) -> None:
+def _propagate(source_obj: Any, source_name: tuple[str, ...], *, only: Binding | None = None) -> None:
     if (id(source_obj), source_name) not in bindings:
         return  # most properties are not bound, so skip setting up the propagation
     token = propagation_visited.set(set())
     try:
-        _propagate_recursively(source_obj, source_name)
+        _propagate_recursively(source_obj, source_name, only=only)
     finally:
         propagation_visited.reset(token)
 
 
-def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...]) -> None:
+def _propagate_recursively(source_obj: Any, source_name: tuple[str, ...], *,
+                           only: Binding | None = None) -> None:
     visited = propagation_visited.get()
     assert visited is not None, 'propagation_visited is not set'
 
-    source_obj_id = id(source_obj)
-    visited.add((source_obj_id, source_name))
+    binding_key = (id(source_obj), source_name)
+    visited.add(binding_key)
 
     if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
         return
 
-    for _, target_obj, target_name, transform in bindings.get((source_obj_id, source_name), []):
+    # iterate over a copy, because a change handler might remove bindings, e.g. by deleting elements;
+    # `only` restricts this first step to a single binding, the recursion below follows all bindings again
+    targets = [only] if only is not None else list(bindings.get(binding_key, []))
+    for _, target_obj, target_name, transform in targets:
         if (id(target_obj), target_name) in visited:
             continue
+        if binding_key not in _binding_keys_by_object.get(id(target_obj), ()):
+            continue  # the binding has been removed in the meantime
 
         target_value = transform(source_value) if transform else source_value
         if (current := _get_attribute(target_obj, target_name)) is _MISSING or _values_differ(current, target_value):
             _set_attribute(target_obj, target_name, target_value)
             _propagate_recursively(target_obj, target_name)
+            # a change handler might have changed the source value
+            if (source_value := _get_attribute(source_obj, source_name)) is _MISSING:
+                return
 
 
 def _check_attribute_exists(obj: Any, name: tuple[str, ...], *, role: Literal['self', 'other']) -> None:
@@ -154,13 +163,14 @@ def _bind_one_way(source_obj: Any, source_name: tuple[str, ...], target_obj: Any
                   transform: Callable[[Any], Any] | None) -> None:
     """Register a one-way binding and run its initial propagation."""
     binding_key = (id(source_obj), source_name)
-    bindings[binding_key].append((source_obj, target_obj, target_name, transform))
+    binding: Binding = (source_obj, target_obj, target_name, transform)
+    bindings[binding_key].append(binding)
     _binding_keys_by_object[id(source_obj)].add(binding_key)
     _binding_keys_by_object[id(target_obj)].add(binding_key)
     if not _is_bindable_property(source_obj, source_name):
         active_links.append((source_obj, source_name, target_obj, target_name, transform))
         _active_links_added.set()
-    _propagate(source_obj, source_name)
+    _propagate(source_obj, source_name, only=binding)  # leave other targets alone, they might have changed since
 
 
 def bind_to(self_obj: Any, self_name: str | tuple[str, ...], other_obj: Any, other_name: str | tuple[str, ...],
@@ -298,11 +308,11 @@ class BindableProperty:
 
 
 def _is_bindable_property(obj: Any, name: tuple[str, ...]) -> bool:
-    """Check whether the attribute is a ``BindableProperty`` whose value is stored on the object."""
+    """Check whether the attribute is a ``BindableProperty`` that has a value."""
     if len(name) != 1:
         return False
     attribute = next((vars(cls)[name[0]] for cls in type(obj).__mro__ if name[0] in vars(cls)), None)
-    return isinstance(attribute, BindableProperty) and attribute._attribute_name in getattr(obj, '__dict__', {})  # pylint: disable=protected-access
+    return isinstance(attribute, BindableProperty) and hasattr(obj, attribute._attribute_name)  # pylint: disable=protected-access
 
 
 def _discard_binding_key_from_object_index(obj_id: int, binding_key: BindingKey) -> None:
@@ -391,13 +401,17 @@ def bindable_dataclass(cls: type[T] | None = None, /, *,
             raise ValueError(f'`{unsupported_option}=True` is not supported with bindable_dataclass')
 
     dataclass: type[T] = dataclasses.dataclass(**kwargs)(cls)
-    field_names = {field.name for field in dataclasses.fields(cast('type[DataclassInstance]', dataclass))}
+    fields = {field.name: field for field in dataclasses.fields(cast('type[DataclassInstance]', dataclass))}
     if bindable_fields is None:
-        bindable_fields = field_names
+        bindable_fields = fields
     for field_name in bindable_fields:
-        if field_name not in field_names:
+        if field_name not in fields:
             raise ValueError(f'"{field_name}" is not a dataclass field')
         bindable_property = BindableProperty()
         bindable_property.__set_name__(dataclass, field_name)
         setattr(dataclass, field_name, bindable_property)
+        field = fields[field_name]
+        if not field.init and field.default is not dataclasses.MISSING:
+            # "__init__" leaves such a field to the class attribute, which the property has just replaced
+            setattr(dataclass, bindable_property._attribute_name, field.default)  # pylint: disable=protected-access
     return dataclass

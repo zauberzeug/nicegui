@@ -19,7 +19,7 @@ body:
       options:
         - label: I added a very descriptive title here.
           required: true
-        - label: I have checked the [FAQs](/zauberzeug/nicegui/wiki/FAQs) for a similar question and didn't find it.
+        - label: I have checked the [troubleshooting section](https://nicegui.io/documentation/section_troubleshooting) for a similar problem and didn't find it.
           required: true
         - label: I used the GitHub search to find a similar [question](https://github.com/zauberzeug/nicegui/discussions/categories/q-a) and didn't find it.
           required: true

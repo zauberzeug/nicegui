@@ -40,6 +40,7 @@ class ObservableCollection(abc.ABC):  # noqa: B024
         self._change_handlers: tuple[tuple[Callable, bool], ...] = \
             ((on_change, helpers.expects_arguments(on_change)),) if on_change else ()
         self._observer_refs: tuple[weakref.ref[ObservableCollection], ...] = ()
+        self._has_repeats = False  # whether an observable item might be contained more than once
 
     @property
     def _parent(self) -> ObservableCollection | None:
@@ -79,6 +80,10 @@ class ObservableCollection(abc.ABC):  # noqa: B024
                 except Exception as e:
                     core.app.handle_exception(e)
             return
+        parent = self._parent
+        while parent is not None:  # observers update their own timestamp when they are notified below
+            parent.last_modified = self.last_modified
+            parent = parent._parent  # pylint: disable=protected-access
         for handler, expect_args in self._change_handlers_with_args:
             events.handle_event(handler, events.ObservableChangeEventArguments(sender=self), expect_args=expect_args)
 
@@ -92,14 +97,18 @@ class ObservableCollection(abc.ABC):  # noqa: B024
         if handler != self._handle_change:  # pylint: disable=comparison-with-callable
             self._change_handlers = (*self._change_handlers, (handler, helpers.expects_arguments(handler)))
 
-    def _register_observer(self, observer: ObservableCollection) -> None:
-        """Register a collection which contains this collection and should be notified about changes."""
+    def _register_observer(self, observer: ObservableCollection) -> bool:
+        """Register a collection which contains this collection and should be notified about changes.
+
+        Return ``False`` if it was registered already.
+        """
         if observer is self or observer is self._parent:
-            return
+            return False
         alive_refs = [ref for ref in self._observer_refs if ref() is not None]
         if any(ref() is observer for ref in alive_refs):
-            return
+            return False
         self._observer_refs = (*alive_refs, weakref.ref(observer))
+        return True
 
     def _unregister_observer(self, observer: ObservableCollection) -> None:
         """Unregister a collection so that it is no longer notified about changes."""
@@ -130,7 +139,8 @@ class ObservableCollection(abc.ABC):  # noqa: B024
     def _observe(self, data: _T | dict | list | set | ObservableCollection
                  ) -> _T | ObservableDict | ObservableList | ObservableSet | ObservableCollection:
         if isinstance(data, ObservableCollection):
-            data._register_observer(self)  # pylint: disable=protected-access
+            if not data._register_observer(self):  # pylint: disable=protected-access
+                self._has_repeats = True
             return data
         if isinstance(data, dict):
             return ObservableDict(data, _parent=self)
@@ -144,11 +154,14 @@ class ObservableCollection(abc.ABC):  # noqa: B024
         removed = [item for item in items if isinstance(item, ObservableCollection)]
         if not removed:
             return
-        values: Iterable = self.values() if isinstance(self, dict) else cast(Iterable, self)
-        contained_ids = {id(value) for value in values if isinstance(value, ObservableCollection)}
+        if self._has_repeats:  # otherwise removed items can't be contained anymore, so skip the search
+            values: Iterable = self.values() if isinstance(self, dict) else cast(Iterable, self)
+            ids = [id(value) for value in values if isinstance(value, ObservableCollection)]
+            contained_ids = set(ids)
+            self._has_repeats = len(contained_ids) < len(ids)
+            removed = [item for item in removed if id(item) not in contained_ids]
         for item in removed:
-            if id(item) not in contained_ids:
-                item._unregister_observer(self)  # pylint: disable=protected-access
+            item._unregister_observer(self)  # pylint: disable=protected-access
 
     def __reduce__(self) -> tuple[type[ObservableCollection], tuple]:
         # reconstruct from plain contents so that the observer wiring (weak references, which are not picklable)
@@ -164,7 +177,7 @@ class ObservableCollection(abc.ABC):  # noqa: B024
 
 
 class ObservableDict(ObservableCollection, dict[_KT, _VT]):
-    __slots__ = ('__weakref__', '_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
+    __slots__ = ('__weakref__', '_change_handlers', '_has_repeats', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
                  data: dict[_KT, _VT] | None = None,
@@ -277,7 +290,7 @@ class ObservableDict(ObservableCollection, dict[_KT, _VT]):
 
 
 class ObservableList(ObservableCollection, list[_T]):
-    __slots__ = ('__weakref__', '_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
+    __slots__ = ('__weakref__', '_change_handlers', '_has_repeats', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
                  data: list[_T] | None = None,
@@ -294,14 +307,20 @@ class ObservableList(ObservableCollection, list[_T]):
         self._handle_change()
 
     def extend(self, iterable: Iterable[_T]) -> None:
-        items = [self._observe(item) for item in iterable]
+        # materialize first, so a failing iterable does not leave observed items behind which were never added
+        items = [self._observe(item) for item in list(iterable)]
         if not items:
             return
         super().extend(items)
         self._handle_change()
 
     def insert(self, index: SupportsIndex, obj: _T) -> None:
-        super().insert(index, self._observe(obj))
+        item = self._observe(obj)
+        try:
+            super().insert(index, item)
+        except Exception:
+            self._unobserve(item)  # e.g. an invalid index type
+            raise
         self._handle_change()
 
     def remove(self, value: _T) -> None:
@@ -352,7 +371,13 @@ class ObservableList(ObservableCollection, list[_T]):
     def __setitem__(self, key: SupportsIndex | slice[SupportsIndex | None], value: _T | Iterable[_T], /) -> None:
         if isinstance(key, slice):
             old_items = self[key]
-            super().__setitem__(key, [self._observe(item) for item in cast('Iterable[_T]', value)])
+            # materialize first, so a failing iterable does not leave observed items behind which were never added
+            new_items = [self._observe(item) for item in list(cast('Iterable[_T]', value))]
+            try:
+                super().__setitem__(key, new_items)
+            except Exception:
+                self._unobserve(*new_items)  # e.g. an extended slice with a mismatched number of items
+                raise
             self._unobserve(*old_items)
         else:
             old_item = self[key]
@@ -375,13 +400,14 @@ class ObservableList(ObservableCollection, list[_T]):
         super().__imul__(other)
         if len(self) == len(old_items):
             return self
+        self._has_repeats = True
         self._unobserve(*old_items)
         self._handle_change()
         return self
 
 
 class ObservableSet(ObservableCollection, set[_T]):
-    __slots__ = ('_change_handlers', '_observer_refs', '_parent_ref', 'last_modified')
+    __slots__ = ('_change_handlers', '_has_repeats', '_observer_refs', '_parent_ref', 'last_modified')
 
     def __init__(self,
                  data: set[_T] | None = None,

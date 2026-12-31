@@ -21,6 +21,16 @@ def main_demo() -> None:
     ui.button('Add random number', on_click=add_number)
 
 
+doc.text('Refreshable UI or binding?', '''
+    [Binding](/documentation/section_binding_properties) updates individual properties of existing elements, like a text or the visibility.
+    The elements stay in place and keep their state in the browser.
+
+    A refreshable function replaces all its elements when calling `refresh`.
+    This is more flexible because the new UI can contain different elements.
+    But it causes more network traffic, and state in the browser gets lost, like the cursor position in an input field.
+''')
+
+
 @doc.demo('Refreshable UI with parameters', '''
     Here is a demo of how to use the refreshable decorator to create a UI that can be refreshed with different parameters.
 ''')

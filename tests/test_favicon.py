@@ -39,7 +39,7 @@ def test_default(screen: Screen):
     assert_favicon(DEFAULT_FAVICON_PATH)
 
 
-@pytest.mark.parametrize('emoji', ['👋', '⚔️'])
+@pytest.mark.parametrize('emoji', ['👋', '⚔️', '👍🏽', '🇪🇺', '👩‍💻'])
 def test_emoji(emoji: str, screen: Screen):
     @ui.page('/')
     def page():

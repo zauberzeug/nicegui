@@ -125,6 +125,8 @@ export default {
         },
       });
       this.map.addControl(drawControl);
+      this.drawnItems = drawnItems;
+      this.drawToolbars = Object.values(drawControl._toolbars);
       if (!this.hideDrawnItems) {
         this.map.on("draw:created", (e) => drawnItems.addLayer(e.layer));
       }
@@ -162,12 +164,24 @@ export default {
       this.map.eachLayer((layer) => layer.id === id && this.map.removeLayer(layer));
     },
     clear_layers() {
-      this.map.eachLayer((layer) => this.map.removeLayer(layer));
+      // end an active draw, edit or delete mode, because removing its layers would leave the toolbar stuck
+      this.drawToolbars?.forEach((toolbar) => toolbar.disable());
+      this.drawnItems?.clearLayers();
+      // keep the (now empty) group on the map, because it displays the shapes drawn from now on
+      this.map.eachLayer((layer) => layer !== this.drawnItems && this.map.removeLayer(layer));
+    },
+    set_draggable(id, value) {
+      this.map.eachLayer((layer) => {
+        if (layer.id !== id || !layer.dragging) return;
+        layer.options.draggable = value; // in case the marker is removed and added again
+        if (value) layer.dragging.enable();
+        else layer.dragging.disable();
+      });
     },
     run_map_method(name, ...args) {
       if (name.startsWith(":")) {
         name = name.slice(1);
-        args = args.map((arg) => new Function(`return (${arg})`)());
+        args = args.map((arg) => new Function(`return (${arg}\n)`)()); // newline ends a comment
       }
       return runMethod(this.map, name, args);
     },
@@ -177,7 +191,7 @@ export default {
         if (layer.id !== id) return;
         if (name.startsWith(":")) {
           name = name.slice(1);
-          args = args.map((arg) => new Function(`return (${arg})`)());
+          args = args.map((arg) => new Function(`return (${arg}\n)`)()); // newline ends a comment
         }
         result = runMethod(layer, name, args);
       });

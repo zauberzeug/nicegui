@@ -65,3 +65,22 @@ def test_slide_side(screen: Screen):
         .release() \
         .perform()
     screen.should_contain('Event: right')
+
+
+def test_colors(screen: Screen):
+    @ui.page('/')
+    def page():
+        with ui.slide_item('slide item') as slide_item:
+            slide_item.left(color='red-5')
+            slide_item.right(color='red-500')
+            slide_item.top(color='#ff0000')
+            slide_item.bottom(color='rgb(1, 2, 3)')
+
+    screen.open('/')
+    for side, color in {
+        'left': 'rgba(239, 83, 80, 1)',
+        'right': 'oklch(0.637 0.237 25.331)',
+        'top': 'rgba(255, 0, 0, 1)',
+        'bottom': 'rgba(1, 2, 3, 1)',
+    }.items():
+        assert screen.find_by_class(f'q-slide-item__{side}').value_of_css_property('background-color') == color

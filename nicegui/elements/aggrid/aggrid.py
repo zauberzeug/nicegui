@@ -51,9 +51,9 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             helpers.warn_once('AG Grid: "flex" is ignored when auto_size_columns=True. Grid may render blank.')
 
         self._props['options'] = {
-            'theme': theme or 'quartz',
             **({'autoSizeStrategy': {'type': 'fitGridWidth'}} if auto_size_columns else {}),
             **options,
+            'theme': theme or options.get('theme', 'quartz'),
         }
         self._props['html-columns'] = list(html_columns)
         self._update_method = 'update_grid'
@@ -76,8 +76,8 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
         """Create an AG Grid from a Pandas DataFrame.
 
         Note:
-        If the DataFrame contains non-serializable columns of type ``datetime64[ns]``, ``timedelta64[ns]``, ``complex128`` or ``period[M]``,
-        they will be converted to strings.
+        If the DataFrame contains non-serializable columns of type ``datetime64[ns]``, ``timedelta64[ns]``, ``complex128``, ``period[M]`` or ``interval``,
+        they will be converted to strings, also if they are categorical like the result of ``pd.cut``.
         Column labels other than strings and numbers (e.g. timestamps from a pivot table) are converted to strings as well
         and become the field names of the columns.
         To use a different conversion, convert the DataFrame manually before passing it to this method.
@@ -106,7 +106,6 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             'rowData': rows,
             'suppressFieldDotNotation': True,
             **options,
-            'theme': theme or options.get('theme', 'quartz'),
         }, html_columns=html_columns, theme=theme, auto_size_columns=auto_size_columns, modules=modules)
 
     @classmethod
@@ -120,8 +119,9 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
                     ) -> Self:
         """Create an AG Grid from a Polars DataFrame.
 
-        If the DataFrame contains non-serializable columns of type ``Binary``, ``Duration`` or ``Object``,
-        they will be converted to strings.
+        If the DataFrame contains values which cannot be serialized to JSON
+        (like ``Binary`` or ``Duration`` values, also nested inside lists, arrays and structs, or integers beyond 64 bits),
+        they will be converted to strings, while serializable values are kept as they are.
         To use a different conversion, convert the DataFrame manually before passing it to this method.
 
         *Added in version 2.7.0*
@@ -141,7 +141,6 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
             'rowData': rows,
             'suppressFieldDotNotation': True,
             **options,
-            'theme': theme or options.get('theme', 'quartz'),
         }, html_columns=html_columns, theme=theme, auto_size_columns=auto_size_columns, modules=modules)
 
     @property
@@ -165,9 +164,9 @@ class AgGrid(Element, component='aggrid.js', esm={'nicegui-aggrid': 'dist'}, def
         self._props['html-columns'] = value[:]
 
     @property
-    def theme(self) -> Literal['quartz', 'balham', 'material', 'alpine'] | None:
+    def theme(self) -> Literal['quartz', 'balham', 'material', 'alpine']:
         """The AG Grid theme."""
-        return self._props['options'].get('theme')
+        return self._props['options'].get('theme') or 'quartz'
 
     @theme.setter
     def theme(self, value: Literal['quartz', 'balham', 'material', 'alpine'] | None) -> None:

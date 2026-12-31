@@ -43,12 +43,12 @@ export default {
           balham: AgGrid.themeBalham,
           material: AgGrid.themeMaterial,
           alpine: AgGrid.themeAlpine,
-        }[this.options.theme].withPart(AgGrid.colorSchemeVariable),
+        }[this.options.theme ?? "quartz"].withPart(AgGrid.colorSchemeVariable),
       };
 
       for (const column of this.htmlColumns) {
         if (this.gridOptions.columnDefs[column].cellRenderer === undefined) {
-          this.gridOptions.columnDefs[column].cellRenderer = (params) => (params.value ? params.value : "");
+          this.gridOptions.columnDefs[column].cellRenderer = (params) => params.value ?? "";
         }
       }
       convertDynamicProperties(this.gridOptions, true, ROW_DATA_KEYS);

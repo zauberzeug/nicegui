@@ -21,7 +21,17 @@ def test_update_table(screen: Screen):
             'columnDefs': [{'field': 'name'}, {'field': 'age'}],
             'rowData': [{'name': 'Alice', 'age': 18}],
         })
+
+        def replace_options() -> None:
+            grid.options = {'columnDefs': [{'field': 'name'}], 'rowData': [{'name': 'Bob'}]}
+
+        def reset_theme() -> None:
+            grid.theme = None
+            grid.options['rowData'].append({'name': 'Carol'})
+
         ui.button('Change age', on_click=lambda: grid.options['rowData'][0].update(age=42))
+        ui.button('Replace options', on_click=replace_options)
+        ui.button('Reset theme', on_click=reset_theme)
 
     screen.open('/')
     screen.should_contain('Name')
@@ -31,6 +41,12 @@ def test_update_table(screen: Screen):
 
     screen.click('Change age')
     screen.should_contain('42')
+
+    screen.click('Replace options')
+    screen.should_contain('Bob')
+
+    screen.click('Reset theme')
+    screen.should_contain('Carol')
 
 
 def test_add_row(screen: Screen):
@@ -74,14 +90,18 @@ def test_html_columns(screen: Screen):
     @ui.page('/')
     def page():
         ui.aggrid({
-            'columnDefs': [{'field': 'name'}, {'field': 'age'}],
-            'rowData': [{'name': '<span class="text-bold">Alice</span>', 'age': 18}],
-        }, html_columns=[0])
+            'columnDefs': [{'field': 'name'}, {'field': 'count'}, {'field': 'active'}, {'field': 'empty'}],
+            'rowData': [{'name': '<span class="text-bold">Alice</span>', 'count': 0, 'active': False, 'empty': None}],
+        }, html_columns=[0, 1, 2, 3])
 
     screen.open('/')
     screen.should_contain('Alice')
     screen.should_not_contain('<span')
     assert 'text-bold' in (screen.find('Alice').get_attribute('class') or '')
+    cells = screen.selenium.execute_script(
+        'return Array.from(document.querySelectorAll(".ag-cell")).map(el => el.textContent);'
+    )
+    assert cells == ['Alice', '0', 'false', '']
 
 
 def test_dynamic_method(screen: Screen):
@@ -463,6 +483,19 @@ def test_colon_column_is_not_evaluated(screen: Screen, source: str):
         screen.click('Load')
     screen.should_contain('document.title = 6 * 7')
     assert screen.selenium.title != '42'
+
+
+@pytest.mark.parametrize('args,theme_expected', [
+    ({}, 'balham'),
+    ({'theme': 'material'}, 'material'),
+])
+async def test_theme_argument_overrides_options(user: User, args: dict, theme_expected: str):
+    @ui.page('/')
+    def page():
+        grid = ui.aggrid({'theme': 'balham', 'columnDefs': [], 'rowData': []}, **args)
+        assert grid.theme == theme_expected
+
+    await user.open('/')
 
 
 @pytest.mark.parametrize('args,auto_size_strategy_expected', [
