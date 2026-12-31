@@ -247,6 +247,7 @@ export default {
     window.removeEventListener("DOMContentLoaded", this.resize);
     this.resizeObserver?.disconnect();
     this.controls?.dispose();
+    delete window["scene_" + parseHtmlId(this.$el.id)];
   },
 
   unmounted() {
