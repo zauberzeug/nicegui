@@ -418,6 +418,7 @@ def test_storage_access_in_binding_function(screen: Screen):
         ui.label().bind_text_from(model, 'name', backward=f)
 
     screen.ui_run_kwargs['storage_secret'] = 'secret'
+    screen.ui_run_kwargs['binding_refresh_interval'] = 60  # the binding fails and logs an error on every refresh
 
     screen.open('/')
     screen.should_contain('John')
