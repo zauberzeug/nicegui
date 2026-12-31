@@ -573,21 +573,18 @@ def test_deleted_scenes_release_their_webgl_contexts(screen: Screen):
     @ui.page('/')
     def page():
         ui.scene()
-        row = ui.row()
 
-        def replace():
-            row.clear()
-            with row:
-                for _ in range(4):
-                    ui.scene_view(ui.scene(width=100, height=100), width=100, height=100)
+        @ui.refreshable
+        def scenes():
+            for _ in range(7):
+                ui.scene_view(ui.scene(width=100, height=100), width=100, height=100)
 
-        ui.button('Replace', on_click=replace)
+        scenes()
+        ui.button('Replace', on_click=scenes.refresh)
 
     screen.open('/')
-    for _ in range(5):  # browsers drop the context of the oldest scene if there are more than 16
-        screen.click('Replace')
-        screen.wait(0.5)
-    screen.should_not_contain('Click to re-initialize')
+    screen.click('Replace')  # browsers drop the context of the oldest scene if there are more than 16
+    screen.should_not_contain('Click to re-initialize', duration=0.5)
 
 
 def test_initialized_raises_without_webgl(screen: Screen):
