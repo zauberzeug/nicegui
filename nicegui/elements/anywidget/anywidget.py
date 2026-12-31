@@ -30,7 +30,7 @@ with suppress(ImportError):
                 self.open()
             self._elements.add(element)
 
-        def remove_element(self, element: Element):
+        def remove_element(self, element: Element) -> None:
             """Stop notifying an element"""
             self._elements.discard(element)
             if not self._elements:
@@ -121,7 +121,7 @@ class AnyWidget(ValueElement[Any], component='anywidget.js', dependencies=['lib/
         finally:
             self._state_lock = None
 
-    def _handle_custom_msg(self, event: GenericEventArguments):
+    def _handle_custom_msg(self, event: GenericEventArguments) -> None:
         self._comm.handle_msg({'content': {'data': {'method': 'custom', 'content': event.args}}, 'buffers': []})
 
 
