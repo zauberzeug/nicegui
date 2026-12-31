@@ -22,6 +22,9 @@ def test_log(screen: Screen):
     log.clear()
     screen.wait_for(lambda: screen.find_element(log).text == '')
 
+    log.push('E\nF\nG\nH')
+    screen.wait_for(lambda: screen.find_element(log).text == 'F\nG\nH')
+
 
 def test_log_with_newlines(screen: Screen):
     log: ui.log
