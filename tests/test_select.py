@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from enum import Enum
 from typing import Literal
 
@@ -130,19 +131,25 @@ def test_click_on_changed_option(screen: Screen, options: list | dict, new_optio
 
 
 @pytest.mark.usefixtures('slow_updates')
-def test_click_while_server_changes_value(screen: Screen):
+@pytest.mark.parametrize('options, value, change, expected_value, expected_text', [
+    (['Apple', 'Banana', 'Cherry'], 'Apple', lambda s: s.set_value('Banana'), 'Banana', 'Banana'),
+    (['Apple', 'Cherry'], ['Apple', 'Banana'], lambda s: s.set_options(['Apple', 'Banana', 'Cherry']),
+     ['Apple', 'Banana'], 'Apple, Banana'),  # the client learns about "Banana" with the new options
+])
+def test_click_while_server_changes_value(screen: Screen, options: list, value: str | list, change: Callable,
+                                          expected_value: str | list, expected_text: str):
     @ui.page('/')
     def page():
-        s = ui.select(['Apple', 'Banana', 'Cherry'], value='Apple')
-        s.on('popup-show', lambda: s.set_value('Banana'))
+        s = ui.select(options, value=value, multiple=isinstance(value, list))
+        s.on('popup-show', lambda: change(s))
         ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
 
     screen.open('/')
     screen.find_by_class('q-select').click()
     screen.click('Cherry')  # the update with "Banana" is still on its way and wins (#6603)
     screen.wait(2.5)  # for all updates to arrive
-    screen.should_contain('value = Banana')
-    assert screen.find_by_class('q-field__native').text == 'Banana'
+    screen.should_contain(f'value = {expected_value}')
+    assert screen.find_by_class('q-field__native').text == expected_text
 
 
 @pytest.mark.usefixtures('slow_updates')

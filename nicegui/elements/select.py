@@ -138,15 +138,18 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         if json.loads(json.dumps(self._props[self.VALUE_PROP])) != shown_value:  # the client shows enums as strings
             if self._props.get('new-value-mode') in {'add', 'toggle'}:
                 self._forget_client_value()  # the client still shows the typed text, which must not be handled twice
+                self._value_revision += 1  # outranks the client's next change, even after an answer with new labels
                 self.update()
             else:
                 self._answer()  # the client shows typed text, outdated labels or a value replaced by a handler
 
     def _update_options(self) -> None:
-        is_known_to_client = self._props[self.VALUE_PROP] == self._client_value
+        previous_value = self._props[self.VALUE_PROP]
         super()._update_options()
-        if is_known_to_client and self._props[self.VALUE_PROP] != self._client_value:
-            self._answer()  # new labels don't outrank the client's next change
+        new_value = self._props[self.VALUE_PROP]
+        has_new_label = new_value != previous_value and _selected_ids(new_value) == _selected_ids(previous_value)
+        if has_new_label and previous_value == self._client_value:
+            self._mark_as_answer()  # new labels don't outrank the client's next change
 
     def _to_valid_value(self, value: Any) -> Any:
         value = super()._to_valid_value(value)
@@ -205,3 +208,8 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
         selected_labels = [value if isinstance(self.options, list) else self.options.get(value, '') for value in values]
         option_labels = self._labels if self.is_showing_popup else []
         return [*super()._displayed_contents(only_visible=only_visible), *selected_labels, *option_labels]
+
+
+def _selected_ids(model_value: list[dict] | dict | None) -> list[int]:
+    options = model_value if isinstance(model_value, list) else [model_value] if model_value else []
+    return [option['value'] for option in options]
