@@ -23,7 +23,9 @@ class SelectableElement(Element):
         self.selected = selected
         self._update_selected_prop()
         if selectable:
-            self.on('update:selected', lambda e: self.set_selected(e.args))
+            # apply the new prop immediately on the client so a quick second click does not start from the old state (#6652)
+            self.on('update:selected', lambda e: self.set_selected(e.args),
+                    js_handler=f'(value) => {{ mounted_app.elements[{self.id}].props["selected"] = value; emit(value); }}')
 
     def on_selection_change(self, callback: Handler[ValueChangeEventArguments[bool]]) -> Self:
         """Add a callback to be invoked when the selection state changes."""

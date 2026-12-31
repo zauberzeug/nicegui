@@ -1,4 +1,5 @@
 import pytest
+from selenium.webdriver import ActionChains
 
 from nicegui import ui
 from nicegui.testing import Screen, User
@@ -95,3 +96,25 @@ async def test_tab_panels_take_the_value_of_the_tabs(user: User, value: str | No
     await user.open('/')
     await user.should_see(f'Panel {expected}')
     assert data == {'tab': expected}
+
+
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of several quick swipes (#6652)
+def test_quick_consecutive_swipes(screen: Screen):
+    @ui.page('/')
+    def page():
+        with ui.tabs() as tabs:
+            for name in ['A', 'B', 'C', 'D']:
+                ui.tab(name)
+        with ui.tab_panels(tabs, value='A', animated=False).props('swipeable').classes('w-full'):
+            for name in ['A', 'B', 'C', 'D']:
+                with ui.tab_panel(name):
+                    ui.label(f'Panel {name}')
+        ui.label().bind_text_from(tabs, 'value', lambda v: f'value = {v}')
+
+    screen.open('/')
+    panels = screen.find_by_css('.q-tab-panels')
+    for _ in range(3):
+        ActionChains(screen.selenium, duration=50).move_to_element(panels).click_and_hold() \
+            .move_by_offset(-150, 0).release().perform()
+    screen.should_contain('value = D')
+    screen.should_contain('Panel D')

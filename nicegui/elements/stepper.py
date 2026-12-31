@@ -7,6 +7,8 @@ from .step import Step
 
 
 class Stepper(ValueElement[str | Step | None], default_classes='nicegui-stepper'):
+    # `next()`, `previous()` and swiping derive the next step from the current one, so they must not wait for the server (#6652)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self, *,

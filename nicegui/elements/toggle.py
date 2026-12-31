@@ -7,6 +7,8 @@ from .mixins.disableable_element import DisableableElement
 
 
 class Toggle(ChoiceElement, DisableableElement):
+    # with `clearable`, a click derives the next value from the current one, so it must not wait for the server (#6652)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,

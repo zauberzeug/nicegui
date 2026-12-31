@@ -23,6 +23,42 @@ def test_pagination(screen: Screen):
     screen.should_contain('Page 7')
 
 
+@pytest.mark.usefixtures('slow_updates')  # a slow connection must not lose the first of several quick clicks (#6652)
+def test_quick_consecutive_clicks(screen: Screen):
+    @ui.page('/')
+    def page():
+        p = ui.pagination(1, 10, direction_links=True)
+        ui.label().bind_text_from(p, 'value', lambda v: f'Page {v}')
+
+    screen.open('/')
+    for _ in range(3):
+        screen.click('keyboard_arrow_right')
+    screen.should_contain('Page 4')
+    assert screen.find_by_css('[aria-current="page"]').text == '4'
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_changing_value_in_change_handler(screen: Screen):
+    @ui.page('/')
+    def page():
+        def skip_page_7() -> None:
+            if p.value == 7:
+                p.value = 8
+
+        p = ui.pagination(1, 10, direction_links=True, on_change=skip_page_7)
+        ui.label().bind_text_from(p, 'value', lambda v: f'Page {v}')
+
+    screen.open('/')
+    screen.click('7')
+    screen.should_contain('Page 8')
+    assert screen.find_by_css('[aria-current="page"]').text == '8'
+
+    screen.click('7')
+    screen.click('3')  # the server's answer to the click on "7" is still on its way
+    screen.should_contain('Page 3')
+    assert screen.find_by_css('[aria-current="page"]').text == '3'
+
+
 @pytest.mark.parametrize('value, new_max, expected', [
     (7, 5, 5),  # the page no longer exists after the last page shrinks
     (3, 5, 3),  # a page that still exists is kept

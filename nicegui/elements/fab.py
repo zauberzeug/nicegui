@@ -10,6 +10,8 @@ from .mixins.value_element import ValueElement
 
 
 class Fab(ValueElement[bool], LabelElement, IconElement, BackgroundColorElement, DisableableElement):
+    # a click derives the next value from the current one, so it must not wait for the server (#6652)
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(self,
@@ -80,7 +82,9 @@ class FabAction(LabelElement, IconElement, BackgroundColorElement, DisableableEl
         super().__init__(tag='q-fab-action', label=label, background_color=color, icon=icon)
         self.fab = next((e for e in self.ancestors() if isinstance(e, Fab)), None)
         if self.fab and not auto_close:
-            self.on('click', self.fab.open)
+            # QFab has just closed itself on the client, so reopen it there as well instead of waiting for the server
+            self.on('click', self.fab.open,
+                    js_handler=f'() => {{ mounted_app.elements[{self.fab.id}].props["model-value"] = true; emit(); }}')
 
         if on_click:
             self.on_click(on_click)

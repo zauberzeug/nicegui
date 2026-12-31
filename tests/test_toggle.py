@@ -74,3 +74,22 @@ async def test_toggle_click_with_user(user: User, clearable: bool):
 
     user.find('A').click()  # already selected, should only change if clearable
     await user.should_see('value = None' if clearable else 'value = A')
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_clicking_a_removed_option(screen: Screen):
+    toggle: ui.toggle
+
+    @ui.page('/')
+    def page():
+        nonlocal toggle
+        toggle = ui.toggle(['A', 'B'], value='A')
+        ui.button('Shrink', on_click=lambda: toggle.set_options(['A']))
+
+    screen.open('/')
+    screen.click('Shrink')
+    screen.click('B')  # the browser still shows the option
+    screen.wait(1.5)
+    screen.should_not_contain('B')
+    assert toggle.value == 'A'
+    assert screen.find_by_css('[aria-pressed="true"]').text == 'A'

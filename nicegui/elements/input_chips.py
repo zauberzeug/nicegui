@@ -60,15 +60,5 @@ class InputChips(LabelElement, ValidationElement[list[str]], DisableableElement)
     def _event_args_to_value(self, e: GenericEventArguments) -> list[str]:
         return e.args or []
 
-    def _handle_client_change(self, e: GenericEventArguments) -> None:
-        client_value = list(e.args or [])  # a copy, because a change handler might edit the value in place
-        try:
-            super()._handle_client_change(e)
-        finally:  # even if e.g. a validation function raises, the client must not keep a value that was replaced
-            if not self.is_deleted:  # a change handler might have deleted the element
-                self._client_value = client_value
-                if self._props[self.VALUE_PROP] != client_value:
-                    self._answer()  # a change handler replaced the value the client sent
-
     def _displayed_contents(self, *, only_visible: bool) -> list:
         return [*super()._displayed_contents(only_visible=only_visible), *(self.value or [])]
