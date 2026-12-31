@@ -254,12 +254,16 @@ class KeyboardKey:
     @property
     def is_cursorkey(self) -> bool:
         """Whether the key is a cursor key (arrow keys)."""
-        return self.code.startswith('Arrow')
+        return self.name.startswith('Arrow')
 
     @property
     def number(self) -> int | None:
         """Integer value of a number key."""
-        return int(self.code[len('Digit'):]) if self.code.startswith('Digit') else None
+        if self.code.startswith('Digit'):
+            return int(self.code[len('Digit'):])
+        if self.code.startswith('Numpad') and self.name.isdecimal():  # e.g. "ArrowLeft" if NumLock is off
+            return int(self.name)
+        return None
 
     @property
     def backspace(self) -> bool:
