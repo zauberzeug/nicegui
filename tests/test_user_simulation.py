@@ -1512,6 +1512,32 @@ async def test_clearing_container_with_button_inside(user: User) -> None:
     await user.should_not_see('Last handler')
 
 
+@pytest.mark.parametrize('event, interact', [
+    ('click', lambda user: user.find('Target').click()),
+    ('keydown.enter', lambda user: user.find('Target').trigger('keydown.enter')),
+])
+async def test_adding_listener_inside_event_handler(user: User, event: str, interact: Callable[[User], Any]) -> None:
+    calls: list[str] = []
+
+    @ui.page('/')
+    def page():
+        button = ui.button('Target')
+
+        def first():
+            calls.append('first')
+            if len(calls) == 1:
+                button.on(event, lambda: calls.append('second'))
+
+        button.on(event, first)
+        button.on(event, lambda: calls.append('existing'))
+
+    await user.open('/')
+    interact(user)
+    assert calls == ['first', 'existing']
+    interact(user)
+    assert calls == ['first', 'existing', 'first', 'existing', 'second']
+
+
 async def test_scoped_search_for_elements(user: User) -> None:
     @ui.page('/')
     def page():

@@ -281,7 +281,8 @@ class UserInteraction(Generic[T]):
 
     def _dispatch_event(self, element: ui.element, event_type: str, args: Any = None) -> None:
         assert self.user.client
-        for listener in element._event_listeners.values():  # pylint: disable=protected-access
+        # snapshot, because a handler might register another listener on the element
+        for listener in list(element._event_listeners.values()):  # pylint: disable=protected-access
             if event_type not in {listener.type, _without_modifiers(listener.type)}:
                 continue
             event_arguments = events.GenericEventArguments(sender=element, client=self.user.client, args=args)
