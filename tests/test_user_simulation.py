@@ -1109,11 +1109,14 @@ async def test_validation(user: User) -> None:
 async def test_trigger_autocomplete(user: User, value: Any, expected_value: Any) -> None:
     @ui.page('/')
     def page():
-        fruit = ui.input(label='fruit', value=value, autocomplete=['apple', 'banana', 'cherry'])
+        fruit = ui.input(label='fruit', value=value, autocomplete=['apple', 'banana', 'cherry']).props('readonly')
+        ui.button('Edit', on_click=lambda: fruit.props(remove='readonly'))
         ui.label().bind_text_from(fruit, 'value', lambda value: f'value: {value!r}')
 
     await user.open('/')
+    user.find('fruit').trigger('keydown.tab')
     await user.should_see(f'value: {value!r}')
+    user.find('Edit').click()
     user.find('fruit').trigger('keydown.tab')
     await user.should_see(f'value: {expected_value!r}')
 

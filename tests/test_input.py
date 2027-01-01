@@ -260,10 +260,16 @@ def test_autocompletion(screen: Screen):
     @ui.page('/')
     def page():
         nonlocal input_
+        ui.input('City', value='York', autocomplete=['Yorkshire']).props('readonly')
         input_ = ui.input('Input', autocomplete=['foo', 'bar', 'baz'])
 
     screen.open('/')
+    city = screen.selenium.find_element(By.XPATH, '//*[@aria-label="City"]')
     element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Input"]')
+    city.send_keys(Keys.TAB)
+    screen.wait_for(lambda: screen.selenium.switch_to.active_element == element)
+    assert city.get_attribute('value') == 'York'
+
     element.send_keys('f')
     screen.should_contain('oo')
 
