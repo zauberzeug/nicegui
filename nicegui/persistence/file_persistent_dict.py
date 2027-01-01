@@ -40,9 +40,7 @@ class FilePersistentDict(PersistentDict):
 
     def backup(self) -> None:
         """Back up the data to the given file path."""
-        if not self.filepath.exists():
-            if not self:
-                return
+        if self:
             self.filepath.parent.mkdir(parents=True, exist_ok=True)
 
         tmp_filepath = self.filepath.with_name(self.filepath.name + '.tmp')
