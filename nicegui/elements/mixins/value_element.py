@@ -1,4 +1,5 @@
 import contextlib
+import copy
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Generic, Self
 
@@ -178,7 +179,7 @@ class ValueElement(Element, Generic[ValueT]):
             self._answered_revision = self._value_revision
         self._value_revision += 1
         self._answer_revision = self._value_revision
-        self._client_value = self._props[self.VALUE_PROP]
+        self._client_value = copy.deepcopy(self._props[self.VALUE_PROP])
 
     def _handle_client_change(self, e: GenericEventArguments) -> None:
         """Take over the value the client sent with its ``update:<VALUE_PROP>`` event."""
@@ -222,7 +223,8 @@ class ValueElement(Element, Generic[ValueT]):
             if model_value != self._client_value or self.is_ignoring_events:
                 self._value_revision += 1
             # while ignoring events, the client might show a value the server did not take over
-            self._client_value = _NO_CLIENT_VALUE if self.is_ignoring_events else model_value
+            # (otherwise remember a copy because the server might edit the value in place)
+            self._client_value = _NO_CLIENT_VALUE if self.is_ignoring_events else copy.deepcopy(model_value)
             dict_['value_prop'] = self.VALUE_PROP
             dict_['value_listener_id'] = self._value_listener_id
             dict_['value_revision'] = self._value_revision
