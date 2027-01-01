@@ -546,6 +546,19 @@ async def test_awaiting_backup_scheduled_during_teardown(user: User, tmp_path):
     assert path.read_text(encoding='utf-8') == '{"key":"value"}'
 
 
+async def test_removing_data_while_it_is_being_saved(user: User):
+    @ui.page('/')
+    def page():
+        ui.label('ok')
+
+    await user.open('/')  # needed to ensure NiceGUI's event loop is running
+    app.storage.general['key'] = 'x' * 10_000_000  # large enough to still be written when it is removed below
+    await asyncio.sleep(0)  # let the backup start writing the file
+    del app.storage.general['key']
+    await background_tasks.teardown()  # awaits the backup
+    assert not (Storage.path / 'storage-general.json').exists(), 'the removed data would come back after a restart'
+
+
 async def test_cancelled_backup_does_not_leak_a_file_handle(user: User, tmp_path):
     @ui.page('/')
     def page():
