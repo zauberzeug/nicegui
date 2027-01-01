@@ -3,9 +3,11 @@ import socket
 import threading
 import time
 import webbrowser
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-from starlette.requests import Request
+if TYPE_CHECKING:
+    from starlette.requests import Request
 
 # Without a timeout, `connect` blocks until the OS gives up on the far end,
 # and `schedule_browser` cannot read its cancel event meanwhile.
@@ -84,7 +86,7 @@ def schedule_browser(protocol: str, host: str, port: int, path: str) -> tuple[th
     return thread, cancel
 
 
-def get_forwarded_prefix(request: Request) -> str:
+def get_forwarded_prefix(request: 'Request') -> str:
     """Get the X-Forwarded-Prefix header as a relative path that is safe to put into URLs, or an empty string.
 
     The header is client-controllable on a directly exposed app or behind a pass-through proxy.
