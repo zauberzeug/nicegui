@@ -45,6 +45,22 @@ def test_write(screen: Screen) -> None:
     screen.should_contain('This is the subpage')
 
 
+def test_write_large_bytes(screen: Screen) -> None:
+    data = b'\r\n' * 100_000  # more than xterm.js decodes at once
+
+    @ui.page('/')
+    def main():
+        terminal = ui.xterm()
+        ui.button('Write', on_click=lambda: terminal.write(data + b'Hello'))
+        ui.button('Write line', on_click=lambda: terminal.writeln(data + b'World'))
+
+    screen.open('/')
+    screen.click('Write')
+    screen.should_contain('Hello')
+    screen.click('Write line')
+    screen.should_contain('World')
+
+
 def test_bell_and_data_events(screen: Screen) -> None:
     counts = {'bell': 0, 'data': 0, 'resize': 0}
 

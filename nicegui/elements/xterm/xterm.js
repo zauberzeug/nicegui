@@ -1,6 +1,9 @@
 import { Terminal, FitAddon, WebLinksAddon } from "nicegui-xterm";
 import { loadResource } from "../../static/utils/resources.js";
 
+// bytes arrive as an array of numbers, but xterm.js needs a Uint8Array to split large data into chunks
+const toXtermData = (data) => (Array.isArray(data) ? new Uint8Array(data) : data);
+
 export default {
   template: "<div></div>",
   mounted() {
@@ -34,10 +37,10 @@ export default {
       return this.terminal.input(data, wasUserInput);
     },
     write(data) {
-      return this.terminal.write(data);
+      return this.terminal.write(toXtermData(data));
     },
     writeln(data) {
-      return this.terminal.writeln(data);
+      return this.terminal.writeln(toXtermData(data));
     },
     run_terminal_method(name, ...args) {
       if (name.startsWith(":")) {
