@@ -1087,6 +1087,21 @@ async def test_download_file(user: User, data: str | bytes) -> None:
     assert response.text == 'Hello'
 
 
+async def test_next_download_with_multiple_downloads(user: User) -> None:
+    @ui.page('/')
+    def page():
+        def download():
+            ui.download.content(b'first')
+            ui.download.content(b'second')
+
+        ui.button('Download', on_click=download)
+
+    await user.open('/')
+    user.find('Download').click()
+    response = await user.download.next()
+    assert response.text == 'first'
+
+
 async def test_validation(user: User) -> None:
     @ui.page('/')
     def page():
