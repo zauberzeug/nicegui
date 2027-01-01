@@ -37,6 +37,32 @@ def test_basic_reorder(screen: Screen):
     screen.should_contain('A moved from index 0 to 1')
 
 
+def test_reorder_with_tooltips_and_inputs(screen: Screen):
+    @ui.page('/')
+    def page():
+        with ui.card().classes('card') as card:
+            ui.label('A').tooltip('Tooltip A')
+            ui.input('B').tooltip('Tooltip B')
+            ui.label('C').tooltip('Tooltip C')
+            ui.label('D').tooltip('Tooltip D')
+
+        card.make_sortable(on_end=lambda e: ui.notify(f'moved from index {e.old_index} to {e.new_index}'))
+        ui.button('Update', on_click=card.update)
+
+    screen.open('/')
+    _drag(screen, screen.find('D'), screen.find('B'), dy=-15)
+    screen.should_contain('moved from index 3 to 1')
+    screen.click('Update')
+    screen.wait(0.5)
+    _assert_order(screen, 'card', ['A', 'D', 'B', 'C'])
+
+    _drag(screen, screen.find('B'), screen.find('C'), dy=5)
+    screen.should_contain('moved from index 2 to 3')
+    screen.click('Update')
+    screen.wait(0.5)
+    _assert_order(screen, 'card', ['A', 'D', 'C', 'B'])
+
+
 def test_reorder_in_dialog(screen: Screen):
     @ui.page('/')
     def page():
@@ -67,7 +93,7 @@ def test_cross_container(screen: Screen):
         with ui.row():
             with ui.card().classes('card1') as card1:
                 ui.label('A')
-                ui.label('B')
+                ui.input('B')
             with ui.card().classes('card2') as card2:
                 ui.label('C')
 
@@ -82,6 +108,11 @@ def test_cross_container(screen: Screen):
     _assert_order(screen, 'card2', ['A', 'C'])
     screen.should_contain('Card1: A moved from index 0 to 0')
     screen.should_not_contain('Card2: something moved')  # because the event only fires on the source container
+
+    _drag(screen, screen.find('B'), screen.find('C'), dy=-5)
+    screen.should_contain('moved from index 0 to 1')
+    _assert_order(screen, 'card1', [])
+    _assert_order(screen, 'card2', ['A', 'B', 'C'])
 
 
 def test_disable_and_enable(screen: Screen):
