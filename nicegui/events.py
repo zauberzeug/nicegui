@@ -212,6 +212,12 @@ class CodeMirrorGeometryChangeEventArguments(UiEventArguments):
 
 
 @dataclass(kw_only=True, slots=True)
+class TreeLazyLoadEventArguments(UiEventArguments):
+    node: dict
+    key: str
+
+
+@dataclass(kw_only=True, slots=True)
 class KeyboardAction:
     keydown: bool
     keyup: bool
