@@ -295,6 +295,23 @@ def test_autocompletion(screen: Screen):
     screen.should_not_contain('nce')
 
 
+def test_autocompletion_on_ipad(screen: Screen):
+    @ui.page('/')
+    def page():
+        ui.input('Input', autocomplete=['foo', 'bar', 'baz'])
+
+    # Safari on iPad pretends to be a Mac, only touch support gives it away
+    user_agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+    try:
+        screen.selenium.execute_cdp_cmd('Emulation.setUserAgentOverride', {'userAgent': user_agent})
+        screen.selenium.execute_cdp_cmd('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 5})
+        screen.open('/')
+        assert len(screen.find_all_by_tag('option')) == 3
+    finally:
+        screen.selenium.execute_cdp_cmd('Emulation.setUserAgentOverride', {'userAgent': ''})
+        screen.selenium.execute_cdp_cmd('Emulation.setTouchEmulationEnabled', {'enabled': False})
+
+
 @pytest.mark.parametrize('kind, value', [
     (ui.input, 'foo'),
     (ui.textarea, 'foo'),

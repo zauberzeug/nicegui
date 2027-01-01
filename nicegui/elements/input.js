@@ -51,8 +51,7 @@ export default {
       return matchingOption ? matchingOption.slice(this.inputValue.length) : "";
     },
     withDatalist() {
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-      return isMobile && this._autocomplete && this._autocomplete.length > 0;
+      return Quasar.Platform.is.mobile && this._autocomplete && this._autocomplete.length > 0;
     },
   },
   methods: {
