@@ -52,6 +52,18 @@ def test_dismiss(screen: Screen):
     assert len(b.client.layout.default_slot.children) == 1
 
 
+def test_delete(screen: Screen):
+    @ui.page('/')
+    def page():
+        n = ui.notification('Hi!', timeout=None)
+        ui.button('Delete', on_click=n.delete)
+
+    screen.open('/')
+    screen.should_contain('Hi!')
+    screen.click('Delete')
+    screen.should_not_contain('Hi!')
+
+
 def test_no_reset_by_other_notifications(screen: Screen):
     # see #4373
     @ui.page('/')
