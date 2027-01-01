@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Self
 
 from ...element import Element
-from ...events import Handler, SortableEventArguments, handle_event
+from ...events import GenericEventArguments, Handler, SortableEventArguments, handle_event
 
 if TYPE_CHECKING:
     from ..mixins.sortable_element import SortableElement
@@ -36,9 +36,14 @@ class Sortable(Element, component='sortable.js', esm={'nicegui-sortable': 'dist'
             **(options or {}),
         }
 
-        self.on_end(lambda e: e.item.move(target_container=e.target, target_index=e.new_index))
+        element.on('sortend', self._move_item, js_handler='(event) => emit(event.detail)')
         if on_end:
             self.on_end(on_end)
+
+    def _move_item(self, e: GenericEventArguments) -> None:
+        elements = self._element.client.elements
+        item, target = elements[e.args['item_id']], elements[e.args['to_id']]
+        item.move(target_container=target, target_index=e.args['new_slot_index'])
 
     def on_end(self, callback: Handler[SortableEventArguments]) -> Self:
         """Add a callback to be invoked (on the source container) when sorting ends."""
