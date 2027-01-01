@@ -43,4 +43,4 @@ class UserDownload:
             await asyncio.sleep(0.1)
             if time.time() > deadline:
                 raise TimeoutError('Download did not happen')
-        return self.http_responses[-1]
+        return self.http_responses[downloads]
