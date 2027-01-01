@@ -3,6 +3,7 @@ export default {
     <q-input
       ref="qRef"
       v-bind="$attrs"
+      :readonly="readonly"
       v-model="inputValue"
       :shadow-text="shadowText"
       @keydown.tab="perform_autocomplete"
@@ -20,6 +21,7 @@ export default {
     _autocomplete: Array,
     value: String,
     id: String,
+    readonly: Boolean,
   },
   data() {
     return {
@@ -44,7 +46,7 @@ export default {
   },
   computed: {
     shadowText() {
-      if (!this.inputValue) return "";
+      if (this.readonly || !this.inputValue) return "";
       const matchingOption = this._autocomplete?.find((option) =>
         option.toLowerCase().startsWith(this.inputValue.toLowerCase()),
       );
