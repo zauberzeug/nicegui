@@ -31,7 +31,7 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
                  esm={'nicegui-codemirror': 'dist'},
                  default_classes='nicegui-codemirror'):
     VALUE_PROP = 'value'
-    LOOPBACK = None
+    LOOPBACK = False
 
     @resolve_defaults
     def __init__(

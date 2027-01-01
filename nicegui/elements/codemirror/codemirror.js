@@ -531,6 +531,9 @@ export default {
             if (!update.docChanged) return;
             if (!self.emitting) return;
             self.$emit("update:value", update.changes);
+            // Keep the text for updates and remounts that don't bring a new value from the server.
+            const element = Vue.toRaw(mounted_app.elements[parseHtmlId(self.$el.id)]);
+            element.client_value = element.props.value = update.state.doc.toString();
           }
         },
       );

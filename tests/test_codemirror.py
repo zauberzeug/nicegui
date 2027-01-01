@@ -183,3 +183,48 @@ def test_line_tooltip_html_sanitized(screen: Screen):
     ActionChains(screen.selenium).move_to_element(screen.find('hello')).perform()
     screen.should_contain('bold')  # The tooltip should render the allowed HTML...
     assert 'XSS' not in screen.selenium.get_log('browser')  # ...but sanitize out any scripts.
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_typing_while_an_unrelated_update_arrives(screen: Screen):
+    editor: ui.codemirror
+
+    @ui.page('/')
+    def page():
+        nonlocal editor
+        editor = ui.codemirror('', on_change=lambda e: editor.classes(f'length-{len(e.value)}'))
+        ui.button('Clear', on_click=lambda: editor.set_value(''))
+
+    screen.open('/')
+    content = screen.find_by_css('.cm-content')
+    content.click()
+    for character in 'hello world':
+        content.send_keys(character)
+        screen.wait(0.15)
+    screen.wait(2)
+    assert editor.value == content.text == 'hello world'
+
+    screen.click('Clear')
+    screen.wait(2)
+    assert editor.value == content.text.strip() == ''
+
+
+@pytest.mark.usefixtures('slow_updates')
+def test_typing_while_a_new_listener_rebuilds_the_editor(screen: Screen):
+    editor: ui.codemirror
+
+    @ui.page('/')
+    def page():
+        nonlocal editor
+        editor = ui.codemirror('')
+
+    screen.open('/')
+    content = screen.find_by_css('.cm-content')
+    content.click()
+    content.send_keys('a')
+    screen.wait(0.5)
+    editor.on('click', lambda: None)
+    screen.wait(0.3)
+    content.send_keys('b')
+    screen.wait(2)
+    assert editor.value == screen.find_by_css('.cm-content').text == 'ab'
