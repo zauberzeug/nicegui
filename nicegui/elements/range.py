@@ -39,7 +39,10 @@ class Range(BoundedValueElement[dict[str, float] | None, float], DisableableElem
         if value is None:
             return None
         clamp = super()._clamp  # super() has no class cell inside a comprehension before Python 3.12
-        return {endpoint: clamp(position, lower, upper) for endpoint, position in value.items()}
+        clamped = {endpoint: clamp(position, lower, upper) for endpoint, position in value.items()}
+        if clamped.get('min') is not None and clamped.get('max') is not None and clamped['min'] > clamped['max']:
+            clamped['min'], clamped['max'] = clamped['max'], clamped['min']
+        return clamped
 
     @property
     def step(self) -> float:
