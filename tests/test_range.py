@@ -1,4 +1,5 @@
 import pytest
+from selenium.webdriver.common.action_chains import ActionChains
 
 from nicegui import ui
 from nicegui.testing import Screen, User
@@ -95,3 +96,32 @@ async def test_default_props_of_the_bounds_do_not_leak_into_the_initial_value(us
 
     await user.open('/')
     assert r.value == {'min': 10, 'max': 80}, 'the constructor clamps with its own bounds, not with default props'
+
+
+def test_range_on_release_waits_for_the_release(screen: Screen):
+    r: ui.range
+
+    @ui.page('/')
+    def page():
+        nonlocal r
+        changed = ui.label('changed -')
+        released = ui.label('released -')
+        r = ui.range(min=0, max=100, value={'min': 20, 'max': 80},
+                     on_change=lambda e: changed.set_text(f'changed {e.value["max"]}'),
+                     on_release=lambda e: released.set_text(f'released {e.value["max"]}'))
+
+    screen.open('/')
+    range_ = screen.find_element(r)
+
+    ActionChains(screen.selenium) \
+        .move_to_element_with_offset(range_, range_.size['width'] * 3 // 10, 0) \
+        .click_and_hold() \
+        .move_by_offset(30, 0) \
+        .pause(0.5) \
+        .perform()
+    screen.should_not_contain('changed -')  # on_change fires while dragging
+    screen.should_contain('released -')  # on_release does not
+
+    ActionChains(screen.selenium).release().perform()
+    screen.should_not_contain('released -')
+    screen.should_contain(f'released {r.value["max"]}')
