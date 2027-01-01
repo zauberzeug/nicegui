@@ -23,6 +23,7 @@ export default {
     this.model = {
       attributes: { ...this.traits },
       callbacks: {},
+      pendingMessages: [],
       get: function (key) {
         return cleanObject(this.attributes[key]);
       },
@@ -39,6 +40,7 @@ export default {
       on: function (event, callback) {
         if (!this.callbacks[event]) this.callbacks[event] = [];
         this.callbacks[event].push(callback);
+        this.pendingMessages.forEach(([key, data]) => key === event && callback(data, []));
       },
       off: function (event, callback) {
         if (!event) this.callbacks = {};
@@ -49,7 +51,10 @@ export default {
         this.callbacks[event]?.forEach((cb) => cb(value));
       },
       send: function (content, callbacks, buffers) {
-        console.warn("anywidget.send() is not yet implemented in NiceGUI", content);
+        if (buffers?.length) {
+          console.warn("anywidget.send() buffers is not yet implemented in NiceGUI");
+        }
+        emit_to_py("msg:custom", content)
       },
     };
 
@@ -66,7 +71,8 @@ export default {
       this.controller.abort(); // AFM: a failing hook aborts its signal, which runs the cleanups wired to it
       throw error;
     }
-
+    // Setup done, pending messages can be discarded
+    this.model.pendingMessages.length = 0;
     load_css(this.css_content, this.traits._anywidget_id);
   },
   unmounted() {
@@ -76,6 +82,13 @@ export default {
     update_trait(trait, value) {
       this.model.set(trait, value);
     },
+    handle_message(key, data) {
+      if (this.model.callbacks.hasOwnProperty(key)) {
+        this.model.callbacks[key].forEach(cb => cb(data, []));
+      } else {
+        this.model.pendingMessages.push([key, data])
+      }
+    }
   },
   props: {
     traits: Object,
