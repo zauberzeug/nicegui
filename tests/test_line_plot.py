@@ -1,4 +1,8 @@
+from datetime import datetime
+from typing import Any
+
 import pytest
+from matplotlib.dates import AutoDateFormatter
 
 from nicegui import ui
 from nicegui.testing import User
@@ -41,3 +45,15 @@ async def test_push_constant_data(user: User) -> None:
     axes = user.find(ui.line_plot).elements.pop().fig.gca()
     assert axes.get_xlim() == pytest.approx((-26.25, -23.75))
     assert axes.get_ylim() == pytest.approx((85.5, 94.5))
+
+
+async def test_push_datetimes(user: User) -> None:
+    @ui.page('/')
+    def page():
+        dates: Any = [datetime(2026, 1, 1), datetime(2026, 1, 5)]
+        ui.line_plot().push(dates, [dates])
+
+    await user.open('/')
+    axes = user.find(ui.line_plot).elements.pop().fig.gca()
+    assert isinstance(axes.xaxis.get_major_formatter(), AutoDateFormatter)
+    assert isinstance(axes.yaxis.get_major_formatter(), AutoDateFormatter)

@@ -72,6 +72,9 @@ class LinePlot(Pyplot):
         for i, line in enumerate(self.lines):
             line.set_xdata(self.x)
             line.set_ydata(self.Y[i])
+            if line.axes is not None:
+                line.axes.xaxis.update_units(self.x)  # pick a date axis for datetimes
+                line.axes.yaxis.update_units(self.Y[i])
 
         if isinstance(x_limits, tuple):
             self.fig.gca().set_xlim(*x_limits)
