@@ -20,7 +20,9 @@ export default {
         this.lastHeight = info.verticalContainerSize;
         return;
       }
-      this.shouldScroll = this.$refs.qRef.getScroll().verticalPercentage === 1.0;
+      const { verticalSize, verticalContainerSize, verticalPercentage } = this.$refs.qRef.getScroll();
+      const fitsContainer = verticalSize <= verticalContainerSize; // Quasar reports 0% if there is nothing to scroll
+      this.shouldScroll = fitsContainer || verticalPercentage === 1.0;
     },
   },
 };

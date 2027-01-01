@@ -60,6 +60,28 @@ def test_replace_log(screen: Screen):
     screen.should_not_contain('A')
 
 
+def test_scroll_to_bottom_after_clearing(screen: Screen):
+    @ui.page('/')
+    def page():
+        log = ui.log().classes('h-40')
+
+        def run(name: str) -> None:
+            log.clear()
+            log.push(f'{name} started')
+            ui.timer(0.5, lambda: log.push('\n'.join(f'{name} line {i}' for i in range(30))), once=True)
+
+        ui.button('First', on_click=lambda: run('First'))
+        ui.button('Second', on_click=lambda: run('Second'))
+
+    screen.open('/')
+    log = 'document.querySelector(".nicegui-log .q-scrollarea__container")'
+    for name in ['First', 'Second']:
+        screen.click(name)
+        screen.should_contain(f'{name} line 29')
+        screen.wait_for_js(f'{log}.scrollTop > 0', True)
+        screen.wait_for_js(f'{log}.scrollTop + {log}.clientHeight >= {log}.scrollHeight - 1', True)
+
+
 def test_special_characters(screen: Screen):
     @ui.page('/')
     def page():
