@@ -153,7 +153,11 @@ class Select(LabelElement, ValidationElement[Any], ChoiceElement, DisableableEle
 
     def _to_valid_value(self, value: Any) -> Any:
         value = super()._to_valid_value(value)
-        return [] if self.multiple and value is None else value  # like in the constructor
+        if not self.multiple:
+            return value
+        if value is None:
+            return []
+        return value if isinstance(value, list) else [value]  # like in the constructor
 
     def _value_to_model_value(self, value: Any) -> Any:
         if self.multiple:

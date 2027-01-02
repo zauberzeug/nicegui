@@ -214,6 +214,19 @@ def test_changing_options(screen: Screen):
     screen.should_contain('value = None')
 
 
+def test_assigning_single_value_to_multiple_select(screen: Screen):
+    @ui.page('/')
+    def page():
+        s = ui.select({1: 'One', 2: 'Two'}, multiple=True, value=[2])
+        ui.label().bind_text_from(s, 'value', lambda v: f'value = {v}')
+        ui.button('Reset', on_click=lambda: s.set_value(1))
+
+    screen.open('/')
+    screen.click('Reset')
+    screen.should_contain('value = [1]')
+    screen.should_contain('One')
+
+
 def test_set_options(screen:  Screen):
     @ui.page('/')
     def page():
